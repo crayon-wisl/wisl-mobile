@@ -1,0 +1,19 @@
+package com.crayon.wisl.navigation
+
+import kotlinx.serialization.Serializable
+
+// Bottom Navigation Routes
+@Serializable
+object Proposal
+@Serializable
+object Funding
+@Serializable
+object Home
+@Serializable
+object Chat
+@Serializable
+object Profile
+
+// Other Routes
+@Serializable
+object Login

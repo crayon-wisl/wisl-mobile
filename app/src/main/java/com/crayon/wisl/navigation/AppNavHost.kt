@@ -1,0 +1,54 @@
+package com.crayon.wisl.navigation
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import com.crayon.wisl.ui.screens.ChatScreen
+import com.crayon.wisl.ui.screens.FundingScreen
+import com.crayon.wisl.ui.screens.HomeScreen
+import com.crayon.wisl.ui.screens.LoginScreen
+import com.crayon.wisl.ui.screens.ProfileScreen
+import com.crayon.wisl.ui.screens.ProposalScreen
+
+@Composable
+fun AppNavHost(
+    navController: NavHostController,
+    modifier: Modifier = Modifier
+) {
+    NavHost(
+        navController = navController,
+        startDestination = Login,
+        modifier = modifier
+    ) {
+        composable<Login> {
+            LoginScreen(
+                onLoginSuccess = {
+                    navController.navigate(Home) {
+                        popUpTo(Login) { inclusive = true }
+                    }
+                }
+            )
+        }
+        composable<Home> {
+            HomeScreen()
+        }
+
+        composable<Proposal> {
+            ProposalScreen()
+        }
+
+        composable<Funding> {
+            FundingScreen()
+        }
+
+        composable<Chat> {
+            ChatScreen()
+        }
+
+        composable<Profile> {
+            ProfileScreen()
+        }
+    }
+}

@@ -11,6 +11,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.navigation.compose.rememberNavController
+import com.crayon.wisl.navigation.AppNavHost
+import com.crayon.wisl.navigation.BottomNavigationBar
+import com.crayon.wisl.navigation.shouldShowBottomBar
+import com.crayon.wisl.ui.screens.LoginScreen
 import com.crayon.wisl.ui.theme.WislTheme
 
 class MainActivity : ComponentActivity() {
@@ -19,29 +24,22 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             WislTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
-                        modifier = Modifier.padding(innerPadding)
-                    )
-                }
+                MainScreen()
             }
         }
     }
 }
 
 @Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
-}
-
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    WislTheme {
-        Greeting("Android")
+fun MainScreen() {
+    val navController = rememberNavController()
+    Scaffold(
+        bottomBar = {
+            if (shouldShowBottomBar(navController)) {
+                BottomNavigationBar(navController)
+            }
+        }
+    ) { innerPadding ->
+        AppNavHost(navController, Modifier.padding(innerPadding))
     }
 }
