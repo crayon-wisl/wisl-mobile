@@ -57,6 +57,8 @@ fun SignUpScreen(
     var email by remember { mutableStateOf("") }
     var verificationCode by remember { mutableStateOf("") }
     var nickname by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var passwordConfirm by remember { mutableStateOf("") }
 
     // 단계 관리 (1: 이메일 인증, 2: 닉네임 입력)
     var currentStep by remember { mutableStateOf(1) }
@@ -68,6 +70,11 @@ fun SignUpScreen(
     var showEmailError by remember { mutableStateOf(false) }
     var showVerificationError by remember { mutableStateOf(false) }
     var showNicknameError by remember { mutableStateOf(false) }
+    var showPasswordField by remember { mutableStateOf(false) }
+    var showPasswordError by remember { mutableStateOf(false) }
+    var showPasswordConfirmField by remember { mutableStateOf(false) }
+    var showPasswordConfirmError by remember { mutableStateOf(false) }
+    var nicknameCheckInProgress by remember { mutableStateOf(false) }
 
     // 이메일 형식 검증
     val isEmailValid = remember(email) {
@@ -77,6 +84,16 @@ fun SignUpScreen(
     // 닉네임 유효성 검증 (2-10자, 한글/영문/숫자)
     val isNicknameValid = remember(nickname) {
         nickname.length in 2..10 && nickname.matches(Regex("[가-힣a-zA-Z0-9]+"))
+    }
+
+    // 비밀번호 유효성 검증 (8자 이상)
+    val isPasswordValid = remember(password) {
+        password.length >= 8
+    }
+
+    // 비밀번호 확인 일치 검증
+    val isPasswordConfirmValid = remember(password, passwordConfirm) {
+        passwordConfirm.isNotEmpty() && password == passwordConfirm
     }
 
     // 흔들림 애니메이션
@@ -110,13 +127,43 @@ fun SignUpScreen(
         }
     }
 
-    // 닉네임이 변경될 때 에러 체크
+    // 닉네임 입력 시 에러 초기화
     LaunchedEffect(nickname) {
         if (currentStep != 2) return@LaunchedEffect
+        // 사용자가 입력 중일 때는 에러 메시지 숨김 (즉시 실행)
+//        showNicknameError = false
+    }
+
+    // 비밀번호가 변경될 때 에러 체크
+    LaunchedEffect(password) {
+        if (!showPasswordField) return@LaunchedEffect
 
         delay(500)
-        if (nickname.isNotEmpty() && !isNicknameValid) {
-            showNicknameError = true
+        if (password.isNotEmpty() && !isPasswordValid) {
+            showPasswordError = true
+            showPasswordConfirmField = false
+            // 흔들림 애니메이션 실행
+            shakeOffset.animateTo(targetValue = 15f, animationSpec = tween(50))
+            shakeOffset.animateTo(targetValue = -15f, animationSpec = tween(50))
+            shakeOffset.animateTo(targetValue = 10f, animationSpec = tween(50))
+            shakeOffset.animateTo(targetValue = -10f, animationSpec = tween(50))
+            shakeOffset.animateTo(targetValue = 0f, animationSpec = tween(50))
+        } else if (password.isNotEmpty() && isPasswordValid) {
+            showPasswordError = false
+            showPasswordConfirmField = true
+        } else {
+            showPasswordError = false
+            showPasswordConfirmField = false
+        }
+    }
+
+    // 비밀번호 확인이 변경될 때 에러 체크
+    LaunchedEffect(passwordConfirm, password) {
+        if (!showPasswordConfirmField || passwordConfirm.isEmpty()) return@LaunchedEffect
+
+        delay(500)
+        if (!isPasswordConfirmValid) {
+            showPasswordConfirmError = true
             // 흔들림 애니메이션 실행
             shakeOffset.animateTo(targetValue = 15f, animationSpec = tween(50))
             shakeOffset.animateTo(targetValue = -15f, animationSpec = tween(50))
@@ -124,7 +171,7 @@ fun SignUpScreen(
             shakeOffset.animateTo(targetValue = -10f, animationSpec = tween(50))
             shakeOffset.animateTo(targetValue = 0f, animationSpec = tween(50))
         } else {
-            showNicknameError = false
+            showPasswordConfirmError = false
         }
     }
 
@@ -309,7 +356,9 @@ fun SignUpScreen(
                                                 colors = ButtonDefaults.buttonColors(
                                                     containerColor = Main_Navy
                                                 ),
-                                                contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+                                                contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                                                    0.dp
+                                                ),
                                                 modifier = Modifier
                                                     .width(60.dp)
                                                     .height(40.dp)
@@ -338,7 +387,9 @@ fun SignUpScreen(
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = Main_Navy
                                     ),
-                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                                        0.dp
+                                    ),
                                     modifier = Modifier
                                         .width(112.dp)
                                         .height(36.dp)
@@ -358,6 +409,7 @@ fun SignUpScreen(
 
                 // 2단계: 닉네임 입력
                 if (currentStep == 2) {
+                    // 닉네임 입력 필드
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -385,14 +437,23 @@ fun SignUpScreen(
                         ) {
                             Column {
                                 Text(
-                                    text = if (showNicknameError) "2-10자의 한글, 영문, 숫자만 가능합니다." else "닉네임을 입력해주세요.",
+                                    text = when {
+                                        showNicknameError && nickname == "ssafy" -> "이미 존재하는 닉네임입니다."
+                                        showNicknameError -> "2-10자의 한글, 영문, 숫자만 가능합니다."
+                                        else -> "닉네임을 입력해주세요."
+                                    },
                                     color = if (showNicknameError) Red else Gray_01,
                                     fontWeight = FontWeight.Medium,
                                     fontSize = 13.sp
                                 )
                                 BasicTextField(
                                     value = nickname,
-                                    onValueChange = { nickname = it },
+                                    onValueChange = {
+                                        nickname = it
+                                        if (currentStep == 2) {
+                                            showNicknameError = false
+                                        }
+                                    },
                                     textStyle = TextStyle(
                                         color = Main_Navy,
                                         fontSize = 18.sp
@@ -402,19 +463,159 @@ fun SignUpScreen(
                             }
                         }
                     }
+
+                    // 비밀번호 입력 필드
+                    AnimatedVisibility(
+                        visible = showPasswordField,
+                        enter = fadeIn() + expandVertically(),
+                        exit = fadeOut() + shrinkVertically()
+                    ) {
+                        Column {
+                            Spacer(modifier = Modifier.height(16.dp))
+
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .offset { IntOffset(shakeOffset.value.roundToInt(), 0) }
+                                    .shadow(
+                                        elevation = 8.dp,
+                                        shape = RoundedCornerShape(14.dp),
+                                        clip = false
+                                    )
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(64.dp)
+                                        .background(
+                                            color = Color.White,
+                                            shape = RoundedCornerShape(14.dp)
+                                        )
+                                        .border(
+                                            width = 1.5.dp,
+                                            color = if (showPasswordError) Red else Main_Navy,
+                                            shape = RoundedCornerShape(14.dp)
+                                        )
+                                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                                ) {
+                                    Column {
+                                        Text(
+                                            text = if (showPasswordError) "비밀번호 형식이 맞지 않습니다." else "비밀번호를 입력해주세요.",
+                                            color = if (showPasswordError) Red else Gray_01,
+                                            fontWeight = FontWeight.Medium,
+                                            fontSize = 13.sp
+                                        )
+                                        BasicTextField(
+                                            value = password,
+                                            onValueChange = { password = it },
+                                            textStyle = TextStyle(
+                                                color = Main_Navy,
+                                                fontSize = 18.sp
+                                            ),
+                                            modifier = Modifier.fillMaxWidth(),
+                                            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation()
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 비밀번호 확인 입력 필드
+                    AnimatedVisibility(
+                        visible = showPasswordConfirmField,
+                        enter = fadeIn() + expandVertically(),
+                        exit = fadeOut() + shrinkVertically()
+                    ) {
+                        Column {
+                            Spacer(modifier = Modifier.height(16.dp))
+
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .offset { IntOffset(shakeOffset.value.roundToInt(), 0) }
+                                    .shadow(
+                                        elevation = 8.dp,
+                                        shape = RoundedCornerShape(14.dp),
+                                        clip = false
+                                    )
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(64.dp)
+                                        .background(
+                                            color = Color.White,
+                                            shape = RoundedCornerShape(14.dp)
+                                        )
+                                        .border(
+                                            width = 1.5.dp,
+                                            color = if (showPasswordConfirmError) Red else Main_Navy,
+                                            shape = RoundedCornerShape(14.dp)
+                                        )
+                                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                                ) {
+                                    Column {
+                                        Text(
+                                            text = if (showPasswordConfirmError) "비밀번호가 일치하지 않습니다." else "비밀번호를 한 번 더 입력해주세요.",
+                                            color = if (showPasswordConfirmError) Red else Gray_01,
+                                            fontWeight = FontWeight.Medium,
+                                            fontSize = 13.sp
+                                        )
+                                        BasicTextField(
+                                            value = passwordConfirm,
+                                            onValueChange = { passwordConfirm = it },
+                                            textStyle = TextStyle(
+                                                color = Main_Navy,
+                                                fontSize = 18.sp
+                                            ),
+                                            modifier = Modifier.fillMaxWidth(),
+                                            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation()
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
             // 다음 버튼 (화면 맨 아래에 고정)
-            if (showNextButton || (currentStep == 2 && isNicknameValid)) {
+            // 1단계: 인증 완료 시 표시
+            // 2단계: 항상 표시하되, 닉네임 중복체크 성공 후 비밀번호 필드가 나타나면 숨김
+            if ((currentStep == 1 && showNextButton) ||
+                (currentStep == 2 && !showPasswordField)
+            ) {
                 Button(
                     onClick = {
                         if (currentStep == 1) {
                             // 닉네임 입력 단계로 이동
                             currentStep = 2
-                        } else {
-                            // 회원가입 완료 처리
-                            // TODO: 실제 회원가입 로직 구현
+                        } else if (currentStep == 2) {
+                            // 닉네임 유효성 검증
+                            coroutineScope.launch {
+                                if (nickname.isEmpty() || !isNicknameValid) {
+                                    showNicknameError = true
+                                    // 흔들림 애니메이션 실행
+                                    shakeOffset.animateTo(15f, tween(50))
+                                    shakeOffset.animateTo(-15f, tween(50))
+                                    shakeOffset.animateTo(10f, tween(50))
+                                    shakeOffset.animateTo(-10f, tween(50))
+                                    shakeOffset.animateTo(0f, tween(50))
+                                } else if (nickname == "ssafy") {
+                                    // 닉네임 중복 체크
+                                    showNicknameError = true
+                                    shakeOffset.animateTo(15f, tween(50))
+                                    shakeOffset.animateTo(-15f, tween(50))
+                                    shakeOffset.animateTo(10f, tween(50))
+                                    shakeOffset.animateTo(-10f, tween(50))
+                                    shakeOffset.animateTo(0f, tween(50))
+                                } else {
+                                    // 닉네임 유효 - 비밀번호 입력 필드 표시
+                                    showNicknameError = false
+                                    showPasswordField = true
+                                }
+                            }
                         }
                     },
                     modifier = Modifier
