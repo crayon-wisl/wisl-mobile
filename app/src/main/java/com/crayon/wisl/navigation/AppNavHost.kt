@@ -86,7 +86,17 @@ fun AppNavHost(
         }
 
         composable<CompanySignUp> {
-            CompanySignUpScreen()
+            CompanySignUpScreen(
+                onBackPressedCallback = {
+                    navController.navigateUp()
+                },
+                onNavigateToMain = {
+                    navController.navigate(Home) {
+                        popUpTo(0) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
+            )
         }
     }
 }

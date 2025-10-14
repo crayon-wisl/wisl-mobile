@@ -190,7 +190,7 @@ fun SignUpScreen(
             modifier = Modifier.fillMaxSize()
         ) {
             CustomTopAppBar(
-                title = "회원가입",
+                title = "일반 회원가입",
                 onBackClick = onBackPressedCallback
             )
 
