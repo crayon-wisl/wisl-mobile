@@ -17,3 +17,5 @@ object Profile
 // Other Routes
 @Serializable
 object Login
+@Serializable
+object SignUp

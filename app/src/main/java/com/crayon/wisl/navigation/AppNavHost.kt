@@ -11,6 +11,7 @@ import com.crayon.wisl.ui.screens.HomeScreen
 import com.crayon.wisl.ui.screens.LoginScreen
 import com.crayon.wisl.ui.screens.ProfileScreen
 import com.crayon.wisl.ui.screens.ProposalScreen
+import com.crayon.wisl.ui.screens.SignUpScreen
 
 @Composable
 fun AppNavHost(
@@ -28,6 +29,9 @@ fun AppNavHost(
                     navController.navigate(Home) {
                         popUpTo(Login) { inclusive = true }
                     }
+                },
+                onNavigateToSignUp = {
+                    navController.navigate(SignUp)
                 }
             )
         }
@@ -49,6 +53,14 @@ fun AppNavHost(
 
         composable<Profile> {
             ProfileScreen()
+        }
+
+        composable<SignUp> {
+            SignUpScreen(
+                onBackPressedCallback = {
+                    navController.navigateUp()
+                }
+            )
         }
     }
 }

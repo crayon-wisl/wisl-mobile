@@ -3,33 +3,37 @@ package com.crayon.wisl.ui.screens
 import androidx.compose.runtime.Composable
 import com.crayon.wisl.R
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.crayon.wisl.ui.theme.Black
 import com.crayon.wisl.ui.theme.Gray_01
 import com.crayon.wisl.ui.theme.Main_Navy
+import com.crayon.wisl.ui.theme.Red
 import com.crayon.wisl.ui.theme.White
 
 @Composable
 fun LoginScreen(
-    onLoginSuccess: () -> Unit
+    onLoginSuccess: () -> Unit,
+    onNavigateToSignUp: () -> Unit
 ) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var showEmailError by remember { mutableStateOf(false) }
+    var showPasswordError by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -49,57 +53,49 @@ fun LoginScreen(
         Spacer(modifier = Modifier.height(45.dp))
 
         // 이메일 입력 필드
-        OutlinedTextField(
+        CustomTextField(
             value = email,
-            onValueChange = { email = it },
-            placeholder = { Text("이메일", color = Gray_01) },
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                // Border 색상
-                focusedBorderColor = Main_Navy,
-                unfocusedBorderColor = Main_Navy,
-
-                // 텍스트 색상
-                focusedTextColor = Black,
-                unfocusedTextColor = Black,
-
-                // 커서 색상
-                cursorColor = Main_Navy
-            ),
-            singleLine = true
+            onValueChange = {
+                email = it
+                showEmailError = false
+            },
+            placeholder = "이메일",
+            isError = showEmailError,
+            errorMessage = "이메일 형식에 맞지 않습니다."
         )
 
         Spacer(modifier = Modifier.height(16.dp))
 
         // 비밀번호 입력 필드
-        OutlinedTextField(
+        CustomTextField(
             value = password,
-            onValueChange = { password = it },
-            placeholder = { Text("비밀번호", color = Gray_01) },
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp),
-            visualTransformation = PasswordVisualTransformation(),
-            colors = OutlinedTextFieldDefaults.colors(
-                // Border 색상
-                focusedBorderColor = Main_Navy,
-                unfocusedBorderColor = Main_Navy,
-
-                // 텍스트 색상
-                focusedTextColor = Black,
-                unfocusedTextColor = Black,
-
-                // 커서 색상
-                cursorColor = Main_Navy
-            ),
-            singleLine = true
+            onValueChange = {
+                password = it
+                showPasswordError = false
+            },
+            placeholder = "비밀번호",
+            isPassword = true,
+            isError = showPasswordError,
+            errorMessage = "비밀번호 형식에 맞지 않습니다."
         )
 
         Spacer(modifier = Modifier.height(48.dp))
 
         // 로그인 버튼
         Button(
-            onClick = { /* 로그인 로직 */ onLoginSuccess() },
+            onClick = {
+                // 이메일과 비밀번호 형식 검증
+                val emailValid = email.isNotEmpty() && email.matches(Regex("[a-zA-Z0-9._-]+@[a-z]+\\.+[a-z]+"))
+                val passwordValid = password.length >= 8
+
+                showEmailError = !emailValid
+                showPasswordError = !passwordValid
+
+                // 둘 다 유효할 때만 로그인 진행
+                if (emailValid && passwordValid) {
+                    onLoginSuccess()
+                }
+            },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(56.dp),
@@ -125,15 +121,15 @@ fun LoginScreen(
                 Text(
                     text = "비밀번호 찾기",
                     color = Gray_01,
-                    fontSize = 14.sp
+                    fontSize = 16.sp
                 )
             }
 
-            TextButton(onClick = { /* 회원가입 */ }) {
+            TextButton(onClick = onNavigateToSignUp) {
                 Text(
                     text = "회원가입",
                     color = Gray_01,
-                    fontSize = 14.sp
+                    fontSize = 16.sp
                 )
             }
         }
@@ -145,7 +141,7 @@ fun LoginScreen(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Divider(
+            HorizontalDivider(
                 modifier = Modifier.weight(1f),
                 color = Color.LightGray
             )
@@ -155,7 +151,7 @@ fun LoginScreen(
                 color = Gray_01,
                 fontSize = 12.sp
             )
-            Divider(
+            HorizontalDivider(
                 modifier = Modifier.weight(1f),
                 color = Color.LightGray
             )
@@ -211,5 +207,88 @@ fun LoginScreen(
         }
 
         Spacer(modifier = Modifier.weight(1f))
+    }
+}
+
+@Composable
+fun CustomTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    isPassword: Boolean = false,
+    isError: Boolean = false,
+    errorMessage: String = "",
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(if (isError) 64.dp else 56.dp)
+            .background(
+                color = Color.White,
+                shape = RoundedCornerShape(14.dp)
+            )
+            .border(
+                width = 1.5.dp,
+                color = if (isError) Color.Red else Main_Navy,
+                shape = RoundedCornerShape(14.dp)
+            )
+            .padding(
+                horizontal = 16.dp,
+                vertical = if (isError) 8.dp else 0.dp
+            ),
+        contentAlignment = if (isError) Alignment.TopStart else Alignment.CenterStart
+    ) {
+        if (isError) {
+            // 에러 상태: 위에 라벨, 아래 입력 필드
+            Column {
+                Text(
+                    text = errorMessage,
+                    color = Red,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 12.sp
+                )
+                BasicTextField(
+                    value = value,
+                    onValueChange = onValueChange,
+                    textStyle = TextStyle(
+                        color = Main_Navy,
+                        fontSize = 18.sp
+                    ),
+                    visualTransformation = if (isPassword) PasswordVisualTransformation() else VisualTransformation.None,
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        } else {
+            // 일반 상태: 라벨 없이 플레이스홀더와 입력 필드만
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                textStyle = TextStyle(
+                    color = Main_Navy,
+                    fontSize = 18.sp
+                ),
+                visualTransformation = if (isPassword) PasswordVisualTransformation() else VisualTransformation.None,
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                decorationBox = { innerTextField ->
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        if (value.isEmpty()) {
+                            Text(
+                                text = placeholder,
+                                color = Gray_01,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                        innerTextField()
+                    }
+                }
+            )
+        }
     }
 }
