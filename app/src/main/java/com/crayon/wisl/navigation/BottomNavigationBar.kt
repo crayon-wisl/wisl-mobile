@@ -1,5 +1,6 @@
 package com.crayon.wisl.navigation
 
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -7,7 +8,10 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -46,10 +50,22 @@ fun BottomNavigationBar(navController: NavHostController) {
                 icon = {
                     Icon(
                         painter = painterResource(id = topLevelRoute.icon),
-                        contentDescription = topLevelRoute.name
+                        contentDescription = topLevelRoute.name,
+                        modifier = Modifier.then(
+                            if (selected) {
+                                Modifier.size(40.dp)
+                            } else {
+                                Modifier.size(35.dp)
+                            }
+                        )
                     )
                 },
-                label = { Text(topLevelRoute.name) },
+                label = {
+                    Text(
+                        topLevelRoute.name,
+                        fontSize = if (selected) 8.sp else 10.sp
+                    )
+                },
                 colors = NavigationBarItemDefaults.colors(
                     selectedIconColor = Dark_Navy_01,      // 선택된 아이콘 색
                     selectedTextColor = Dark_Navy_01,      // 선택된 텍스트 색

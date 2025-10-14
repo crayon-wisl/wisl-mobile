@@ -6,8 +6,10 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -28,29 +30,33 @@ import com.crayon.wisl.ui.theme.White
 @Composable
 fun LoginScreen(
     onLoginSuccess: () -> Unit,
-    onNavigateToSignUp: () -> Unit
+    onNavigateToSignUp: () -> Unit,
+    onNavigateToForgotPassword: () -> Unit
 ) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var showEmailError by remember { mutableStateOf(false) }
     var showPasswordError by remember { mutableStateOf(false) }
 
+    val scrollState = rememberScrollState()
+
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(scrollState)
             .padding(horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Spacer(modifier = Modifier.height(100.dp))
+        Spacer(modifier = Modifier.height(60.dp))
 
         // Logo
         Image(
             painter = painterResource(id = R.drawable.ic_wisl_logo),
             contentDescription = "Wisl Logo",
-            modifier = Modifier.size(width = 250.dp, height = 169.dp)
+            modifier = Modifier.size(width = 200.dp, height = 160.dp)
         )
 
-        Spacer(modifier = Modifier.height(45.dp))
+        Spacer(modifier = Modifier.height(36.dp))
 
         // 이메일 입력 필드
         CustomTextField(
@@ -79,7 +85,7 @@ fun LoginScreen(
             errorMessage = "비밀번호 형식에 맞지 않습니다."
         )
 
-        Spacer(modifier = Modifier.height(48.dp))
+        Spacer(modifier = Modifier.height(32.dp))
 
         // 로그인 버튼
         Button(
@@ -101,7 +107,7 @@ fun LoginScreen(
                 .height(56.dp),
             shape = RoundedCornerShape(14.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0xFF4A5A6A)
+                containerColor = Main_Navy
             )
         ) {
             Text(
@@ -112,16 +118,18 @@ fun LoginScreen(
             )
         }
 
+        Spacer(modifier = Modifier.height(8.dp))
+
         // 비밀번호 찾기 / 회원가입
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            TextButton(onClick = { /* 비밀번호 찾기 */ }) {
+            TextButton(onClick = onNavigateToForgotPassword) {
                 Text(
                     text = "비밀번호 찾기",
                     color = Gray_01,
-                    fontSize = 16.sp
+                    fontSize = 14.sp
                 )
             }
 
@@ -129,12 +137,12 @@ fun LoginScreen(
                 Text(
                     text = "회원가입",
                     color = Gray_01,
-                    fontSize = 16.sp
+                    fontSize = 14.sp
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(76.dp))
+        Spacer(modifier = Modifier.height(40.dp))
 
         // SNS 계정으로 로그인 구분선
         Row(
@@ -157,7 +165,7 @@ fun LoginScreen(
             )
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(24.dp))
 
         // SNS 로그인 버튼들
         Row(
@@ -177,7 +185,7 @@ fun LoginScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.width(48.dp))
+            Spacer(modifier = Modifier.width(32.dp))
 
             // Kakao 로그인
             IconButton(
@@ -191,7 +199,7 @@ fun LoginScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.width(48.dp))
+            Spacer(modifier = Modifier.width(32.dp))
 
             // Naver 로그인
             IconButton(
@@ -206,7 +214,7 @@ fun LoginScreen(
             }
         }
 
-        Spacer(modifier = Modifier.weight(1f))
+        Spacer(modifier = Modifier.height(40.dp))
     }
 }
 
@@ -230,7 +238,7 @@ fun CustomTextField(
             )
             .border(
                 width = 1.5.dp,
-                color = if (isError) Color.Red else Main_Navy,
+                color = if (isError) Red else Main_Navy,
                 shape = RoundedCornerShape(14.dp)
             )
             .padding(
