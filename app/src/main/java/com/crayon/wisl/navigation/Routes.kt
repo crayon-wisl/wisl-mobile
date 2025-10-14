@@ -19,3 +19,8 @@ object Profile
 object Login
 @Serializable
 object SignUp
+@Serializable
+object CompanySignUp
+@Serializable
+object Onboarding
+

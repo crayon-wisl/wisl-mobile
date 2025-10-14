@@ -11,21 +11,26 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
@@ -42,6 +47,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -177,24 +183,27 @@ fun SignUpScreen(
         }
     }
 
-    Column(
+    Box(
         modifier = Modifier.fillMaxSize()
     ) {
-        CustomTopAppBar(
-            title = "회원가입",
-            onBackClick = onBackPressedCallback
-        )
-
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 24.dp)
+        Column(
+            modifier = Modifier.fillMaxSize()
         ) {
+            CustomTopAppBar(
+                title = "회원가입",
+                onBackClick = onBackPressedCallback
+            )
+
+            // 스크롤 가능한 콘텐츠 영역 (키보드에 반응)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .align(Alignment.Center),
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .imePadding()
+                    .padding(horizontal = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
             ) {
                 // 1단계: 이메일 인증
                 if (currentStep == 1) {
@@ -343,8 +352,10 @@ fun SignUpScreen(
                                                     }
                                                 },
                                                 shape = RoundedCornerShape(6.dp),
-                                                colors = ButtonDefaults.buttonColors(containerColor = Main_Navy),
-                                                contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+                                                colors = ButtonDefaults.buttonColors(
+                                                    containerColor = Main_Navy
+                                                ),
+                                                contentPadding = PaddingValues(0.dp),
                                                 modifier = Modifier
                                                     .width(60.dp)
                                                     .height(40.dp)
@@ -370,7 +381,7 @@ fun SignUpScreen(
                                     },
                                     shape = RoundedCornerShape(8.dp),
                                     colors = ButtonDefaults.buttonColors(containerColor = Main_Navy),
-                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+                                    contentPadding = PaddingValues(0.dp),
                                     modifier = Modifier
                                         .width(112.dp)
                                         .height(36.dp)
@@ -492,7 +503,7 @@ fun SignUpScreen(
                                                 fontSize = 18.sp
                                             ),
                                             modifier = Modifier.fillMaxWidth(),
-                                            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation()
+                                            visualTransformation = PasswordVisualTransformation()
                                         )
                                     }
                                 }
@@ -548,7 +559,7 @@ fun SignUpScreen(
                                                 fontSize = 18.sp
                                             ),
                                             modifier = Modifier.fillMaxWidth(),
-                                            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation()
+                                            visualTransformation = PasswordVisualTransformation()
                                         )
                                     }
                                 }
@@ -566,7 +577,7 @@ fun SignUpScreen(
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Box(
                                     modifier = Modifier
@@ -641,7 +652,7 @@ fun SignUpScreen(
 
                             LazyRow(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 items(ageGroups) { age ->
                                     Box(
@@ -680,6 +691,7 @@ fun SignUpScreen(
                 }
             }
 
+            // 하단 고정 버튼 영역
             if ((currentStep == 1 && showNextButton) ||
                 (currentStep == 2 && !showPasswordField)
             ) {
@@ -712,8 +724,7 @@ fun SignUpScreen(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 24.dp),
+                        .padding(horizontal = 24.dp, vertical = 24.dp),
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Main_Navy)
                 ) {
@@ -734,8 +745,7 @@ fun SignUpScreen(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 24.dp),
+                        .padding(horizontal = 24.dp, vertical = 24.dp),
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Main_Navy)
                 ) {

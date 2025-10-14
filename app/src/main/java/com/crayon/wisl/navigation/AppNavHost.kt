@@ -6,12 +6,14 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import com.crayon.wisl.ui.screens.ChatScreen
+import com.crayon.wisl.ui.screens.CompanySignUpScreen
 import com.crayon.wisl.ui.screens.FundingScreen
 import com.crayon.wisl.ui.screens.HomeScreen
 import com.crayon.wisl.ui.screens.LoginScreen
 import com.crayon.wisl.ui.screens.ProfileScreen
 import com.crayon.wisl.ui.screens.ProposalScreen
 import com.crayon.wisl.ui.screens.SignUpScreen
+import com.crayon.wisl.ui.screens.UserTypeSelectionScreen
 
 @Composable
 fun AppNavHost(
@@ -31,7 +33,7 @@ fun AppNavHost(
                     }
                 },
                 onNavigateToSignUp = {
-                    navController.navigate(SignUp)
+                    navController.navigate(Onboarding)
                 }
             )
         }
@@ -67,6 +69,24 @@ fun AppNavHost(
                     }
                 }
             )
+        }
+
+        composable<Onboarding> {
+            UserTypeSelectionScreen(
+                onBackPressedCallback = {
+                    navController.navigateUp()
+                },
+                onGeneralUserSignUpClick = {
+                    navController.navigate(SignUp)
+                },
+                onCompanyUserSignUpClick = {
+                    navController.navigate(CompanySignUp)
+                }
+            )
+        }
+
+        composable<CompanySignUp> {
+            CompanySignUpScreen()
         }
     }
 }
