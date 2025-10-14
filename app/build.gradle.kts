@@ -78,4 +78,9 @@ dependencies {
     // @HiltViewModel 등 AndroidX Hilt용 컴파일러
     ksp("androidx.hilt:hilt-compiler:1.2.0")
 
+    // SplashScreen
+    implementation("androidx.core:core-splashscreen:1.0.1")
+
+    implementation("com.google.android.material:material:1.12.0")
+
 }

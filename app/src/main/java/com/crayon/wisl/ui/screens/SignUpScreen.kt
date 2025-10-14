@@ -9,6 +9,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,6 +22,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Button
@@ -52,7 +56,8 @@ import kotlin.math.roundToInt
 
 @Composable
 fun SignUpScreen(
-    onBackPressedCallback: () -> Unit
+    onBackPressedCallback: () -> Unit,
+    onNavigateToMain: () -> Unit
 ) {
     var email by remember { mutableStateOf("") }
     var verificationCode by remember { mutableStateOf("") }
@@ -75,6 +80,14 @@ fun SignUpScreen(
     var showPasswordConfirmField by remember { mutableStateOf(false) }
     var showPasswordConfirmError by remember { mutableStateOf(false) }
     var nicknameCheckInProgress by remember { mutableStateOf(false) }
+
+    // 성별 및 연령대 선택
+    var selectedGender by remember { mutableStateOf<String?>(null) }
+    var showAgeButtons by remember { mutableStateOf(false) }
+    var selectedAge by remember { mutableStateOf<String?>(null) }
+    var showSignupButton by remember { mutableStateOf(false) }
+
+    val ageGroups = listOf("20대", "30대", "40대", "50대", "60대")
 
     // 이메일 형식 검증
     val isEmailValid = remember(email) {
@@ -109,7 +122,6 @@ fun SignUpScreen(
         delay(500)
         if (email.isNotEmpty() && !isEmailValid) {
             showEmailError = true
-            // 흔들림 애니메이션 실행
             shakeOffset.animateTo(targetValue = 15f, animationSpec = tween(50))
             shakeOffset.animateTo(targetValue = -15f, animationSpec = tween(50))
             shakeOffset.animateTo(targetValue = 10f, animationSpec = tween(50))
@@ -119,19 +131,11 @@ fun SignUpScreen(
             showEmailError = false
         }
 
-        // 이메일이 유효하면 버튼 표시
         showRequestButton = isEmailValid
         if (isEmailValid) {
             showVerificationField = false
             showNextButton = false
         }
-    }
-
-    // 닉네임 입력 시 에러 초기화
-    LaunchedEffect(nickname) {
-        if (currentStep != 2) return@LaunchedEffect
-        // 사용자가 입력 중일 때는 에러 메시지 숨김 (즉시 실행)
-//        showNicknameError = false
     }
 
     // 비밀번호가 변경될 때 에러 체크
@@ -142,7 +146,6 @@ fun SignUpScreen(
         if (password.isNotEmpty() && !isPasswordValid) {
             showPasswordError = true
             showPasswordConfirmField = false
-            // 흔들림 애니메이션 실행
             shakeOffset.animateTo(targetValue = 15f, animationSpec = tween(50))
             shakeOffset.animateTo(targetValue = -15f, animationSpec = tween(50))
             shakeOffset.animateTo(targetValue = 10f, animationSpec = tween(50))
@@ -164,7 +167,6 @@ fun SignUpScreen(
         delay(500)
         if (!isPasswordConfirmValid) {
             showPasswordConfirmError = true
-            // 흔들림 애니메이션 실행
             shakeOffset.animateTo(targetValue = 15f, animationSpec = tween(50))
             shakeOffset.animateTo(targetValue = -15f, animationSpec = tween(50))
             shakeOffset.animateTo(targetValue = 10f, animationSpec = tween(50))
@@ -188,7 +190,6 @@ fun SignUpScreen(
                 .fillMaxSize()
                 .padding(horizontal = 24.dp)
         ) {
-            // 중앙 정렬된 입력 필드들
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -197,7 +198,6 @@ fun SignUpScreen(
             ) {
                 // 1단계: 이메일 인증
                 if (currentStep == 1) {
-                    // 이메일 입력 필드
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -243,7 +243,6 @@ fun SignUpScreen(
                         }
                     }
 
-                    // 인증번호 요청 버튼
                     AnimatedVisibility(
                         visible = showRequestButton && !showVerificationField,
                         enter = fadeIn() + expandVertically(),
@@ -252,14 +251,10 @@ fun SignUpScreen(
                         Column {
                             Spacer(modifier = Modifier.height(16.dp))
                             Button(
-                                onClick = {
-                                    showVerificationField = true
-                                },
+                                onClick = { showVerificationField = true },
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(14.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = Main_Navy
-                                )
+                                colors = ButtonDefaults.buttonColors(containerColor = Main_Navy)
                             ) {
                                 Text(
                                     text = "인증번호 요청",
@@ -271,7 +266,6 @@ fun SignUpScreen(
                         }
                     }
 
-                    // 인증번호 입력 필드
                     AnimatedVisibility(
                         visible = showVerificationField,
                         enter = fadeIn() + expandVertically(),
@@ -280,7 +274,6 @@ fun SignUpScreen(
                         Column {
                             Spacer(modifier = Modifier.height(16.dp))
 
-                            // 인증번호 입력 필드
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -312,9 +305,7 @@ fun SignUpScreen(
                                             .fillMaxHeight(),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Column(
-                                            modifier = Modifier.weight(1f)
-                                        ) {
+                                        Column(modifier = Modifier.weight(1f)) {
                                             Text(
                                                 text = if (showVerificationError) "인증번호가 일치하지 않습니다." else "인증번호를 입력해주세요",
                                                 color = if (showVerificationError) Red else Gray_01,
@@ -334,7 +325,6 @@ fun SignUpScreen(
 
                                         Spacer(modifier = Modifier.width(8.dp))
 
-                                        // 확인 버튼
                                         if (!showNextButton) {
                                             Button(
                                                 onClick = {
@@ -353,12 +343,8 @@ fun SignUpScreen(
                                                     }
                                                 },
                                                 shape = RoundedCornerShape(6.dp),
-                                                colors = ButtonDefaults.buttonColors(
-                                                    containerColor = Main_Navy
-                                                ),
-                                                contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                                                    0.dp
-                                                ),
+                                                colors = ButtonDefaults.buttonColors(containerColor = Main_Navy),
+                                                contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
                                                 modifier = Modifier
                                                     .width(60.dp)
                                                     .height(40.dp)
@@ -376,7 +362,6 @@ fun SignUpScreen(
 
                             Spacer(modifier = Modifier.height(8.dp))
 
-                            // 인증번호 재요청 버튼
                             if (!showNextButton) {
                                 Button(
                                     onClick = {
@@ -384,12 +369,8 @@ fun SignUpScreen(
                                         showVerificationError = false
                                     },
                                     shape = RoundedCornerShape(8.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = Main_Navy
-                                    ),
-                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                                        0.dp
-                                    ),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Main_Navy),
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
                                     modifier = Modifier
                                         .width(112.dp)
                                         .height(36.dp)
@@ -409,7 +390,6 @@ fun SignUpScreen(
 
                 // 2단계: 닉네임 입력
                 if (currentStep == 2) {
-                    // 닉네임 입력 필드
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -464,7 +444,6 @@ fun SignUpScreen(
                         }
                     }
 
-                    // 비밀번호 입력 필드
                     AnimatedVisibility(
                         visible = showPasswordField,
                         enter = fadeIn() + expandVertically(),
@@ -521,7 +500,6 @@ fun SignUpScreen(
                         }
                     }
 
-                    // 비밀번호 확인 입력 필드
                     AnimatedVisibility(
                         visible = showPasswordConfirmField,
                         enter = fadeIn() + expandVertically(),
@@ -577,33 +555,148 @@ fun SignUpScreen(
                             }
                         }
                     }
+
+                    AnimatedVisibility(
+                        visible = showPasswordConfirmField && isPasswordConfirmValid,
+                        enter = fadeIn() + expandVertically(),
+                        exit = fadeOut() + shrinkVertically()
+                    ) {
+                        Column {
+                            Spacer(modifier = Modifier.height(16.dp))
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp)
+                                        .background(
+                                            color = if (selectedGender == "male") Main_Navy else White,
+                                            shape = RoundedCornerShape(14.dp)
+                                        )
+                                        .border(
+                                            width = 1.5.dp,
+                                            color = Main_Navy,
+                                            shape = RoundedCornerShape(14.dp)
+                                        )
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null
+                                        ) {
+                                            selectedGender = "male"
+                                            showAgeButtons = true
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "남",
+                                        fontSize = 18.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = if (selectedGender == "male") White else Main_Navy
+                                    )
+                                }
+
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp)
+                                        .background(
+                                            color = if (selectedGender == "female") Main_Navy else White,
+                                            shape = RoundedCornerShape(14.dp)
+                                        )
+                                        .border(
+                                            width = 1.5.dp,
+                                            color = Main_Navy,
+                                            shape = RoundedCornerShape(14.dp)
+                                        )
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null
+                                        ) {
+                                            selectedGender = "female"
+                                            showAgeButtons = true
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "여",
+                                        fontSize = 18.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = if (selectedGender == "female") White else Main_Navy
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    AnimatedVisibility(
+                        visible = showAgeButtons,
+                        enter = fadeIn() + expandVertically(),
+                        exit = fadeOut() + shrinkVertically()
+                    ) {
+                        Column {
+                            Spacer(modifier = Modifier.height(16.dp))
+
+                            LazyRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
+                            ) {
+                                items(ageGroups) { age ->
+                                    Box(
+                                        modifier = Modifier
+                                            .width(80.dp)
+                                            .height(48.dp)
+                                            .background(
+                                                color = if (selectedAge == age) Main_Navy else White,
+                                                shape = RoundedCornerShape(12.dp)
+                                            )
+                                            .border(
+                                                width = 1.5.dp,
+                                                color = Main_Navy,
+                                                shape = RoundedCornerShape(12.dp)
+                                            )
+                                            .clickable(
+                                                interactionSource = remember { MutableInteractionSource() },
+                                                indication = null
+                                            ) {
+                                                selectedAge = age
+                                                showSignupButton = true
+                                            },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = age,
+                                            fontSize = 18.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = if (selectedAge == age) White else Main_Navy
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
-            // 다음 버튼 (화면 맨 아래에 고정)
-            // 1단계: 인증 완료 시 표시
-            // 2단계: 항상 표시하되, 닉네임 중복체크 성공 후 비밀번호 필드가 나타나면 숨김
             if ((currentStep == 1 && showNextButton) ||
                 (currentStep == 2 && !showPasswordField)
             ) {
                 Button(
                     onClick = {
                         if (currentStep == 1) {
-                            // 닉네임 입력 단계로 이동
                             currentStep = 2
                         } else if (currentStep == 2) {
-                            // 닉네임 유효성 검증
                             coroutineScope.launch {
                                 if (nickname.isEmpty() || !isNicknameValid) {
                                     showNicknameError = true
-                                    // 흔들림 애니메이션 실행
                                     shakeOffset.animateTo(15f, tween(50))
                                     shakeOffset.animateTo(-15f, tween(50))
                                     shakeOffset.animateTo(10f, tween(50))
                                     shakeOffset.animateTo(-10f, tween(50))
                                     shakeOffset.animateTo(0f, tween(50))
                                 } else if (nickname == "ssafy") {
-                                    // 닉네임 중복 체크
                                     showNicknameError = true
                                     shakeOffset.animateTo(15f, tween(50))
                                     shakeOffset.animateTo(-15f, tween(50))
@@ -611,7 +704,6 @@ fun SignUpScreen(
                                     shakeOffset.animateTo(-10f, tween(50))
                                     shakeOffset.animateTo(0f, tween(50))
                                 } else {
-                                    // 닉네임 유효 - 비밀번호 입력 필드 표시
                                     showNicknameError = false
                                     showPasswordField = true
                                 }
@@ -623,12 +715,32 @@ fun SignUpScreen(
                         .align(Alignment.BottomCenter)
                         .padding(bottom = 24.dp),
                     shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Main_Navy
-                    )
+                    colors = ButtonDefaults.buttonColors(containerColor = Main_Navy)
                 ) {
                     Text(
                         text = "다음",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.padding(vertical = 8.dp)
+                    )
+                }
+            }
+
+            if (showSignupButton && selectedAge != null) {
+                Button(
+                    onClick = {
+                        // TODO: 회원가입 API 호출
+                        onNavigateToMain()
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 24.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Main_Navy)
+                ) {
+                    Text(
+                        text = "회원가입",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Medium,
                         modifier = Modifier.padding(vertical = 8.dp)
