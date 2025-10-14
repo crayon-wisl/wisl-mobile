@@ -7,6 +7,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import com.crayon.wisl.ui.screens.ChatScreen
 import com.crayon.wisl.ui.screens.CompanySignUpScreen
+import com.crayon.wisl.ui.screens.ForgotPasswordScreen
 import com.crayon.wisl.ui.screens.FundingScreen
 import com.crayon.wisl.ui.screens.HomeScreen
 import com.crayon.wisl.ui.screens.LoginScreen
@@ -34,6 +35,9 @@ fun AppNavHost(
                 },
                 onNavigateToSignUp = {
                     navController.navigate(Onboarding)
+                },
+                onNavigateToForgotPassword = {
+                    navController.navigate(ForgotPassword)
                 }
             )
         }
@@ -96,6 +100,14 @@ fun AppNavHost(
                         launchSingleTop = true
                     }
                 }
+            )
+        }
+
+        composable<ForgotPassword> {
+            ForgotPasswordScreen(
+                onBackPressedCallback = {
+                    navController.navigateUp()
+                },
             )
         }
     }

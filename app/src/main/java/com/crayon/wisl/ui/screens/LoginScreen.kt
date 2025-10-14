@@ -30,7 +30,8 @@ import com.crayon.wisl.ui.theme.White
 @Composable
 fun LoginScreen(
     onLoginSuccess: () -> Unit,
-    onNavigateToSignUp: () -> Unit
+    onNavigateToSignUp: () -> Unit,
+    onNavigateToForgotPassword: () -> Unit
 ) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -124,7 +125,7 @@ fun LoginScreen(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            TextButton(onClick = { /* 비밀번호 찾기 */ }) {
+            TextButton(onClick = onNavigateToForgotPassword) {
                 Text(
                     text = "비밀번호 찾기",
                     color = Gray_01,

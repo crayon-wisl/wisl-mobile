@@ -23,4 +23,5 @@ object SignUp
 object CompanySignUp
 @Serializable
 object Onboarding
-
+@Serializable
+object ForgotPassword
