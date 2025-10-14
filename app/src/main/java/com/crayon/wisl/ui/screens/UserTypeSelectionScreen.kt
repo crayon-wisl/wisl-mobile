@@ -51,11 +51,6 @@ fun UserTypeSelectionScreen(
             .fillMaxSize()
             .background(Color(0xFFF5F5F5))
     ) {
-        CustomTopAppBar(
-            title = "회원가입",
-            onBackClick = onBackPressedCallback
-        )
-
         Box(
             modifier = Modifier
                 .fillMaxSize()

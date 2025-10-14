@@ -29,8 +29,11 @@ import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.crayon.wisl.R
+import com.crayon.wisl.navigation.CompanySignUp
+import com.crayon.wisl.navigation.ForgotPassword
 import com.crayon.wisl.navigation.Home
 import com.crayon.wisl.navigation.Login
+import com.crayon.wisl.navigation.Onboarding
 import com.crayon.wisl.navigation.Profile
 import com.crayon.wisl.navigation.Proposal
 import com.crayon.wisl.navigation.SignUp
@@ -77,7 +80,7 @@ fun shouldShowTopBar(navController: NavHostController): Boolean {
     val entry = navController.currentBackStackEntryAsState().value
     val dest = entry?.destination
 
-    val hideRoutes = listOf(Login::class, SignUp::class)
+    val hideRoutes = listOf(Login::class)
 
     val inHidden = dest?.hierarchy?.any { d ->
         hideRoutes.any { hide -> d.hasRoute(hide) }
@@ -95,6 +98,10 @@ fun getTopBarTitle(navController: NavHostController): String {
         dest.hasRoute(Home::class)     -> "홈"
         dest.hasRoute(Proposal::class) -> "기획안"
         dest.hasRoute(Profile::class)  -> "마이페이지"
+        dest.hasRoute(Onboarding::class) -> "회원가입"
+        dest.hasRoute(SignUp::class) -> "일반 회원가입"
+        dest.hasRoute(CompanySignUp::class) -> "기업 회원가입"
+        dest.hasRoute(ForgotPassword::class) -> "비밀번호 찾기"
         else -> ""
     }
 }

@@ -176,10 +176,6 @@ fun ForgotPasswordScreen(
             Column(
                 modifier = Modifier.fillMaxSize()
             ) {
-                CustomTopAppBar(
-                    title = "비밀번호 찾기",
-                    onBackClick = onBackPressedCallback
-                )
 
                 // 스크롤 가능한 콘텐츠 영역 (키보드에 반응)
                 Column(
