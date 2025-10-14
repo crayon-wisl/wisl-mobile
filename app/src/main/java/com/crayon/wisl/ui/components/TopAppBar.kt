@@ -1,5 +1,6 @@
 package com.crayon.wisl.ui.components
 
+import android.annotation.SuppressLint
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -7,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -22,32 +24,35 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.currentBackStackEntryAsState
 import com.crayon.wisl.R
+import com.crayon.wisl.navigation.Home
+import com.crayon.wisl.navigation.Login
+import com.crayon.wisl.navigation.Profile
+import com.crayon.wisl.navigation.Proposal
+import com.crayon.wisl.navigation.SignUp
 import com.crayon.wisl.ui.theme.Black
 
+// com.crayon.wisl.ui.components.CustomTopAppBar.kt
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CustomTopAppBar(
     title: String,
     onBackClick: (() -> Unit)? = null,
-    actions: @Composable RowScope. () -> Unit = {}
+    actions: @Composable RowScope.() -> Unit = {},
 ) {
-    TopAppBar(
-        modifier = Modifier.height(48.dp),
+    CenterAlignedTopAppBar(
         title = {
-            Box(
-                modifier = Modifier.fillMaxHeight(),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = title,
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 18.sp,
-                    color = Black
-                )
-            }
+            Text(
+                text = title,
+                textAlign = TextAlign.Center,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 18.sp,
+                color = Black
+            )
         },
         navigationIcon = {
             if (onBackClick != null) {
@@ -59,14 +64,51 @@ fun CustomTopAppBar(
                 }
             }
         },
-        actions = {
-            actions()
-            if (onBackClick != null) {
-                Spacer(modifier = Modifier.width(48.dp))
-            }
-        },
-        colors = TopAppBarDefaults.topAppBarColors(
+        actions = actions,
+        colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
             containerColor = Color.White
-        ),
+        )
     )
+}
+
+@SuppressLint("RestrictedApi")
+@Composable
+fun shouldShowTopBar(navController: NavHostController): Boolean {
+    val entry = navController.currentBackStackEntryAsState().value
+    val dest = entry?.destination
+
+    val hideRoutes = listOf(Login::class, SignUp::class)
+
+    val inHidden = dest?.hierarchy?.any { d ->
+        hideRoutes.any { hide -> d.hasRoute(hide) }
+    } == true
+
+    return !inHidden
+}
+
+@SuppressLint("RestrictedApi")
+@Composable
+fun getTopBarTitle(navController: NavHostController): String {
+    val dest = navController.currentBackStackEntryAsState().value?.destination ?: return ""
+
+    return when {
+        dest.hasRoute(Home::class)     -> "홈"
+        dest.hasRoute(Proposal::class) -> "기획안"
+        dest.hasRoute(Profile::class)  -> "마이페이지"
+        else -> ""
+    }
+}
+
+@Composable
+fun TopBarActions(navController: NavHostController) {
+    val dest = navController.currentBackStackEntryAsState().value?.destination
+
+    when {
+        dest?.hasRoute(Proposal::class) == true -> {
+            IconButton(onClick = { /* 알림 */ }) {
+                Icon(painterResource(R.drawable.ic_alarm), contentDescription = "알림")
+            }
+        }
+        else -> { /* 다른 화면은 비움 */ }
+    }
 }

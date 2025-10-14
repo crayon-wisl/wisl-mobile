@@ -1,5 +1,6 @@
 package com.crayon.wisl
 
+import android.annotation.SuppressLint
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -14,12 +15,26 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.crayon.wisl.navigation.AppNavHost
 import com.crayon.wisl.navigation.BottomNavigationBar
+import com.crayon.wisl.navigation.Home
+import com.crayon.wisl.navigation.Login
+import com.crayon.wisl.navigation.Profile
+import com.crayon.wisl.navigation.Proposal
+import com.crayon.wisl.navigation.SignUp
 import com.crayon.wisl.navigation.shouldShowBottomBar
+import com.crayon.wisl.ui.components.CustomTopAppBar
 import com.crayon.wisl.ui.theme.White
 import com.crayon.wisl.ui.theme.WislTheme
+import androidx.navigation.NavDestination.Companion.hasRoute
+import com.crayon.wisl.navigation.topLevelRoutes
+import com.crayon.wisl.ui.components.TopBarActions
+import com.crayon.wisl.ui.components.getTopBarTitle
+import com.crayon.wisl.ui.components.shouldShowTopBar
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -43,8 +58,26 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun MainScreen() {
     val navController = rememberNavController()
+    val entry = navController.currentBackStackEntryAsState().value
+    val dest = entry?.destination
+
+    // 🔹 현재 목적지가 topLevelRoutes 중 하나인지 확인
+    val isTopLevel = dest?.hierarchy?.any { d ->
+        topLevelRoutes.any { route -> d.hasRoute(route.route::class) }
+    } == true
+
     Scaffold(
         containerColor = White,
+        topBar = {
+            if (shouldShowTopBar(navController)) {
+                CustomTopAppBar(
+                    title = getTopBarTitle(navController),
+                    // 탑레벨이면 뒤로가기 제거, 아니면 popBackStack
+                    onBackClick = if (isTopLevel) null else { { navController.popBackStack() } },
+                    actions = { TopBarActions(navController) }
+                )
+            }
+        },
         bottomBar = {
             if (shouldShowBottomBar(navController)) {
                 BottomNavigationBar(navController)
@@ -54,3 +87,8 @@ fun MainScreen() {
         AppNavHost(navController, Modifier.padding(innerPadding))
     }
 }
+
+
+
+
+
