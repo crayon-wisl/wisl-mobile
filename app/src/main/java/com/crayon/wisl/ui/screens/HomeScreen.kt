@@ -72,42 +72,54 @@ fun HomeScreen() {
 
     val allIdeaPosts = remember {
         listOf(
+            // 이미지 + 좋아요 + 댓글
             IdeaPost(1, "김싸피", "1시간 전", "독서 SNS 앱 아이디어",
                 "책을 읽으면서 감명 깊은 구절을 공유하고, 같은 책을 읽는 사람들과 소통할 수 있는 플랫폼",
-                "https://via.placeholder.com/150", 142, 5, "애플리케이션"),
+                "https://picsum.photos/400/300?random=1", 142, 5, "애플리케이션"),
+            // 좋아요만
             IdeaPost(2, "최싸피", "2시간 전", "운동 루틴 추천 앱",
                 "사용자의 체력 수준과 목표에 맞춰 개인화된 운동 루틴을 추천해주는 앱",
-                null, 89, 12, "애플리케이션"),
+                null, 89, null, "애플리케이션"),
+            // 이미지 + 댓글만
             IdeaPost(3, "박싸피", "3시간 전", "인터랙티브 동화책",
                 "아이들이 선택에 따라 이야기가 달라지는 참여형 동화책 시리즈",
-                "https://via.placeholder.com/150", 67, 8, "도서"),
+                "https://picsum.photos/400/300?random=2", null, 8, "도서"),
+            // 댓글만
             IdeaPost(4, "이싸피", "4시간 전", "자기계발 단편집",
                 "바쁜 현대인을 위한 10분 안에 읽을 수 있는 자기계발 컨텐츠 모음집",
-                "https://via.placeholder.com/150", 95, 15, "도서"),
+                null, null, 15, "도서"),
+            // 이미지 + 좋아요 + 댓글
             IdeaPost(5, "정싸피", "5시간 전", "반려동물 웹툰",
                 "반려동물과 함께하는 일상을 유머러스하게 그린 힐링 웹툰",
-                null, 123, 22, "웹툰·만화"),
+                "https://picsum.photos/400/300?random=3", 123, 22, "웹툰·만화"),
+            // 좋아요 + 댓글 (이미지 없음)
             IdeaPost(6, "한싸피", "6시간 전", "SF 판타지 웹툰",
                 "미래 세계를 배경으로 한 모험과 성장 이야기",
-                "https://via.placeholder.com/150", 178, 31, "웹툰·만화"),
+                null, 178, 31, "웹툰·만화"),
+            // 이미지만
             IdeaPost(7, "송싸피", "7시간 전", "감성 다이어리 패키지",
                 "매일의 감정을 기록할 수 있는 스티커와 펜이 포함된 다이어리 세트",
-                null, 88, 6, "디자인·문구"),
+                "https://picsum.photos/400/300?random=4", null, null, "디자인·문구"),
+            // 좋아요만
             IdeaPost(8, "윤싸피", "8시간 전", "친환경 필기구 세트",
                 "재활용 소재로 만든 세련된 디자인의 펜과 노트 세트",
-                "https://via.placeholder.com/150", 72, 9, "디자인·문구"),
+                null, 72, null, "디자인·문구"),
+            // 이미지 + 좋아요 + 댓글
             IdeaPost(9, "장싸피", "9시간 전", "캐릭터 키링 컬렉션",
                 "귀여운 동물 캐릭터를 테마로 한 키링과 파우치 시리즈",
-                "https://via.placeholder.com/150", 156, 18, "캐릭터·굿즈"),
+                "https://picsum.photos/400/300?random=5", 156, 18, "캐릭터·굿즈"),
+            // 댓글만
             IdeaPost(10, "임싸피", "10시간 전", "레트로 감성 굿즈",
                 "90년대 향수를 자극하는 빈티지 스타일의 캐릭터 상품",
-                null, 134, 25, "캐릭터·굿즈"),
+                null, null, 25, "캐릭터·굿즈"),
+            // 이미지 + 댓글만
             IdeaPost(11, "오싸피", "11시간 전", "모듈형 수납 시스템",
                 "공간에 맞춰 자유롭게 조합 가능한 미니멀 디자인 수납함",
-                "https://via.placeholder.com/150", 201, 14, "홈·리빙"),
+                "https://picsum.photos/400/300?random=6", null, 14, "홈·리빙"),
+            // 아무것도 없음
             IdeaPost(12, "강싸피", "12시간 전", "스마트 식물 화분",
                 "자동 급수 기능과 성장 상태를 알려주는 IoT 화분",
-                null, 167, 28, "홈·리빙")
+                null, null, null, "홈·리빙")
         )
     }
 
@@ -665,7 +677,8 @@ fun IdeaPostCard(post: IdeaPost) {
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Top
         ) {
             Row(
                 modifier = Modifier.weight(1f),
@@ -715,21 +728,47 @@ fun IdeaPostCard(post: IdeaPost) {
         }
 
         Spacer(modifier = Modifier.height(12.dp))
-        Text(
-            text = post.title,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Bold,
-            color = Dark_Navy_01
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = post.content,
-            fontSize = 14.sp,
-            color = Gray_01,
-            maxLines = 2
-        )
+
+        // 제목과 내용을 이미지와 함께 배치
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(
+                    text = post.title,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Dark_Navy_01
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = post.content,
+                    fontSize = 14.sp,
+                    color = Gray_01,
+                    maxLines = 2
+                )
+            }
+
+            // 이미지가 있는 경우
+            post.imageUrl?.let { imageUrl ->
+                Spacer(modifier = Modifier.width(12.dp))
+                AsyncImage(
+                    model = imageUrl,
+                    contentDescription = "게시글 이미지",
+                    modifier = Modifier
+                        .size(80.dp)
+                        .clip(RoundedCornerShape(8.dp)),
+                    contentScale = ContentScale.Crop
+                )
+            }
+        }
+
         Spacer(modifier = Modifier.height(12.dp))
 
+        // 좋아요, 댓글이 하나라도 있을 때만 표시
         if (post.likes != null || post.comments != null) {
             Row {
                 post.likes?.let { likes ->
@@ -762,9 +801,9 @@ fun IdeaPostCard(post: IdeaPost) {
                     }
                 }
             }
+            Spacer(modifier = Modifier.height(12.dp))
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
         HorizontalDivider(
             modifier = Modifier.fillMaxWidth(),
             thickness = 1.dp,
