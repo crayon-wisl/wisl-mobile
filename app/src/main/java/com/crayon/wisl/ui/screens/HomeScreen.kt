@@ -1,6 +1,6 @@
 package com.crayon.wisl.ui.screens
 
-import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,8 +16,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.outlined.Favorite
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -33,214 +31,93 @@ import coil.compose.AsyncImage
 import com.crayon.wisl.entity.response.IdeaPost
 import com.crayon.wisl.entity.response.PopularPost
 import com.crayon.wisl.ui.theme.Dark_Navy_01
-import com.crayon.wisl.ui.theme.Dark_Navy_03
 import com.crayon.wisl.ui.theme.Gray_01
 import com.crayon.wisl.ui.theme.Light_Gray
 import com.crayon.wisl.ui.theme.Main_Navy
 import com.crayon.wisl.ui.theme.White
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun HomeScreen() {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     var showBottomSheet by remember { mutableStateOf(false) }
-    var selectedSortOrder by remember { mutableStateOf<String?>(null) } // 최신순/인기순 (단일 선택)
-    var selectedCategories by remember { mutableStateOf(setOf<String>()) } // 나머지 카테고리 (다중 선택)
+    var selectedSortOrder by remember { mutableStateOf<String?>(null) }
+    var selectedCategories by remember { mutableStateOf(setOf<String>()) }
 
-    // 정렬 옵션과 카테고리 분리
     val sortOptions = listOf("최신순", "인기순")
     val categories = listOf(
         "애플리케이션", "도서", "웹툰·만화", "디자인·문구", "캐릭터·굿즈", "홈·리빙"
     )
 
-    // 샘플 데이터
     val popularPosts = remember {
         listOf(
             PopularPost(
-                1,
-                "한동근",
-                "2시간 전",
-                "아 헬스하고싶다..",
+                1, "한동근", "2시간 전", "아 헬스하고싶다..",
                 "이것은 인기글 내용 미리보기입니다.실제로는 더 긴 내용이 들어갑니다.",
-                "홈 · 리빙",
-                142,
-                5
+                "홈 · 리빙", 142, 5
             ),
             PopularPost(
-                2,
-                "송진",
-                "3시간 전",
-                "아 맥날먹고싶다..",
-                "맥날먹고싶다 배고프다..",
-                "홈 · 리빙",
-                null,
-                14,
+                2, "송진", "3시간 전", "아 맥날먹고싶다..",
+                "맥날먹고싶다 배고프다..", "홈 · 리빙", null, 14,
                 "https://i.pravatar.cc/150?img=1"
             ),
             PopularPost(
-                3,
-                "김철수",
-                "5시간 전",
-                "오늘 날씨 좋네요",
-                "산책하기 딱 좋은 날씨입니다",
-                "홈 · 리빙",
-                95,
-                null,
+                3, "김철수", "5시간 전", "오늘 날씨 좋네요",
+                "산책하기 딱 좋은 날씨입니다", "홈 · 리빙", 95, null
             )
         )
     }
 
     val allIdeaPosts = remember {
         listOf(
-            IdeaPost(
-                1,
-                "김싸피",
-                "1시간 전",
-                "독서 SNS 앱 아이디어",
+            IdeaPost(1, "김싸피", "1시간 전", "독서 SNS 앱 아이디어",
                 "책을 읽으면서 감명 깊은 구절을 공유하고, 같은 책을 읽는 사람들과 소통할 수 있는 플랫폼",
-                "https://via.placeholder.com/150",
-                142,
-                5,
-                "애플리케이션"
-            ),
-            IdeaPost(
-                2,
-                "최싸피",
-                "2시간 전",
-                "운동 루틴 추천 앱",
+                "https://via.placeholder.com/150", 142, 5, "애플리케이션"),
+            IdeaPost(2, "최싸피", "2시간 전", "운동 루틴 추천 앱",
                 "사용자의 체력 수준과 목표에 맞춰 개인화된 운동 루틴을 추천해주는 앱",
-                null,
-                89,
-                12,
-                "애플리케이션"
-            ),
-            IdeaPost(
-                3,
-                "박싸피",
-                "3시간 전",
-                "인터랙티브 동화책",
+                null, 89, 12, "애플리케이션"),
+            IdeaPost(3, "박싸피", "3시간 전", "인터랙티브 동화책",
                 "아이들이 선택에 따라 이야기가 달라지는 참여형 동화책 시리즈",
-                "https://via.placeholder.com/150",
-                67,
-                8,
-                "도서"
-            ),
-            IdeaPost(
-                4,
-                "이싸피",
-                "4시간 전",
-                "자기계발 단편집",
+                "https://via.placeholder.com/150", 67, 8, "도서"),
+            IdeaPost(4, "이싸피", "4시간 전", "자기계발 단편집",
                 "바쁜 현대인을 위한 10분 안에 읽을 수 있는 자기계발 컨텐츠 모음집",
-                "https://via.placeholder.com/150",
-                95,
-                15,
-                "도서"
-            ),
-            IdeaPost(
-                5,
-                "정싸피",
-                "5시간 전",
-                "반려동물 웹툰",
+                "https://via.placeholder.com/150", 95, 15, "도서"),
+            IdeaPost(5, "정싸피", "5시간 전", "반려동물 웹툰",
                 "반려동물과 함께하는 일상을 유머러스하게 그린 힐링 웹툰",
-                null,
-                123,
-                22,
-                "웹툰·만화"
-            ),
-            IdeaPost(
-                6,
-                "한싸피",
-                "6시간 전",
-                "SF 판타지 웹툰",
+                null, 123, 22, "웹툰·만화"),
+            IdeaPost(6, "한싸피", "6시간 전", "SF 판타지 웹툰",
                 "미래 세계를 배경으로 한 모험과 성장 이야기",
-                "https://via.placeholder.com/150",
-                178,
-                31,
-                "웹툰·만화"
-            ),
-            IdeaPost(
-                7,
-                "송싸피",
-                "7시간 전",
-                "감성 다이어리 패키지",
+                "https://via.placeholder.com/150", 178, 31, "웹툰·만화"),
+            IdeaPost(7, "송싸피", "7시간 전", "감성 다이어리 패키지",
                 "매일의 감정을 기록할 수 있는 스티커와 펜이 포함된 다이어리 세트",
-                null,
-                88,
-                6,
-                "디자인·문구"
-            ),
-            IdeaPost(
-                8,
-                "윤싸피",
-                "8시간 전",
-                "친환경 필기구 세트",
+                null, 88, 6, "디자인·문구"),
+            IdeaPost(8, "윤싸피", "8시간 전", "친환경 필기구 세트",
                 "재활용 소재로 만든 세련된 디자인의 펜과 노트 세트",
-                "https://via.placeholder.com/150",
-                72,
-                9,
-                "디자인·문구"
-            ),
-            IdeaPost(
-                9,
-                "장싸피",
-                "9시간 전",
-                "캐릭터 키링 컬렉션",
+                "https://via.placeholder.com/150", 72, 9, "디자인·문구"),
+            IdeaPost(9, "장싸피", "9시간 전", "캐릭터 키링 컬렉션",
                 "귀여운 동물 캐릭터를 테마로 한 키링과 파우치 시리즈",
-                "https://via.placeholder.com/150",
-                156,
-                18,
-                "캐릭터·굿즈"
-            ),
-            IdeaPost(
-                10,
-                "임싸피",
-                "10시간 전",
-                "레트로 감성 굿즈",
+                "https://via.placeholder.com/150", 156, 18, "캐릭터·굿즈"),
+            IdeaPost(10, "임싸피", "10시간 전", "레트로 감성 굿즈",
                 "90년대 향수를 자극하는 빈티지 스타일의 캐릭터 상품",
-                null,
-                134,
-                25,
-                "캐릭터·굿즈"
-            ),
-            IdeaPost(
-                11,
-                "오싸피",
-                "11시간 전",
-                "모듈형 수납 시스템",
+                null, 134, 25, "캐릭터·굿즈"),
+            IdeaPost(11, "오싸피", "11시간 전", "모듈형 수납 시스템",
                 "공간에 맞춰 자유롭게 조합 가능한 미니멀 디자인 수납함",
-                "https://via.placeholder.com/150",
-                201,
-                14,
-                "홈·리빙"
-            ),
-            IdeaPost(
-                12,
-                "강싸피",
-                "12시간 전",
-                "스마트 식물 화분",
+                "https://via.placeholder.com/150", 201, 14, "홈·리빙"),
+            IdeaPost(12, "강싸피", "12시간 전", "스마트 식물 화분",
                 "자동 급수 기능과 성장 상태를 알려주는 IoT 화분",
-                null,
-                167,
-                28,
-                "홈·리빙"
-            )
+                null, 167, 28, "홈·리빙")
         )
     }
 
-    // 필터링된 아이디어 게시글
     val filteredIdeaPosts = remember(selectedSortOrder, selectedCategories) {
         var filtered = allIdeaPosts
-
-        // 카테고리 필터링
         if (selectedCategories.isNotEmpty()) {
             filtered = filtered.filter { it.category in selectedCategories }
         }
-
-        // 정렬
         when (selectedSortOrder) {
-            "최신순" -> filtered // 이미 최신순으로 정렬되어 있음
+            "최신순" -> filtered
             "인기순" -> filtered.sortedByDescending { (it.likes ?: 0) + (it.comments ?: 0) * 2 }
             else -> filtered
         }
@@ -252,12 +129,12 @@ fun HomeScreen() {
         LazyColumn(
             modifier = Modifier.fillMaxSize()
         ) {
-            // 인기글 섹션
+            // 인기글 섹션 헤더
             item {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                        .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
@@ -278,20 +155,19 @@ fun HomeScreen() {
 
             // 인기글 가로 스크롤
             item {
-                Spacer(modifier = Modifier.width(16.dp))
                 val lazyListState = rememberLazyListState()
 
                 LaunchedEffect(lazyListState.firstVisibleItemIndex, lazyListState.firstVisibleItemScrollOffset) {
                     val itemWidth = 350f + 16f
                     val offset = lazyListState.firstVisibleItemScrollOffset.toFloat()
                     val visibleIndex = lazyListState.firstVisibleItemIndex
-
                     currentPage = if (offset > itemWidth / 2) {
                         (visibleIndex + 1).coerceAtMost(popularPosts.size - 1)
                     } else {
                         visibleIndex
                     }
                 }
+
                 LazyRow(
                     state = lazyListState,
                     contentPadding = PaddingValues(horizontal = 16.dp),
@@ -325,90 +201,98 @@ fun HomeScreen() {
                 }
             }
 
-            // 아이디어 섹션 헤더
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+            // 아이디어 섹션 헤더 - sticky header로 고정
+            stickyHeader {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = White
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            painter = painterResource(com.crayon.wisl.R.drawable.ic_idea),
-                            contentDescription = "아이디어",
-                            tint = Color.Unspecified,
-                            modifier = Modifier.size(24.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "아이디어",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Dark_Navy_01
-                        )
-                    }
-
-                    IconButton(
-                        onClick = { /* 아이디어 추가 */ },
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Icon(
-                            painter = painterResource(com.crayon.wisl.R.drawable.ic_plus),
-                            contentDescription = "추가",
-                            tint = Color.Unspecified,
-                            modifier = Modifier.size(28.dp)
-                        )
-                    }
-                }
-            }
-
-            // 필터 버튼들
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // 왼쪽: '카테고리' 칩 + 선택 토큰들
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
+                    Column(
                         modifier = Modifier
-                            .weight(1f)
-                            .horizontalScroll(rememberScrollState())
+                            .fillMaxWidth()
+                            .background(White)
                     ) {
-                        // 카테고리 버튼 (항상 표시)
-                        ChipPill(
-                            text = "카테고리",
-                            onClick = { showBottomSheet = true },
-                            selected = false,
-                            icon = true
+                        // 아이디어 제목과 추가 버튼
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    painter = painterResource(com.crayon.wisl.R.drawable.ic_idea),
+                                    contentDescription = "아이디어",
+                                    tint = Color.Unspecified,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "아이디어",
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Dark_Navy_01
+                                )
+                            }
+
+                            IconButton(
+                                onClick = { /* 아이디어 추가 */ },
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(
+                                    painter = painterResource(com.crayon.wisl.R.drawable.ic_plus),
+                                    contentDescription = "추가",
+                                    tint = Color.Unspecified,
+                                    modifier = Modifier.size(28.dp)
+                                )
+                            }
+                        }
+
+                        // 필터 버튼들
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .horizontalScroll(rememberScrollState())
+                            ) {
+                                ChipPill(
+                                    text = "카테고리",
+                                    onClick = { showBottomSheet = true },
+                                    selected = false,
+                                    icon = true
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+
+                                selectedSortOrder?.let { sortOrder ->
+                                    SelectedToken(
+                                        text = sortOrder,
+                                        onRemove = { selectedSortOrder = null }
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                }
+
+                                selectedCategories.forEach { category ->
+                                    SelectedToken(
+                                        text = category,
+                                        onRemove = { selectedCategories = selectedCategories - category }
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                }
+                            }
+                        }
+
+                        // 구분선
+                        HorizontalDivider(
+                            color = Light_Gray,
+                            thickness = 1.dp
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
-
-                        // 선택된 정렬 순서 표시
-                        selectedSortOrder?.let { sortOrder ->
-                            SelectedToken(
-                                text = sortOrder,
-                                onRemove = {
-                                    selectedSortOrder = null
-                                }
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                        }
-
-                        // 선택된 카테고리들 표시
-                        selectedCategories.forEach { category ->
-                            SelectedToken(
-                                text = category,
-                                onRemove = {
-                                    selectedCategories = selectedCategories - category
-                                }
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                        }
                     }
                 }
             }
@@ -451,7 +335,7 @@ fun HomeScreen() {
                     }
 
                     Spacer(modifier = Modifier.height(12.dp))
-                    Divider(color = Light_Gray, thickness = 1.dp)
+                    HorizontalDivider(color = Light_Gray, thickness = 1.dp)
                     Spacer(modifier = Modifier.height(12.dp))
 
                     FlowRow(
@@ -509,11 +393,7 @@ private fun ChipPill(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text(
-                text,
-                color = fg,
-                style = MaterialTheme.typography.labelLarge
-            )
+            Text(text, color = fg, style = MaterialTheme.typography.labelLarge)
             if (icon) {
                 Icon(
                     painter = painterResource(id = com.crayon.wisl.R.drawable.ic_filter),
@@ -540,11 +420,7 @@ private fun SelectedToken(text: String, onRemove: () -> Unit = {}) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Text(
-                text,
-                color = White,
-                style = MaterialTheme.typography.labelLarge
-            )
+            Text(text, color = White, style = MaterialTheme.typography.labelLarge)
             Icon(
                 imageVector = Icons.Default.Close,
                 contentDescription = "삭제",
@@ -637,7 +513,6 @@ fun PopularPostCard(post: PopularPost) {
                 .fillMaxSize()
                 .padding(16.dp)
         ) {
-            // 작성자 정보
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth()
@@ -647,11 +522,7 @@ fun PopularPostCard(post: PopularPost) {
                         .size(44.dp)
                         .clip(CircleShape)
                         .background(White)
-                        .border(
-                            width = 1.dp,
-                            color = Main_Navy,
-                            shape = CircleShape
-                        ),
+                        .border(1.dp, Main_Navy, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -669,23 +540,15 @@ fun PopularPostCard(post: PopularPost) {
                         fontWeight = FontWeight.Bold,
                         color = Dark_Navy_01
                     )
-                    Text(
-                        text = post.timeAgo,
-                        fontSize = 12.sp,
-                        color = Gray_01
-                    )
+                    Text(text = post.timeAgo, fontSize = 12.sp, color = Gray_01)
                 }
             }
 
-            // 제목과 내용
             Row(
                 modifier = Modifier.weight(1f),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(
-                    modifier = Modifier.weight(1f)
-                ) {
-                    // 제목
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = post.title,
                         fontSize = 18.sp,
@@ -693,10 +556,7 @@ fun PopularPostCard(post: PopularPost) {
                         color = Dark_Navy_01,
                         maxLines = 1
                     )
-
                     Spacer(modifier = Modifier.height(8.dp))
-
-                    // 내용
                     Text(
                         text = post.content,
                         fontSize = 14.sp,
@@ -720,23 +580,18 @@ fun PopularPostCard(post: PopularPost) {
             }
 
             Spacer(modifier = Modifier.height(8.dp))
-
-            // 구분선 추가
             HorizontalDivider(
                 modifier = Modifier.fillMaxWidth(),
                 thickness = 1.dp,
                 color = Light_Gray
             )
-
             Spacer(modifier = Modifier.height(4.dp))
 
-            // 좋아요 및 댓글 수, 홈·리뷰 버튼
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // 좋아요 및 댓글 수 (있는 경우만 표시)
                 if (post.likes != null || post.comments != null) {
                     Row {
                         post.likes?.let { likes ->
@@ -785,9 +640,7 @@ fun PopularPostCard(post: PopularPost) {
 
                 Button(
                     onClick = { /* 홈·리뷰 */ },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Main_Navy
-                    ),
+                    colors = ButtonDefaults.buttonColors(containerColor = Main_Navy),
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     shape = RoundedCornerShape(20.dp)
                 ) {
@@ -814,22 +667,16 @@ fun IdeaPostCard(post: IdeaPost) {
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            // 왼쪽: 프로필 + 작성자 정보
             Row(
                 modifier = Modifier.weight(1f),
                 verticalAlignment = Alignment.Top
             ) {
-                // 프로필 이미지 (인기글과 동일한 스타일)
                 Box(
                     modifier = Modifier
                         .size(40.dp)
                         .clip(CircleShape)
                         .background(White)
-                        .border(
-                            width = 1.dp,
-                            color = Main_Navy,
-                            shape = CircleShape
-                        ),
+                        .border(1.dp, Main_Navy, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -839,33 +686,21 @@ fun IdeaPostCard(post: IdeaPost) {
                         modifier = Modifier.size(28.dp)
                     )
                 }
-
                 Spacer(modifier = Modifier.width(8.dp))
-
-                // 작성자명과 시간
-                Column(
-                    modifier = Modifier.weight(1f)
-                ) {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = post.author,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         color = Dark_Navy_01
                     )
-                    Text(
-                        text = post.timeAgo,
-                        fontSize = 14.sp,
-                        color = Gray_01
-                    )
+                    Text(text = post.timeAgo, fontSize = 14.sp, color = Gray_01)
                 }
             }
 
-            // 오른쪽: 카테고리 버튼
             Button(
                 onClick = { /* 카테고리 */ },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Main_Navy
-                ),
+                colors = ButtonDefaults.buttonColors(containerColor = Main_Navy),
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 shape = RoundedCornerShape(20.dp),
                 modifier = Modifier.height(36.dp)
@@ -880,28 +715,21 @@ fun IdeaPostCard(post: IdeaPost) {
         }
 
         Spacer(modifier = Modifier.height(12.dp))
-
-        // 제목
         Text(
             text = post.title,
-            fontSize = 18.sp,
+            fontSize = 16.sp,
             fontWeight = FontWeight.Bold,
             color = Dark_Navy_01
         )
-
         Spacer(modifier = Modifier.height(8.dp))
-
-        // 내용 미리보기
         Text(
             text = post.content,
-            fontSize = 16.sp,
+            fontSize = 14.sp,
             color = Gray_01,
             maxLines = 2
         )
-
         Spacer(modifier = Modifier.height(12.dp))
 
-        // 좋아요 및 댓글 수
         if (post.likes != null || post.comments != null) {
             Row {
                 post.likes?.let { likes ->
@@ -913,11 +741,7 @@ fun IdeaPostCard(post: IdeaPost) {
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = likes.toString(),
-                            fontSize = 13.sp,
-                            color = Dark_Navy_01
-                        )
+                        Text(text = likes.toString(), fontSize = 13.sp, color = Dark_Navy_01)
                     }
                 }
 
@@ -934,19 +758,13 @@ fun IdeaPostCard(post: IdeaPost) {
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = comments.toString(),
-                            fontSize = 13.sp,
-                            color = Dark_Navy_01
-                        )
+                        Text(text = comments.toString(), fontSize = 13.sp, color = Dark_Navy_01)
                     }
                 }
             }
         }
 
         Spacer(modifier = Modifier.height(12.dp))
-
-        // 구분선
         HorizontalDivider(
             modifier = Modifier.fillMaxWidth(),
             thickness = 1.dp,
