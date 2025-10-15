@@ -6,7 +6,8 @@ data class IdeaPost(
     val timeAgo: String,
     val title: String,
     val content: String,
-    val imageUrl: String? = null,
-    val likes: Int? = null,
-    val comments: Int? = null
+    val imageUrl: String?,
+    val likes: Int?,
+    val comments: Int?,
+    val category: String
 )
