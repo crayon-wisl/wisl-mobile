@@ -83,4 +83,7 @@ dependencies {
 
     implementation("com.google.android.material:material:1.12.0")
 
+    // Coil
+    implementation("io.coil-kt:coil-compose:2.5.0")
+
 }

@@ -111,6 +111,14 @@ fun TopBarActions(navController: NavHostController) {
     val dest = navController.currentBackStackEntryAsState().value?.destination
 
     when {
+        dest?.hasRoute(Home::class) == true -> {
+            IconButton(onClick = { /* 검색 */ }) {
+                Icon(painterResource(R.drawable.ic_search), contentDescription = "검색")
+            }
+            IconButton(onClick = { /* 알림 */ }) {
+                Icon(painterResource(R.drawable.ic_alarm), contentDescription = "알림")
+            }
+        }
         dest?.hasRoute(Proposal::class) == true -> {
             IconButton(onClick = { /* 알림 */ }) {
                 Icon(painterResource(R.drawable.ic_alarm), contentDescription = "알림")
