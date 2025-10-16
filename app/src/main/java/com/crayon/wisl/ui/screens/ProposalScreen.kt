@@ -3,11 +3,13 @@ package com.crayon.wisl.ui.screens
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -24,7 +26,11 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -71,6 +77,12 @@ private fun sampleProposals() = listOf(
         ProposalStatus.DONE),
 )
 
+private fun ProposalStatus.label() = when (this) {
+    ProposalStatus.BEFORE   -> "매칭 전"
+    ProposalStatus.MATCHING -> "매칭 중"
+    ProposalStatus.DONE     -> "매칭 완료"
+}
+
 /* ===================== Screen ===================== */
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -93,9 +105,10 @@ fun ProposalScreen(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     // 선택된 토큰들(표시용) — 카테고리 칩 오른쪽에 노출
-    val selectedTokens = remember(sort, categories) {
+    val selectedTokens = remember(sort, categories, statuses) {
         buildList {
             add(sort)
+            addAll(statuses.map { it.label() })
             addAll(categories)
         }
     }
@@ -187,7 +200,7 @@ private fun SearchBar(
     value: String,
     onValueChange: (String) -> Unit
 ) {
-    val bg = Light_Gray // 세 번째 스샷 같은 아주 옅은 회색
+    val bg = Color(0xFFF5F5F5) // 세 번째 스샷 같은 아주 옅은 회색
 
     Box(
         modifier = Modifier
@@ -254,16 +267,16 @@ private fun FilterBar(
             // 사용자 정의 칩(리플 제거)
             if (showCategory) {      // ← 열렸을 땐 안 보이게
                 ChipPill(text = "카테고리", onClick = onClickCategory, true, true)
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(9.dp))
             }
 
             // 선택값 표시 토큰들 (가로 스크롤)
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier
-                    .horizontalScroll(rememberScrollState())
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(9.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp), // ← 양 끝 여백 확보
+                modifier = Modifier.weight(1f)                     // 오른쪽 + 버튼과 충돌 방지
             ) {
-                tokens.forEach { token ->
+                items(tokens) { token ->
                     SelectedToken(text = token)
                 }
             }
@@ -311,7 +324,7 @@ private fun ChipPill(
                 interactionSource = noRipple,
                 indication = null
             ) { onClick() }
-            .padding(horizontal = 12.dp, vertical = 7.dp),
+            .padding(horizontal = 12.dp, vertical = if(bottom) 4.dp else 5.dp),
         contentAlignment = Alignment.Center
     ) {
         Row(
@@ -321,8 +334,8 @@ private fun ChipPill(
             Text(
                 text,
                 color = fg,
-                style = if (bottom) MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
-                else MaterialTheme.typography.labelLarge
+                fontWeight = if(bottom) FontWeight.Bold else FontWeight.Medium,
+                fontSize = if(bottom) 11.sp else 14.sp
             )
             if (icon) {
                 Icon(
@@ -343,12 +356,13 @@ private fun SelectedToken(text: String) {
         modifier = Modifier
             .clip(RoundedCornerShape(18.dp))
             .background(Dark_Navy_03)
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .padding(horizontal = 16.dp, vertical = 5.dp)
     ) {
         Text(
             text,
             color = White,
-            style = MaterialTheme.typography.labelLarge
+            fontWeight = FontWeight.Medium,
+            fontSize = 14.sp
         )
     }
 }
@@ -383,11 +397,12 @@ private fun ProposalRow(
                     modifier = Modifier
                         .size(36.dp)
                         .clip(CircleShape)
+                        .border(1.dp, Black)
                         .background(Color(0xFFF2F6FF)),
                     contentAlignment = Alignment.Center
                 ) {
                     Image(
-                        painter = painterResource(id = R.drawable.ic_character_1), // ✅ drawable에 넣은 이미지 이름
+                        painter = painterResource(id = R.drawable.ic_character_1), // drawable에 넣은 이미지 이름
                         contentDescription = "아이콘",
                         modifier = Modifier.size(20.dp), // 필요 시 크기 조절
                         contentScale = ContentScale.Fit   // fit, crop, fillBounds 등 선택 가능
@@ -396,33 +411,34 @@ private fun ProposalRow(
 
 
                 Spacer(Modifier.width(8.dp))
-                Column {
-                    Text(item.author, fontWeight = FontWeight.SemiBold, color = Dark_Navy_01)
-                    Text(item.timeAgo, style = MaterialTheme.typography.bodySmall, color = Navy_02)
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(item.author, fontWeight = FontWeight.Bold, color = Dark_Navy_01, fontSize = 15.sp, style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)))
+                    Text(item.timeAgo, fontSize = 11.sp, color = Gray_01, style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)))
                 }
             }
-            Pill(text = item.category, bg = Dark_Navy_03, fg = White)
+            Pill(text = item.category, bg = Main_Navy, fg = White)
         }
 
         Spacer(Modifier.height(8.dp))
 
         Text(
             text = item.title,
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
             color = Dark_Navy_01
         )
 
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(9.dp))
 
         Text(
             text = item.summary,
-            style = MaterialTheme.typography.bodyMedium,
+            fontSize = 14.sp,
             color = Color(0xFF5A6678),
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(8.dp))
 
         // 하단: ❤ 5개 기업 제안 중  +  [상태칩]
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -432,8 +448,9 @@ private fun ProposalRow(
                 tint = Navy_02
             )
             Spacer(Modifier.width(6.dp))
-            Text("5개 기업 제안 중", style = MaterialTheme.typography.bodySmall, color = Navy_02)
-            Spacer(Modifier.width(8.dp))
+            Text("5", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Dark_Navy_01)
+            Text("개 기업 제안 중", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Main_Navy)
+            Spacer(Modifier.width(10.dp))
             StatusChip(item.status)
         }
     }
@@ -443,14 +460,15 @@ private fun ProposalRow(
 private fun Pill(text: String, bg: Color, fg: Color) {
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(50.dp))
             .background(bg)
-            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .padding(horizontal = 12.dp, vertical = 4.dp)
     ) {
         Text(
             text = text,
             color = fg,
-            style = MaterialTheme.typography.labelMedium
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold
         )
     }
 }
@@ -458,20 +476,31 @@ private fun Pill(text: String, bg: Color, fg: Color) {
 @Composable
 private fun StatusChip(status: ProposalStatus) {
     val (bg, fg, label) = when (status) {
-        ProposalStatus.BEFORE   -> Triple(Color(0xFFE5E8EC), White, "매칭 전")
+        ProposalStatus.BEFORE   -> Triple(Dark_Navy_03, White, "매칭 전")
         ProposalStatus.MATCHING -> Triple(Yellow, Black, "매칭 중")
         ProposalStatus.DONE     -> Triple(Yellow_02, White, "매칭 완료")
     }
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(bg)
-            .padding(horizontal = 8.dp, vertical = 2.dp)
+    Surface(
+        color = bg,
+        contentColor = fg,
+        shape = CircleShape // = RoundedCornerShape(percent = 50)
     ) {
         Text(
             text = label,
-            color = fg,
-            style = MaterialTheme.typography.labelSmall
+            maxLines = 1,
+            fontSize = 8.sp,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+            // ↓↓↓ 이 두 줄이 '두께'의 핵심 원인 제거
+            style = TextStyle(
+                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                // (선택) 줄간 여백까지 최대한 줄이고 싶으면:
+                lineHeight = 8.sp,
+                lineHeightStyle = LineHeightStyle(
+                    alignment = LineHeightStyle.Alignment.Center,
+                    trim = LineHeightStyle.Trim.Both
+                )
+            )
         )
     }
 }
@@ -562,13 +591,13 @@ private fun FilterSheet(
                             interactionSource = noRipple,
                             indication = null
                         ) { onToggleCategory(c) }
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                        .padding(horizontal = 12.dp, vertical = 5.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         c,
                         color = if (sel) White else Dark_Navy_01,
-                        style = MaterialTheme.typography.labelMedium,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -597,9 +626,9 @@ private fun SelectableMultiChip(
                 interactionSource = noRipple,
                 indication = null
             ) { onClick() }
-            .padding(horizontal = 12.dp, vertical = 7.dp),
+            .padding(horizontal = 12.dp, vertical = 5.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(label, color = fg, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+        Text(label, color = fg, fontSize = 11.sp, fontWeight = FontWeight.Bold)
     }
 }
