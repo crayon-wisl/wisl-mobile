@@ -25,3 +25,5 @@ object CompanySignUp
 object Onboarding
 @Serializable
 object ForgotPassword
+@Serializable
+object IdeaSearch

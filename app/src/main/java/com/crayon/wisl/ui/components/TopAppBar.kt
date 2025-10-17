@@ -32,6 +32,7 @@ import com.crayon.wisl.R
 import com.crayon.wisl.navigation.CompanySignUp
 import com.crayon.wisl.navigation.ForgotPassword
 import com.crayon.wisl.navigation.Home
+import com.crayon.wisl.navigation.IdeaSearch
 import com.crayon.wisl.navigation.Login
 import com.crayon.wisl.navigation.Onboarding
 import com.crayon.wisl.navigation.Profile
@@ -102,6 +103,7 @@ fun getTopBarTitle(navController: NavHostController): String {
         dest.hasRoute(SignUp::class) -> "일반 회원가입"
         dest.hasRoute(CompanySignUp::class) -> "기업 회원가입"
         dest.hasRoute(ForgotPassword::class) -> "비밀번호 찾기"
+        dest.hasRoute(IdeaSearch::class) -> "검색"
         else -> ""
     }
 }
@@ -112,7 +114,7 @@ fun TopBarActions(navController: NavHostController) {
 
     when {
         dest?.hasRoute(Home::class) == true -> {
-            IconButton(onClick = { /* 검색 */ }) {
+            IconButton(onClick = { navController.navigate(IdeaSearch) }) {
                 Icon(painterResource(R.drawable.ic_search), contentDescription = "검색")
             }
             IconButton(onClick = { /* 알림 */ }) {
