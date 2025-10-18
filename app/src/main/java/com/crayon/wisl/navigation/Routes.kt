@@ -31,3 +31,5 @@ object IdeaSearch
 object IdeaRegister
 @Serializable
 data class IdeaDetail(val title: String)
+@Serializable
+object IdeaEdit

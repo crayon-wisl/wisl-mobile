@@ -4,18 +4,22 @@ import android.annotation.SuppressLint
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import com.crayon.wisl.entity.response.IdeaEditDto
 import com.crayon.wisl.ui.screens.ChatScreen
 import com.crayon.wisl.ui.screens.CompanySignUpScreen
 import com.crayon.wisl.ui.screens.ForgotPasswordScreen
 import com.crayon.wisl.ui.screens.FundingScreen
 import com.crayon.wisl.ui.screens.HomeScreen
 import com.crayon.wisl.ui.screens.IdeaDetailScreen
+import com.crayon.wisl.ui.screens.IdeaEditScreen
 import com.crayon.wisl.ui.screens.IdeaRegisterScreen
 import com.crayon.wisl.ui.screens.IdeaSearchScreen
 import com.crayon.wisl.ui.screens.LoginScreen
@@ -31,11 +35,13 @@ fun AppNavHost(
     navController: NavHostController,
     modifier: Modifier = Modifier,
     onRegisterStateChanged: (Boolean) -> Unit = {},
-    onRegisterClickChanged: (() -> Unit) -> Unit = {}
+    onRegisterClickChanged: (() -> Unit) -> Unit = {},
+    onEditStateChanged: (Boolean) -> Unit = {},
+    onEditClickChanged: (() -> Unit) -> Unit = {}
 ) {
     NavHost(
         navController = navController,
-        startDestination = Home,
+        startDestination = Login,
         modifier = modifier
     ) {
         composable<Login> {
@@ -166,7 +172,26 @@ fun AppNavHost(
         }
 
         composable<IdeaDetail> {
-            IdeaDetailScreen()
+            IdeaDetailScreen(
+                onNavigateToIdeaEdit = {
+                    navController.navigate(IdeaEdit)
+                }
+            )
+        }
+
+        composable<IdeaEdit> {
+            val dummy = IdeaEditDto(
+                id = 123L,
+                title = "기존 제목",
+                content = "기존 내용입니다.",
+                category = "애플리케이션",
+                imageUrl = "https://picsum.photos/400/300"
+            )
+
+            IdeaEditScreen(
+                ideaEditDto = dummy,
+                isEditEnabled = { enabled -> onEditStateChanged(enabled) }
+            )
         }
     }
 }

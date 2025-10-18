@@ -53,7 +53,8 @@ data class FloatingHeart(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun IdeaDetailScreen(
-    ideaDetail: IdeaDetail = DummyData.sampleIdeaDetail
+    ideaDetail: IdeaDetail = DummyData.sampleIdeaDetail,
+    onNavigateToIdeaEdit: () -> Unit
 ) {
     var commentText by remember { mutableStateOf("") }
 
@@ -94,7 +95,8 @@ fun IdeaDetailScreen(
             // 작성자 정보
             AuthorHeader(
                 author = ideaDetail.author,
-                timestamp = ideaDetail.createdAt
+                timestamp = ideaDetail.createdAt,
+                onNavigateToIdeaEdit = onNavigateToIdeaEdit
             )
 
             // 제목
@@ -420,7 +422,8 @@ fun FloatingHeartAnimation(heart: FloatingHeart) {
 @Composable
 fun AuthorHeader(
     author: Author,
-    timestamp: String
+    timestamp: String,
+    onNavigateToIdeaEdit: () -> Unit
 ) {
     var expandedMenu by remember { mutableStateOf(false) }
 
@@ -508,6 +511,7 @@ fun AuthorHeader(
                             onClick = {
                                 expandedMenu = false
                                 // TODO: 수정 로직
+                                onNavigateToIdeaEdit()
                             },
                             interactionSource = editInteractionSource,
                             indication = null

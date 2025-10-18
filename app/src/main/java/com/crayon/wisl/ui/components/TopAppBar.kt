@@ -35,6 +35,7 @@ import com.crayon.wisl.navigation.CompanySignUp
 import com.crayon.wisl.navigation.ForgotPassword
 import com.crayon.wisl.navigation.Home
 import com.crayon.wisl.navigation.IdeaDetail
+import com.crayon.wisl.navigation.IdeaEdit
 import com.crayon.wisl.navigation.IdeaRegister
 import com.crayon.wisl.navigation.IdeaSearch
 import com.crayon.wisl.navigation.Login
@@ -112,6 +113,7 @@ fun getTopBarTitle(navController: NavHostController): String {
         dest.hasRoute(ForgotPassword::class) -> "비밀번호 찾기"
         dest.hasRoute(IdeaSearch::class) -> "검색"
         dest.hasRoute(IdeaRegister::class) -> "아이디어 등록"
+        dest.hasRoute(IdeaEdit::class)      -> "아이디어 수정"
         dest.hasRoute(IdeaDetail::class) -> {
             backStackEntry?.toRoute<IdeaDetail>()?.title ?: "아이디어 글"
         }
@@ -123,7 +125,9 @@ fun getTopBarTitle(navController: NavHostController): String {
 fun TopBarActions(
     navController: NavHostController,
     isRegisterEnabled: Boolean = false,
-    onRegisterClick: () -> Unit = {}
+    onRegisterClick: () -> Unit = {},
+    isEditEnabled: Boolean = false,
+    onEditClick: () -> Unit = {}
 ) {
     val dest = navController.currentBackStackEntryAsState().value?.destination
 
@@ -140,6 +144,12 @@ fun TopBarActions(
                     fontWeight = FontWeight.SemiBold,
                     color = if (isRegisterEnabled) Main_Navy else Gray_01
                 )
+            }
+        }
+        dest?.hasRoute(IdeaEdit::class) == true -> {
+            TextButton(onClick = onEditClick, enabled = isEditEnabled) {
+                Text(text = "수정", fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                    color = if (isEditEnabled) Main_Navy else Gray_01)
             }
         }
         dest?.hasRoute(Home::class) == true -> {

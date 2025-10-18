@@ -66,6 +66,9 @@ fun MainScreen() {
     var isRegisterEnabled by remember { mutableStateOf(false) }
     var onRegisterClick by remember { mutableStateOf({}) }
 
+    var isEditEnabled by remember { mutableStateOf(false) }
+    var onEditClick by remember { mutableStateOf({}) }
+
     // 🔹 현재 목적지가 topLevelRoutes 중 하나인지 확인
     val isTopLevel = dest?.hierarchy?.any { d ->
         topLevelRoutes.any { route -> d.hasRoute(route.route::class) }
@@ -85,7 +88,9 @@ fun MainScreen() {
                         TopBarActions(
                             navController = navController,
                             isRegisterEnabled = isRegisterEnabled,
-                            onRegisterClick = onRegisterClick
+                            onRegisterClick = onRegisterClick,
+                            isEditEnabled = isEditEnabled,
+                            onEditClick = onEditClick
                         )
                     }
                 )
@@ -101,7 +106,9 @@ fun MainScreen() {
             navController = navController,
             Modifier.padding(innerPadding),
             onRegisterStateChanged = { enabled -> isRegisterEnabled = enabled },
-            onRegisterClickChanged = { callback -> onRegisterClick = callback }
+            onRegisterClickChanged = { callback -> onRegisterClick = callback },
+            onEditStateChanged = { enabled -> isEditEnabled = enabled },
+            onEditClickChanged = { callback -> onEditClick = callback }
         )
     }
 }
