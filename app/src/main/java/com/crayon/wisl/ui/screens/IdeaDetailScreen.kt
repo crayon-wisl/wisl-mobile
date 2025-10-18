@@ -41,15 +41,18 @@ fun IdeaDetailScreen(
 ) {
     var commentText by remember { mutableStateOf("") }
 
-    Box(
+    Column(
         modifier = Modifier
             .fillMaxSize()
+            .imePadding()  // 먼저 imePadding 적용
+            .background(White)  // 그 다음 background
     ) {
+        // 스크롤 가능한 콘텐츠 영역
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
+                .weight(1f)  // 남은 공간을 모두 차지
                 .verticalScroll(rememberScrollState())
-                .padding(bottom = 72.dp)
         ) {
             // 작성자 정보
             AuthorHeader(
@@ -100,7 +103,6 @@ fun IdeaDetailScreen(
                         )
                     }
                 }
-
             }
 
             // 좋아요, 댓글 수
@@ -115,9 +117,9 @@ fun IdeaDetailScreen(
             Divider(
                 color = Dark_Navy_01,
                 thickness = 1.5.dp,
-                modifier = Modifier
-                    .padding(top = 8.dp)
+                modifier = Modifier.padding(top = 8.dp)
             )
+
             Spacer(modifier = Modifier.height(16.dp))
 
             // 댓글 목록
@@ -135,15 +137,17 @@ fun IdeaDetailScreen(
                         onLikeClick = { /* 대댓글 좋아요 */ }
                     )
                 }
+                Divider(
+                    color = LLightGray,
+                    thickness = 1.dp,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                )
             }
         }
 
-        // 댓글 입력 영역
+        // 댓글 입력 영역 (Column의 자식으로 배치)
         Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.BottomCenter)
-                .imePadding(),
+            modifier = Modifier.fillMaxWidth(),
             shadowElevation = 16.dp,
             tonalElevation = 3.dp,
             color = White
