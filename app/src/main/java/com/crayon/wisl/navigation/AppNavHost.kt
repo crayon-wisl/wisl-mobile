@@ -15,6 +15,7 @@ import com.crayon.wisl.ui.screens.CompanySignUpScreen
 import com.crayon.wisl.ui.screens.ForgotPasswordScreen
 import com.crayon.wisl.ui.screens.FundingScreen
 import com.crayon.wisl.ui.screens.HomeScreen
+import com.crayon.wisl.ui.screens.IdeaDetailScreen
 import com.crayon.wisl.ui.screens.IdeaRegisterScreen
 import com.crayon.wisl.ui.screens.IdeaSearchScreen
 import com.crayon.wisl.ui.screens.LoginScreen
@@ -34,7 +35,7 @@ fun AppNavHost(
 ) {
     NavHost(
         navController = navController,
-        startDestination = Login,
+        startDestination = Home,
         modifier = modifier
     ) {
         composable<Login> {
@@ -59,6 +60,9 @@ fun AppNavHost(
                 viewModel = homeViewModel,
                 onNavigateToIdeaRegister = {
                     navController.navigate(IdeaRegister)
+                },
+                onNavigateToIdeaDetail = { title ->
+                    navController.navigate(IdeaDetail(title = title))
                 }
             )
         }
@@ -159,6 +163,10 @@ fun AppNavHost(
                     launchSingleTop = true
                 }
             }
+        }
+
+        composable<IdeaDetail> {
+            IdeaDetailScreen()
         }
     }
 }

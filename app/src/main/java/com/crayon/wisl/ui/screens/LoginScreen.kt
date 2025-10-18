@@ -15,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -43,6 +44,7 @@ fun LoginScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .imePadding()
             .verticalScroll(scrollState)
             .padding(horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -263,6 +265,7 @@ fun CustomTextField(
                         color = Main_Navy,
                         fontSize = 18.sp
                     ),
+                    cursorBrush = SolidColor(Main_Navy),
                     visualTransformation = if (isPassword) PasswordVisualTransformation() else VisualTransformation.None,
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -277,6 +280,7 @@ fun CustomTextField(
                     color = Main_Navy,
                     fontSize = 18.sp
                 ),
+                cursorBrush = SolidColor(Main_Navy),
                 visualTransformation = if (isPassword) PasswordVisualTransformation() else VisualTransformation.None,
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
