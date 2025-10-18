@@ -371,11 +371,6 @@ fun HomeScreen(
                                 )
                             }
                         }
-
-                        HorizontalDivider(
-                            color = Light_Gray,
-                            thickness = 1.dp
-                        )
                     }
                 }
             }
