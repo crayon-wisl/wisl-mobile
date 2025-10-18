@@ -1,6 +1,5 @@
 package com.crayon.wisl.ui.screens
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,16 +34,26 @@ import com.crayon.wisl.ui.theme.Gray_01
 import com.crayon.wisl.ui.theme.Light_Gray
 import com.crayon.wisl.ui.theme.Main_Navy
 import com.crayon.wisl.ui.theme.White
-import kotlinx.coroutines.launch
+import com.crayon.wisl.viewmodel.HomeViewModel
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen() {
+fun HomeScreen(
+    viewModel: HomeViewModel
+) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     var showBottomSheet by remember { mutableStateOf(false) }
     var selectedSortOrder by remember { mutableStateOf<String?>(null) }
     var selectedCategories by remember { mutableStateOf(setOf<String>()) }
+
+    val searchQuery by viewModel.searchQuery.collectAsState()
+
+    DisposableEffect(Unit) {
+        onDispose {
+            viewModel.clearSearchQuery()
+        }
+    }
 
     val sortOptions = listOf("최신순", "인기순")
     val categories = listOf(
@@ -72,62 +81,83 @@ fun HomeScreen() {
 
     val allIdeaPosts = remember {
         listOf(
-            // 이미지 + 좋아요 + 댓글
-            IdeaPost(1, "김싸피", "1시간 전", "독서 SNS 앱 아이디어",
+            IdeaPost(
+                1, "김싸피", "1시간 전", "독서 SNS 앱 아이디어",
                 "책을 읽으면서 감명 깊은 구절을 공유하고, 같은 책을 읽는 사람들과 소통할 수 있는 플랫폼",
-                "https://picsum.photos/400/300?random=1", 142, 5, "애플리케이션"),
-            // 좋아요만
-            IdeaPost(2, "최싸피", "2시간 전", "운동 루틴 추천 앱",
+                "https://picsum.photos/400/300?random=1", 142, 5, "애플리케이션"
+            ),
+            IdeaPost(
+                2, "최싸피", "2시간 전", "운동 루틴 추천 앱",
                 "사용자의 체력 수준과 목표에 맞춰 개인화된 운동 루틴을 추천해주는 앱",
-                null, 89, null, "애플리케이션"),
-            // 이미지 + 댓글만
-            IdeaPost(3, "박싸피", "3시간 전", "인터랙티브 동화책",
+                null, 89, null, "애플리케이션"
+            ),
+            IdeaPost(
+                3, "박싸피", "3시간 전", "인터랙티브 동화책",
                 "아이들이 선택에 따라 이야기가 달라지는 참여형 동화책 시리즈",
-                "https://picsum.photos/400/300?random=2", null, 8, "도서"),
-            // 댓글만
-            IdeaPost(4, "이싸피", "4시간 전", "자기계발 단편집",
+                "https://picsum.photos/400/300?random=2", null, 8, "도서"
+            ),
+            IdeaPost(
+                4, "이싸피", "4시간 전", "자기계발 단편집",
                 "바쁜 현대인을 위한 10분 안에 읽을 수 있는 자기계발 컨텐츠 모음집",
-                null, null, 15, "도서"),
-            // 이미지 + 좋아요 + 댓글
-            IdeaPost(5, "정싸피", "5시간 전", "반려동물 웹툰",
+                null, null, 15, "도서"
+            ),
+            IdeaPost(
+                5, "정싸피", "5시간 전", "반려동물 웹툰",
                 "반려동물과 함께하는 일상을 유머러스하게 그린 힐링 웹툰",
-                "https://picsum.photos/400/300?random=3", 123, 22, "웹툰·만화"),
-            // 좋아요 + 댓글 (이미지 없음)
-            IdeaPost(6, "한싸피", "6시간 전", "SF 판타지 웹툰",
+                "https://picsum.photos/400/300?random=3", 123, 22, "웹툰·만화"
+            ),
+            IdeaPost(
+                6, "한싸피", "6시간 전", "SF 판타지 웹툰",
                 "미래 세계를 배경으로 한 모험과 성장 이야기",
-                null, 178, 31, "웹툰·만화"),
-            // 이미지만
-            IdeaPost(7, "송싸피", "7시간 전", "감성 다이어리 패키지",
+                null, 178, 31, "웹툰·만화"
+            ),
+            IdeaPost(
+                7, "송싸피", "7시간 전", "감성 다이어리 패키지",
                 "매일의 감정을 기록할 수 있는 스티커와 펜이 포함된 다이어리 세트",
-                "https://picsum.photos/400/300?random=4", null, null, "디자인·문구"),
-            // 좋아요만
-            IdeaPost(8, "윤싸피", "8시간 전", "친환경 필기구 세트",
+                "https://picsum.photos/400/300?random=4", null, null, "디자인·문구"
+            ),
+            IdeaPost(
+                8, "윤싸피", "8시간 전", "친환경 필기구 세트",
                 "재활용 소재로 만든 세련된 디자인의 펜과 노트 세트",
-                null, 72, null, "디자인·문구"),
-            // 이미지 + 좋아요 + 댓글
-            IdeaPost(9, "장싸피", "9시간 전", "캐릭터 키링 컬렉션",
+                null, 72, null, "디자인·문구"
+            ),
+            IdeaPost(
+                9, "장싸피", "9시간 전", "캐릭터 키링 컬렉션",
                 "귀여운 동물 캐릭터를 테마로 한 키링과 파우치 시리즈",
-                "https://picsum.photos/400/300?random=5", 156, 18, "캐릭터·굿즈"),
-            // 댓글만
-            IdeaPost(10, "임싸피", "10시간 전", "레트로 감성 굿즈",
+                "https://picsum.photos/400/300?random=5", 156, 18, "캐릭터·굿즈"
+            ),
+            IdeaPost(
+                10, "임싸피", "10시간 전", "레트로 감성 굿즈",
                 "90년대 향수를 자극하는 빈티지 스타일의 캐릭터 상품",
-                null, null, 25, "캐릭터·굿즈"),
-            // 이미지 + 댓글만
-            IdeaPost(11, "오싸피", "11시간 전", "모듈형 수납 시스템",
+                null, null, 25, "캐릭터·굿즈"
+            ),
+            IdeaPost(
+                11, "오싸피", "11시간 전", "모듈형 수납 시스템",
                 "공간에 맞춰 자유롭게 조합 가능한 미니멀 디자인 수납함",
-                "https://picsum.photos/400/300?random=6", null, 14, "홈·리빙"),
-            // 아무것도 없음
-            IdeaPost(12, "강싸피", "12시간 전", "스마트 식물 화분",
+                "https://picsum.photos/400/300?random=6", null, 14, "홈·리빙"
+            ),
+            IdeaPost(
+                12, "강싸피", "12시간 전", "스마트 식물 화분",
                 "자동 급수 기능과 성장 상태를 알려주는 IoT 화분",
-                null, null, null, "홈·리빙")
+                null, null, null, "홈·리빙"
+            )
         )
     }
 
-    val filteredIdeaPosts = remember(selectedSortOrder, selectedCategories) {
+    val filteredIdeaPosts = remember(selectedSortOrder, selectedCategories, searchQuery) {
         var filtered = allIdeaPosts
+
+        if (!searchQuery.isNullOrEmpty()) {
+            filtered = filtered.filter { post ->
+                post.title.contains(searchQuery!!, ignoreCase = true) ||
+                        post.content.contains(searchQuery!!, ignoreCase = true)
+            }
+        }
+
         if (selectedCategories.isNotEmpty()) {
             filtered = filtered.filter { it.category in selectedCategories }
         }
+
         when (selectedSortOrder) {
             "최신순" -> filtered
             "인기순" -> filtered.sortedByDescending { (it.likes ?: 0) + (it.comments ?: 0) * 2 }
@@ -137,83 +167,87 @@ fun HomeScreen() {
 
     var currentPage by remember { mutableStateOf(0) }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+    ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize()
         ) {
-            // 인기글 섹션 헤더
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        painter = painterResource(com.crayon.wisl.R.drawable.ic_hot),
-                        contentDescription = "인기글",
-                        tint = Main_Navy,
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "인기글",
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Dark_Navy_01
-                    )
-                }
-            }
-
-            // 인기글 가로 스크롤
-            item {
-                val lazyListState = rememberLazyListState()
-
-                LaunchedEffect(lazyListState.firstVisibleItemIndex, lazyListState.firstVisibleItemScrollOffset) {
-                    val itemWidth = 350f + 16f
-                    val offset = lazyListState.firstVisibleItemScrollOffset.toFloat()
-                    val visibleIndex = lazyListState.firstVisibleItemIndex
-                    currentPage = if (offset > itemWidth / 2) {
-                        (visibleIndex + 1).coerceAtMost(popularPosts.size - 1)
-                    } else {
-                        visibleIndex
-                    }
-                }
-
-                LazyRow(
-                    state = lazyListState,
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    items(popularPosts) { post ->
-                        PopularPostCard(post)
-                    }
-                }
-            }
-
-            // 페이지 인디케이터
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 16.dp),
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    repeat(popularPosts.size) { index ->
-                        Box(
-                            modifier = Modifier
-                                .size(8.dp)
-                                .clip(CircleShape)
-                                .background(if (index == currentPage) Main_Navy else Light_Gray)
+            if (searchQuery.isNullOrEmpty()) {
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            painter = painterResource(com.crayon.wisl.R.drawable.ic_hot),
+                            contentDescription = "인기글",
+                            tint = Main_Navy,
+                            modifier = Modifier.size(24.dp)
                         )
-                        if (index < popularPosts.size - 1) {
-                            Spacer(modifier = Modifier.width(8.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "인기글",
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Dark_Navy_01
+                        )
+                    }
+                }
+
+                item {
+                    val lazyListState = rememberLazyListState()
+
+                    LaunchedEffect(
+                        lazyListState.firstVisibleItemIndex,
+                        lazyListState.firstVisibleItemScrollOffset
+                    ) {
+                        val itemWidth = 350f + 16f
+                        val offset = lazyListState.firstVisibleItemScrollOffset.toFloat()
+                        val visibleIndex = lazyListState.firstVisibleItemIndex
+                        currentPage = if (offset > itemWidth / 2) {
+                            (visibleIndex + 1).coerceAtMost(popularPosts.size - 1)
+                        } else {
+                            visibleIndex
+                        }
+                    }
+
+                    LazyRow(
+                        state = lazyListState,
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        items(popularPosts) { post ->
+                            PopularPostCard(post)
+                        }
+                    }
+                }
+
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 16.dp),
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        repeat(popularPosts.size) { index ->
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(if (index == currentPage) Main_Navy else Light_Gray)
+                            )
+                            if (index < popularPosts.size - 1) {
+                                Spacer(modifier = Modifier.width(8.dp))
+                            }
                         }
                     }
                 }
             }
 
-            // 아이디어 섹션 헤더 - sticky header로 고정
             stickyHeader {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
@@ -224,7 +258,6 @@ fun HomeScreen() {
                             .fillMaxWidth()
                             .background(White)
                     ) {
-                        // 아이디어 제목과 추가 버튼
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -241,7 +274,7 @@ fun HomeScreen() {
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = "아이디어",
+                                    text = if (searchQuery.isNullOrEmpty()) "아이디어" else "검색 결과",
                                     fontSize = 20.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Dark_Navy_01
@@ -261,7 +294,6 @@ fun HomeScreen() {
                             }
                         }
 
-                        // 필터 버튼들
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -290,17 +322,49 @@ fun HomeScreen() {
                                     Spacer(modifier = Modifier.width(8.dp))
                                 }
 
+                                // 검색어 칩 표시 - ViewModel 사용
+                                if (!searchQuery.isNullOrEmpty()) {
+                                    SelectedToken(
+                                        text = searchQuery!!,
+                                        onRemove = { viewModel.clearSearchQuery() }
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                }
+
                                 selectedCategories.forEach { category ->
                                     SelectedToken(
                                         text = category,
-                                        onRemove = { selectedCategories = selectedCategories - category }
+                                        onRemove = {
+                                            selectedCategories = selectedCategories - category
+                                        }
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
                                 }
                             }
                         }
 
-                        // 구분선
+                        if (!searchQuery.isNullOrEmpty()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "\"$searchQuery\"",
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Main_Navy
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "결과 ${filteredIdeaPosts.size}개",
+                                    fontSize = 14.sp,
+                                    color = Gray_01
+                                )
+                            }
+                        }
+
                         HorizontalDivider(
                             color = Light_Gray,
                             thickness = 1.dp
@@ -309,13 +373,28 @@ fun HomeScreen() {
                 }
             }
 
-            // 아이디어 글 목록
             items(filteredIdeaPosts) { post ->
                 IdeaPostCard(post)
             }
+
+            if (filteredIdeaPosts.isEmpty() && !searchQuery.isNullOrEmpty()) {
+                item {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 48.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = "검색 결과가 없습니다",
+                            fontSize = 16.sp,
+                            color = Gray_01
+                        )
+                    }
+                }
+            }
         }
 
-        // Bottom Sheet
         if (showBottomSheet) {
             ModalBottomSheet(
                 onDismissRequest = { showBottomSheet = false },
@@ -729,7 +808,6 @@ fun IdeaPostCard(post: IdeaPost) {
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // 제목과 내용을 이미지와 함께 배치
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
@@ -752,7 +830,6 @@ fun IdeaPostCard(post: IdeaPost) {
                 )
             }
 
-            // 이미지가 있는 경우
             post.imageUrl?.let { imageUrl ->
                 Spacer(modifier = Modifier.width(12.dp))
                 AsyncImage(
@@ -768,7 +845,6 @@ fun IdeaPostCard(post: IdeaPost) {
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // 좋아요, 댓글이 하나라도 있을 때만 표시
         if (post.likes != null || post.comments != null) {
             Row {
                 post.likes?.let { likes ->
