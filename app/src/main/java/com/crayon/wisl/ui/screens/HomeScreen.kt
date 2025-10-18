@@ -1,5 +1,6 @@
 package com.crayon.wisl.ui.screens
 
+import android.R.attr.onClick
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -41,7 +42,8 @@ import com.crayon.wisl.viewmodel.HomeViewModel
 @Composable
 fun HomeScreen(
     viewModel: HomeViewModel,
-    onNavigateToIdeaRegister: () -> Unit
+    onNavigateToIdeaRegister: () -> Unit,
+    onNavigateToIdeaDetail: (String) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
@@ -223,7 +225,10 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
                         items(popularPosts) { post ->
-                            PopularPostCard(post)
+                            PopularPostCard(
+                                post,
+                                onClick = { title -> onNavigateToIdeaDetail(title) }
+                            )
                         }
                     }
                 }
@@ -366,17 +371,15 @@ fun HomeScreen(
                                 )
                             }
                         }
-
-                        HorizontalDivider(
-                            color = Light_Gray,
-                            thickness = 1.dp
-                        )
                     }
                 }
             }
 
             items(filteredIdeaPosts) { post ->
-                IdeaPostCard(post)
+                IdeaPostCard(
+                    post,
+                    onClick = { title -> onNavigateToIdeaDetail(title) }
+                )
             }
 
             if (filteredIdeaPosts.isEmpty() && !searchQuery.isNullOrEmpty()) {
@@ -592,11 +595,15 @@ private fun SelectableMultiChip(
 }
 
 @Composable
-fun PopularPostCard(post: PopularPost) {
+fun PopularPostCard(
+    post: PopularPost,
+    onClick: (String) -> Unit = {}
+) {
     Card(
         modifier = Modifier
             .width(350.dp)
-            .height(240.dp),
+            .height(240.dp)
+            .clickable { onClick(post.title) },
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = White),
         elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
@@ -750,10 +757,14 @@ fun PopularPostCard(post: PopularPost) {
 }
 
 @Composable
-fun IdeaPostCard(post: IdeaPost) {
+fun IdeaPostCard(
+    post: IdeaPost,
+    onClick: (String) -> Unit = {}
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .clickable { onClick(post.title) }
             .padding(horizontal = 16.dp, vertical = 16.dp)
     ) {
         Row(

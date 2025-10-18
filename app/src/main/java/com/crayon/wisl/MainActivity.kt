@@ -1,6 +1,5 @@
 package com.crayon.wisl
 
-import android.annotation.SuppressLint
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -8,6 +7,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -20,16 +20,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavDestination.Companion.hierarchy
-import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.crayon.wisl.navigation.AppNavHost
 import com.crayon.wisl.navigation.BottomNavigationBar
-import com.crayon.wisl.navigation.Home
-import com.crayon.wisl.navigation.Login
-import com.crayon.wisl.navigation.Profile
-import com.crayon.wisl.navigation.Proposal
-import com.crayon.wisl.navigation.SignUp
 import com.crayon.wisl.navigation.shouldShowBottomBar
 import com.crayon.wisl.ui.components.CustomTopAppBar
 import com.crayon.wisl.ui.theme.White
@@ -52,6 +46,7 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier
                         .fillMaxSize()
                         .background(White)
+                        .windowInsetsPadding(WindowInsets.navigationBars)
                         .windowInsetsPadding(WindowInsets.statusBars)
                 ) {
                     MainScreen()

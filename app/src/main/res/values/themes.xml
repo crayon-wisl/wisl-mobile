@@ -2,6 +2,8 @@
 <resources>
 
     <style name="Theme.Wisl"  parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/splash_background</item>
+        <item name="colorAccent">@color/splash_background</item>
         <item name="android:windowNoTitle">true</item>
         <item name="windowNoTitle">true</item>
         <item name="android:windowActionBar">false</item>

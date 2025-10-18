@@ -29,10 +29,12 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.toRoute
 import com.crayon.wisl.R
 import com.crayon.wisl.navigation.CompanySignUp
 import com.crayon.wisl.navigation.ForgotPassword
 import com.crayon.wisl.navigation.Home
+import com.crayon.wisl.navigation.IdeaDetail
 import com.crayon.wisl.navigation.IdeaRegister
 import com.crayon.wisl.navigation.IdeaSearch
 import com.crayon.wisl.navigation.Login
@@ -98,6 +100,7 @@ fun shouldShowTopBar(navController: NavHostController): Boolean {
 @Composable
 fun getTopBarTitle(navController: NavHostController): String {
     val dest = navController.currentBackStackEntryAsState().value?.destination ?: return ""
+    val backStackEntry = navController.currentBackStackEntryAsState().value
 
     return when {
         dest.hasRoute(Home::class)     -> "홈"
@@ -109,6 +112,9 @@ fun getTopBarTitle(navController: NavHostController): String {
         dest.hasRoute(ForgotPassword::class) -> "비밀번호 찾기"
         dest.hasRoute(IdeaSearch::class) -> "검색"
         dest.hasRoute(IdeaRegister::class) -> "아이디어 등록"
+        dest.hasRoute(IdeaDetail::class) -> {
+            backStackEntry?.toRoute<IdeaDetail>()?.title ?: "아이디어 글"
+        }
         else -> ""
     }
 }

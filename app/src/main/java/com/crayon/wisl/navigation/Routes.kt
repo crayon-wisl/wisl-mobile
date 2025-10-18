@@ -29,3 +29,5 @@ object ForgotPassword
 object IdeaSearch
 @Serializable
 object IdeaRegister
+@Serializable
+data class IdeaDetail(val title: String)
