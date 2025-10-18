@@ -1,5 +1,6 @@
 package com.crayon.wisl.ui.screens
 
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -17,10 +18,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import com.crayon.wisl.R
 import com.crayon.wisl.data.model.Author
 import com.crayon.wisl.data.model.Comment
@@ -33,6 +37,15 @@ import com.crayon.wisl.ui.theme.LLightGray
 import com.crayon.wisl.ui.theme.Main_Navy
 import com.crayon.wisl.ui.theme.White
 import com.crayon.wisl.ui.theme.Yellow_02
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.random.Random
+
+data class FloatingHeart(
+    val id: Int,
+    val offsetX: Float,
+    val duration: Int
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -44,6 +57,11 @@ fun IdeaDetailScreen(
     // 게시글 좋아요 상태 관리
     var isPostLiked by remember { mutableStateOf(ideaDetail.isLiked) }
     var postLikeCount by remember { mutableStateOf(ideaDetail.likeCount) }
+
+    // 하트 애니메이션 상태
+    var floatingHearts by remember { mutableStateOf<List<FloatingHeart>>(emptyList()) }
+    var heartIdCounter by remember { mutableStateOf(0) }
+    val coroutineScope = rememberCoroutineScope()
 
     // 전체 댓글 수 계산 (댓글 + 대댓글)
     val totalCommentCount = remember(ideaDetail) {
@@ -90,28 +108,19 @@ fun IdeaDetailScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // 이미지 (있을 경우)
+            // 이미지 (있을 경우에만 표시)
             if (ideaDetail.images.isNotEmpty()) {
-                Surface(
+                AsyncImage(
+                    model = ideaDetail.images.first(),
+                    contentDescription = "게시글 이미지",
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(200.dp)
-                        .padding(horizontal = 16.dp),
-                    color = LLightGray,
-                    shape = MaterialTheme.shapes.medium
-                ) {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_image_add),
-                            contentDescription = "이미지",
-                            modifier = Modifier.size(64.dp),
-                            tint = Color.Unspecified
-                        )
-                    }
-                }
+                        .padding(horizontal = 16.dp)
+                        .clip(MaterialTheme.shapes.medium),
+                    contentScale = ContentScale.Crop
+                )
+                Spacer(modifier = Modifier.height(16.dp))
             }
 
             // 좋아요, 댓글 수
@@ -161,113 +170,203 @@ fun IdeaDetailScreen(
         }
 
         // 댓글 입력 영역
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shadowElevation = 16.dp,
-            tonalElevation = 3.dp,
-            color = White
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shadowElevation = 16.dp,
+                tonalElevation = 3.dp,
+                color = White
             ) {
-                // 커스텀 TextField with 전송 버튼
-                Box(
+                Row(
                     modifier = Modifier
-                        .weight(1f)
-                        .shadow(
-                            elevation = 2.dp,
-                            shape = RoundedCornerShape(20.dp)
-                        )
-                        .background(
-                            color = White,
-                            shape = RoundedCornerShape(20.dp)
-                        )
-                        .border(
-                            width = 1.dp,
-                            color = LLightGray,
-                            shape = RoundedCornerShape(20.dp)
-                        )
-                        .padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 8.dp)
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth()
+                    // 커스텀 TextField with 전송 버튼
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .shadow(
+                                elevation = 2.dp,
+                                shape = RoundedCornerShape(20.dp)
+                            )
+                            .background(
+                                color = White,
+                                shape = RoundedCornerShape(20.dp)
+                            )
+                            .border(
+                                width = 1.dp,
+                                color = LLightGray,
+                                shape = RoundedCornerShape(20.dp)
+                            )
+                            .padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 8.dp)
                     ) {
-                        Box(modifier = Modifier.weight(1f)) {
-                            if (commentText.isEmpty()) {
-                                Text(
-                                    text = "댓글을 입력하세요.",
-                                    color = Gray_01,
-                                    fontWeight = FontWeight.Medium,
-                                    fontSize = 14.sp
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Box(modifier = Modifier.weight(1f)) {
+                                if (commentText.isEmpty()) {
+                                    Text(
+                                        text = "댓글을 입력하세요.",
+                                        color = Gray_01,
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 14.sp
+                                    )
+                                }
+                                BasicTextField(
+                                    value = commentText,
+                                    onValueChange = { commentText = it },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    textStyle = LocalTextStyle.current.copy(
+                                        fontSize = 16.sp,
+                                        color = Black
+                                    )
                                 )
                             }
-                            BasicTextField(
-                                value = commentText,
-                                onValueChange = { commentText = it },
-                                modifier = Modifier.fillMaxWidth(),
-                                textStyle = LocalTextStyle.current.copy(
-                                    fontSize = 16.sp,
-                                    color = Black
-                                )
-                            )
-                        }
 
-                        // TextField 안의 전송 버튼
-                        IconButton(
-                            onClick = {
-                                if (commentText.isNotBlank()) {
-                                    // TODO: 댓글 전송 로직
-                                    commentText = ""
-                                }
-                            },
-                            modifier = Modifier.size(36.dp)
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_send),
-                                contentDescription = "전송",
-                                tint = Color.Unspecified,
-                                modifier = Modifier.size(32.dp)
-                            )
+                            // TextField 안의 전송 버튼
+                            IconButton(
+                                onClick = {
+                                    if (commentText.isNotBlank()) {
+                                        // TODO: 댓글 전송 로직
+                                        commentText = ""
+                                    }
+                                },
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_send),
+                                    contentDescription = "전송",
+                                    tint = Color.Unspecified,
+                                    modifier = Modifier.size(32.dp)
+                                )
+                            }
                         }
                     }
-                }
 
-                Spacer(modifier = Modifier.width(12.dp))
+                    Spacer(modifier = Modifier.width(12.dp))
 
-                // 좋아요 버튼 (게시글 좋아요 상태와 연동)
-                IconButton(
-                    onClick = {
-                        if (isPostLiked) {
-                            // 좋아요 취소
-                            isPostLiked = false
-                            postLikeCount = postLikeCount - 1
-                        } else {
-                            // 좋아요 추가
-                            isPostLiked = true
-                            postLikeCount = postLikeCount + 1
-                        }
-                    },
-                    modifier = Modifier
-                        .size(40.dp)
-                        .background(
-                            color = if (isPostLiked) Yellow_02 else Main_Navy,
-                            shape = CircleShape
+                    // 좋아요 버튼 (게시글 좋아요 상태와 연동)
+                    IconButton(
+                        onClick = {
+                            if (isPostLiked) {
+                                // 좋아요 취소
+                                isPostLiked = false
+                                postLikeCount = postLikeCount - 1
+                            } else {
+                                // 좋아요 추가
+                                isPostLiked = true
+                                postLikeCount = postLikeCount + 1
+
+                                // 하트 애니메이션 생성 (5~7개)
+                                val newHearts = List(Random.nextInt(5, 8)) { index ->
+                                    FloatingHeart(
+                                        id = heartIdCounter++,
+                                        offsetX = Random.nextFloat() * 60f - 30f,
+                                        duration = Random.nextInt(800, 1200)
+                                    )
+                                }
+                                floatingHearts = floatingHearts + newHearts
+
+                                // 애니메이션 후 제거
+                                coroutineScope.launch {
+                                    delay(1200)
+                                    floatingHearts = floatingHearts.filterNot {
+                                        newHearts.any { new -> new.id == it.id }
+                                    }
+                                }
+                            }
+                        },
+                        modifier = Modifier
+                            .size(40.dp)
+                            .background(
+                                color = if (isPostLiked) Yellow_02 else Main_Navy,
+                                shape = CircleShape
+                            )
+                    ) {
+                        Icon(
+                            Icons.Default.Favorite,
+                            contentDescription = "좋아요",
+                            tint = White,
+                            modifier = Modifier.size(24.dp)
                         )
-                ) {
-                    Icon(
-                        Icons.Default.Favorite,
-                        contentDescription = "좋아요",
-                        tint = White,
-                        modifier = Modifier.size(24.dp)
-                    )
+                    }
+                }
+            }
+
+            // 떠오르는 하트들 (Surface 밖에 배치)
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 16.dp, bottom = 12.dp)
+                    .size(40.dp)
+            ) {
+                floatingHearts.forEach { heart ->
+                    FloatingHeartAnimation(heart = heart)
                 }
             }
         }
     }
+}
+
+@Composable
+fun FloatingHeartAnimation(heart: FloatingHeart) {
+    val infiniteTransition = rememberInfiniteTransition(label = "heart_${heart.id}")
+
+    val offsetY by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = -100f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(
+                durationMillis = heart.duration,
+                easing = FastOutSlowInEasing
+            ),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "offsetY_${heart.id}"
+    )
+
+    val alpha by infiniteTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = 0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(
+                durationMillis = heart.duration,
+                easing = LinearEasing
+            ),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "alpha_${heart.id}"
+    )
+
+    val scale by infiniteTransition.animateFloat(
+        initialValue = 0.3f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(
+                durationMillis = heart.duration / 2,
+                easing = FastOutSlowInEasing
+            ),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "scale_${heart.id}"
+    )
+
+    Icon(
+        Icons.Default.Favorite,
+        contentDescription = null,
+        tint = Yellow_02,
+        modifier = Modifier
+            .size(16.dp)
+            .offset(x = heart.offsetX.dp, y = offsetY.dp)
+            .graphicsLayer(
+                alpha = alpha,
+                scaleX = scale,
+                scaleY = scale
+            )
+    )
 }
 
 @Composable
@@ -305,7 +404,7 @@ fun AuthorHeader(
 
         Spacer(modifier = Modifier.width(8.dp))
 
-        Column {
+        Column(modifier = Modifier.weight(1f)) {
             Text(
                 fontSize = 18.sp,
                 text = author.name,
@@ -317,6 +416,18 @@ fun AuthorHeader(
                 color = Gray_01,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Medium
+            )
+        }
+
+        // 더보기 아이콘
+        IconButton(
+            onClick = { /* 게시글 더보기 */ },
+            modifier = Modifier.size(28.dp)
+        ) {
+            Icon(
+                Icons.Default.MoreVert,
+                contentDescription = "더보기",
+                tint = Dark_Navy_01
             )
         }
     }

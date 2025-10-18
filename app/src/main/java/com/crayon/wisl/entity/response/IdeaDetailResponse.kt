@@ -43,7 +43,7 @@ object DummyData {
         ),
         title = "이번 주 스터디 공지",
         content = "가나다라마바사아자차카타파하\n안녕하세요 안녕하세요 여기는 내용입니다.\n안녕하세요 반갑습니다 감사합니다 내용입니다.",
-        images = listOf("https://picsum.photos/200/300"),
+        images = listOf("https://picsum.photos/400/300?random=1"),
         createdAt = "09/10 22:37",
         commentCount = 3,
         likeCount = 15,
