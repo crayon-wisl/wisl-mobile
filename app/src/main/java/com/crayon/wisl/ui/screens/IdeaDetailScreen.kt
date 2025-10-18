@@ -3,6 +3,9 @@ package com.crayon.wisl.ui.screens
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -260,11 +263,11 @@ fun IdeaDetailScreen(
                                 isPostLiked = true
                                 postLikeCount = postLikeCount + 1
 
-                                // 하트 애니메이션 생성 (5~7개)
-                                val newHearts = List(Random.nextInt(5, 8)) { index ->
+                                // 하트 애니메이션 생성 (8~12개)
+                                val newHearts = List(Random.nextInt(8, 13)) { index ->
                                     FloatingHeart(
                                         id = heartIdCounter++,
-                                        offsetX = Random.nextFloat() * 60f - 30f,
+                                        offsetX = Random.nextFloat() * 80f - 40f,
                                         duration = Random.nextInt(800, 1200)
                                     )
                                 }
@@ -369,11 +372,14 @@ fun FloatingHeartAnimation(heart: FloatingHeart) {
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AuthorHeader(
     author: Author,
     timestamp: String
 ) {
+    var expandedMenu by remember { mutableStateOf(false) }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -419,16 +425,91 @@ fun AuthorHeader(
             )
         }
 
-        // 더보기 아이콘
-        IconButton(
-            onClick = { /* 게시글 더보기 */ },
-            modifier = Modifier.size(28.dp)
+        // 더보기 아이콘 및 드롭다운 메뉴
+        ExposedDropdownMenuBox(
+            expanded = expandedMenu,
+            onExpandedChange = { expandedMenu = it }
         ) {
-            Icon(
-                Icons.Default.MoreVert,
-                contentDescription = "더보기",
-                tint = Dark_Navy_01
-            )
+            IconButton(
+                onClick = { expandedMenu = true },
+                modifier = Modifier
+                    .size(28.dp)
+                    .menuAnchor()
+            ) {
+                Icon(
+                    Icons.Default.MoreVert,
+                    contentDescription = "더보기",
+                    tint = Dark_Navy_01
+                )
+            }
+
+            ExposedDropdownMenu(
+                expanded = expandedMenu,
+                onDismissRequest = { expandedMenu = false },
+                modifier = Modifier
+                    .width(80.dp)
+                    .background(White, RoundedCornerShape(8.dp))
+                    .border(1.dp, Dark_Navy_01, RoundedCornerShape(8.dp))
+            ) {
+                // 수정 메뉴
+                val editInteractionSource = remember { MutableInteractionSource() }
+                val isEditPressed by editInteractionSource.collectIsPressedAsState()
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(36.dp)
+                        .background(if (isEditPressed) Main_Navy else White)
+                        .clickable(
+                            onClick = {
+                                expandedMenu = false
+                                // TODO: 수정 로직
+                            },
+                            interactionSource = editInteractionSource,
+                            indication = null
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        "수정",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (isEditPressed) White else Dark_Navy_01
+                    )
+                }
+
+                Divider(
+                    color = Dark_Navy_01,
+                    thickness = 1.dp
+                )
+
+                // 삭제 메뉴
+                val deleteInteractionSource = remember { MutableInteractionSource() }
+                val isDeletePressed by deleteInteractionSource.collectIsPressedAsState()
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(36.dp)
+                        .background(if (isDeletePressed) Main_Navy else White)
+                        .clickable(
+                            onClick = {
+                                expandedMenu = false
+                                // TODO: 삭제 로직
+                            },
+                            interactionSource = deleteInteractionSource,
+                            indication = null
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        "삭제",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (isDeletePressed) White else Dark_Navy_01
+                    )
+                }
+            }
         }
     }
 }
@@ -498,11 +579,18 @@ fun InteractionBar(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CommentItem(
     comment: Comment,
     isReply: Boolean = false
 ) {
+    var expandedMenu by remember { mutableStateOf(false) }
+
+    // 댓글 좋아요 상태 관리
+    var isCommentLiked by remember { mutableStateOf(comment.isLiked) }
+    var commentLikeCount by remember { mutableStateOf(comment.likeCount) }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -565,33 +653,180 @@ fun CommentItem(
                 Row(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // 좋아요 수 표시만
-                    if (comment.likeCount > 0 || comment.isLiked) {
+                    // 좋아요 수 표시 (상태값 사용)
+                    if (commentLikeCount > 0 || isCommentLiked) {
                         Icon(
                             painter = painterResource(R.drawable.ic_heart_filled),
                             contentDescription = "좋아요",
                             modifier = Modifier.size(16.dp),
-                            tint = if (comment.isLiked) Yellow_02 else Main_Navy
+                            tint = if (isCommentLiked) Yellow_02 else Main_Navy
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = comment.likeCount.toString(),
+                            text = commentLikeCount.toString(),
                             fontSize = 14.sp,
-                            color = if (comment.isLiked) Yellow_02 else Main_Navy
+                            color = if (isCommentLiked) Yellow_02 else Main_Navy
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                     }
 
-                    // 더보기 아이콘
-                    IconButton(
-                        onClick = { /* 더보기 */ },
-                        modifier = Modifier.size(28.dp)
+                    // 더보기 아이콘 및 드롭다운 메뉴
+                    ExposedDropdownMenuBox(
+                        expanded = expandedMenu,
+                        onExpandedChange = { expandedMenu = it }
                     ) {
-                        Icon(
-                            Icons.Default.MoreVert,
-                            contentDescription = "더보기",
-                            tint = Dark_Navy_01
-                        )
+                        IconButton(
+                            onClick = { expandedMenu = true },
+                            modifier = Modifier
+                                .size(28.dp)
+                                .menuAnchor()
+                        ) {
+                            Icon(
+                                Icons.Default.MoreVert,
+                                contentDescription = "더보기",
+                                tint = Dark_Navy_01
+                            )
+                        }
+
+                        ExposedDropdownMenu(
+                            expanded = expandedMenu,
+                            onDismissRequest = { expandedMenu = false },
+                            modifier = Modifier
+                                .width(100.dp)
+                                .background(White, RoundedCornerShape(8.dp))
+                                .border(1.dp, Dark_Navy_01, RoundedCornerShape(8.dp))
+                        ) {
+                            // 대댓글 메뉴
+                            val replyInteractionSource = remember { MutableInteractionSource() }
+                            val isReplyPressed by replyInteractionSource.collectIsPressedAsState()
+
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(36.dp)
+                                    .background(if (isReplyPressed) Main_Navy else White)
+                                    .clickable(
+                                        onClick = {
+                                            expandedMenu = false
+                                            // TODO: 대댓글 로직
+                                        },
+                                        interactionSource = replyInteractionSource,
+                                        indication = null
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    "대댓글",
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isReplyPressed) White else Dark_Navy_01
+                                )
+                            }
+
+                            Divider(
+                                color = Dark_Navy_01,
+                                thickness = 1.dp
+                            )
+
+                            // 좋아요/좋아요 취소 메뉴
+                            val likeInteractionSource = remember { MutableInteractionSource() }
+                            val isLikePressed by likeInteractionSource.collectIsPressedAsState()
+
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(36.dp)
+                                    .background(if (isLikePressed) Main_Navy else White)
+                                    .clickable(
+                                        onClick = {
+                                            expandedMenu = false
+                                            if (isCommentLiked) {
+                                                // 좋아요 취소
+                                                isCommentLiked = false
+                                                commentLikeCount = commentLikeCount - 1
+                                            } else {
+                                                // 좋아요 추가
+                                                isCommentLiked = true
+                                                commentLikeCount = commentLikeCount + 1
+                                            }
+                                        },
+                                        interactionSource = likeInteractionSource,
+                                        indication = null
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = if (isCommentLiked) "좋아요 취소" else "좋아요",
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isLikePressed) White else Dark_Navy_01
+                                )
+                            }
+
+                            Divider(
+                                color = Dark_Navy_01,
+                                thickness = 1.dp
+                            )
+
+                            // 수정 메뉴
+                            val editInteractionSource = remember { MutableInteractionSource() }
+                            val isEditPressed by editInteractionSource.collectIsPressedAsState()
+
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(36.dp)
+                                    .background(if (isEditPressed) Main_Navy else White)
+                                    .clickable(
+                                        onClick = {
+                                            expandedMenu = false
+                                            // TODO: 수정 로직
+                                        },
+                                        interactionSource = editInteractionSource,
+                                        indication = null
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    "수정",
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isEditPressed) White else Dark_Navy_01
+                                )
+                            }
+
+                            Divider(
+                                color = Dark_Navy_01,
+                                thickness = 1.dp
+                            )
+
+                            // 삭제 메뉴
+                            val deleteInteractionSource = remember { MutableInteractionSource() }
+                            val isDeletePressed by deleteInteractionSource.collectIsPressedAsState()
+
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(36.dp)
+                                    .background(if (isDeletePressed) Main_Navy else White)
+                                    .clickable(
+                                        onClick = {
+                                            expandedMenu = false
+                                            // TODO: 삭제 로직
+                                        },
+                                        interactionSource = deleteInteractionSource,
+                                        indication = null
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    "삭제",
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isDeletePressed) White else Dark_Navy_01
+                                )
+                            }
+                        }
                     }
                 }
             }
