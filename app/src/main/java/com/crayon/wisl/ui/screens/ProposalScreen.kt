@@ -94,17 +94,14 @@ fun ProposalScreen(
     val allItems = remember { sampleProposals() }
 
     var query by remember { mutableStateOf("") }
+    var sort by remember { mutableStateOf("최신순") }
+    var statuses by remember { mutableStateOf(setOf<ProposalStatus>()) }
+    var categories by remember { mutableStateOf(setOf<String>()) }
 
-    // ▼ 정렬(단일), 상태(복수), 카테고리(복수)
-    var sort by remember { mutableStateOf("최신순") }                  // 단일 선택
-    var statuses by remember { mutableStateOf(setOf<ProposalStatus>()) } // 복수 선택, 비어 있으면 전체
-    var categories by remember { mutableStateOf(setOf<String>()) }       // 복수 선택
-
-    // 바텀시트
     var showSheet by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    // 선택된 토큰들(표시용) — 카테고리 칩 오른쪽에 노출
+    // 상단 토큰(정렬 + 상태 + 카테고리)
     val selectedTokens = remember(sort, categories, statuses) {
         buildList {
             add(sort)
@@ -117,59 +114,69 @@ fun ProposalScreen(
     val items = remember(query, sort, statuses, categories, allItems) {
         allItems
             .filter { query.isBlank() || it.title.contains(query) || it.summary.contains(query) }
-            .filter { statuses.isEmpty() || statuses.contains(it.status) }
-            .filter { categories.isEmpty() || categories.contains(it.category) }
-            .let {
-                when (sort) {
-                    "인기순" -> it // TODO: 인기순 정렬
-                    else -> it     // 최신순 가정
-                }
+            .filter { statuses.isEmpty() || it.status in statuses }
+            .filter { categories.isEmpty() || it.category in categories }
+            .let { list ->
+                when (sort) { "인기순" -> list /* TODO */ else -> list }
             }
     }
 
-    Column(Modifier.fillMaxSize()) {
-
-        /* 검색바: 스샷(3) 스타일 — 옅은 회색 바, 그림자/테두리/인디케이터 없음 */
-        SearchBar(
-            value = query,
-            onValueChange = { query = it }
-        )
-
-        /* 카테고리 칩 + (선택 토큰들) + + 버튼(배경 없음) */
-        FilterBar(
-            tokens = selectedTokens,
-            showCategory = !showSheet,
-            onClickCategory = { showSheet = true },  // ← 상단 '카테고리'로 시트 열기
-            onClickAdd = onClickAdd
-        )
-
-        /* 리스트 (줄 단위 + Divider) */
-        LazyColumn(
-            contentPadding = PaddingValues(bottom = 16.dp),
-            modifier = Modifier.fillMaxSize()
+    Scaffold(
+        containerColor = White,
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = onClickAdd,
+                containerColor = Main_Navy,
+                contentColor = White,
+                shape = CircleShape
+            ) {
+                Icon(painterResource(R.drawable.ic_plus), contentDescription = "추가")
+            }
+        }
+    ) { innerPadding ->
+        Column(
+            Modifier
+                .fillMaxSize()
         ) {
-            itemsIndexed(items, key = { _, it -> it.id }) { index,item ->
-                val topPad = if (index == 0) 2.dp else 14.dp
-                ProposalRow(
-                    item = item,
-                    topPadding = topPad,
-                    onClick = { onClickItem(item) }
-                )
-                HorizontalDivider(
-                    thickness = 1.dp,
-                    color = Gray_01
-                )
+            SearchBar(value = query, onValueChange = { query = it })
+
+            Spacer(Modifier.height(2.dp))
+            // 어떤 토큰을 눌러도 바텀시트 열기
+            FilterBar(
+                tokens = selectedTokens,
+                onClickOpenSheet = { showSheet = true }
+            )
+
+            Spacer(Modifier.height(2.dp))
+
+            LazyColumn(
+                contentPadding = PaddingValues(bottom = innerPadding.calculateBottomPadding()),
+                modifier = Modifier.fillMaxSize()
+            ) {
+
+                val lastIndex = items.lastIndex
+
+                itemsIndexed(items, key = { _, it -> it.id }) { index, item ->
+                    val topPad = if (index == 0) 2.dp else 14.dp
+                    ProposalRow(
+                        item = item,
+                        topPadding = topPad,
+                        onClick = { onClickItem(item) }
+                    )
+                    if (index != lastIndex) {
+                        HorizontalDivider(thickness = 1.dp, color = Gray_01)
+                    }
+                }
             }
         }
     }
 
-    /* 바텀시트: 상단 핸들 제거, 두 번째 스샷 배치 */
     if (showSheet) {
         ModalBottomSheet(
             onDismissRequest = { showSheet = false },
             sheetState = sheetState,
             containerColor = White,
-            dragHandle = null, // ← 회색 바(핸들) 제거
+            dragHandle = null,
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
         ) {
             FilterSheet(
@@ -178,13 +185,13 @@ fun ProposalScreen(
                 statuses = statuses,
                 onToggleStatus = { s ->
                     statuses = statuses.toMutableSet().also {
-                        if (it.contains(s)) it.remove(s) else it.add(s)
+                        if (s in it) it.remove(s) else it.add(s)
                     }.toSet()
                 },
                 categories = categories,
                 onToggleCategory = { c ->
                     categories = categories.toMutableSet().also {
-                        if (it.contains(c)) it.remove(c) else it.add(c)
+                        if (c in it) it.remove(c) else it.add(c)
                     }.toSet()
                 }
             )
@@ -192,6 +199,7 @@ fun ProposalScreen(
         }
     }
 }
+
 
 /* ===================== Composables ===================== */
 
@@ -247,61 +255,32 @@ private fun SearchBar(
 
 
 @Composable
-private fun FilterBar(
+fun FilterBar(
     tokens: List<String>,
-    showCategory: Boolean,
-    onClickCategory: () -> Unit,
-    onClickAdd: () -> Unit
+    onClickOpenSheet: () -> Unit
 ) {
     Row(
         modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp),
+            .fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // 왼쪽: '카테고리' 칩 + 선택 토큰들
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
+        // 선택 토큰들 (가로 스크롤). 토큰 탭 시 바텀시트 오픈
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(9.dp),
+            contentPadding = PaddingValues(horizontal = 8.dp),
             modifier = Modifier.weight(1f)
         ) {
-            // 사용자 정의 칩(리플 제거)
-            if (showCategory) {      // ← 열렸을 땐 안 보이게
-                ChipPill(text = "카테고리", onClick = onClickCategory, true, true)
-                Spacer(Modifier.width(9.dp))
-            }
-
-            // 선택값 표시 토큰들 (가로 스크롤)
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(9.dp),
-                contentPadding = PaddingValues(horizontal = 8.dp), // ← 양 끝 여백 확보
-                modifier = Modifier.weight(1f)                     // 오른쪽 + 버튼과 충돌 방지
-            ) {
-                items(tokens) { token ->
-                    SelectedToken(text = token)
-                }
+            items(tokens) { token ->
+                SelectedToken(
+                    text = token,
+                    onClick = onClickOpenSheet
+                )
             }
         }
-
-        // 오른쪽: + 버튼 (배경 없는 아이콘만)
-        val noRipple = remember { MutableInteractionSource() }
-        Box(
-            modifier = Modifier
-                .padding(top = 20.dp)
-                .size(40.dp)
-                .clickable(
-                    interactionSource = noRipple,
-                    indication = null
-                ) { onClickAdd() },
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                painter = painterResource(id = R.drawable.ic_plus),
-                contentDescription = "추가",
-                tint = Dark_Navy_01
-            )
-        }
+        // 우측 + 버튼은 FAB로 이동했으므로 여기선 없음
     }
 }
+
 
 @Composable
 private fun ChipPill(
@@ -351,21 +330,22 @@ private fun ChipPill(
 }
 
 @Composable
-private fun SelectedToken(text: String) {
+private fun SelectedToken(
+    text: String,
+    onClick: () -> Unit
+) {
+    val noRipple = remember { MutableInteractionSource() }
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(18.dp))
             .background(Dark_Navy_03)
+            .clickable(interactionSource = noRipple, indication = null) { onClick() }
             .padding(horizontal = 16.dp, vertical = 5.dp)
     ) {
-        Text(
-            text,
-            color = White,
-            fontWeight = FontWeight.Medium,
-            fontSize = 14.sp
-        )
+        Text(text, color = White, fontWeight = FontWeight.Medium, fontSize = 14.sp)
     }
 }
+
 
 @Composable
 private fun ProposalRow(
@@ -396,18 +376,19 @@ private fun ProposalRow(
                 Box(
                     modifier = Modifier
                         .size(36.dp)
-                        .clip(CircleShape)
-                        .border(1.dp, Black)
-                        .background(Color(0xFFF2F6FF)),
+                        .clip(CircleShape)                               // 1) 내용(이미지) 원형 클립
+                        .background(Color(0xFFF2F6FF), CircleShape)      // 2) 배경 먼저
+                        .border(1.dp, Black, CircleShape),               // 3) 테두리는 마지막(가장 바깥)
                     contentAlignment = Alignment.Center
                 ) {
                     Image(
-                        painter = painterResource(id = R.drawable.ic_character_1), // drawable에 넣은 이미지 이름
+                        painter = painterResource(R.drawable.ic_character_1),
                         contentDescription = "아이콘",
-                        modifier = Modifier.size(20.dp), // 필요 시 크기 조절
-                        contentScale = ContentScale.Fit   // fit, crop, fillBounds 등 선택 가능
+                        modifier = Modifier.size(20.dp),                 // 클립된 Box 안이라 자동으로 동그랗게 잘림
+                        contentScale = ContentScale.Fit
                     )
                 }
+
 
 
                 Spacer(Modifier.width(8.dp))
