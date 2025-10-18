@@ -10,6 +10,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.toRoute
 import com.crayon.wisl.ui.screens.ChatScreen
 import com.crayon.wisl.ui.screens.CompanySignUpScreen
 import com.crayon.wisl.ui.screens.ForgotPasswordScreen
@@ -19,9 +20,11 @@ import com.crayon.wisl.ui.screens.IdeaRegisterScreen
 import com.crayon.wisl.ui.screens.IdeaSearchScreen
 import com.crayon.wisl.ui.screens.LoginScreen
 import com.crayon.wisl.ui.screens.ProfileScreen
+import com.crayon.wisl.ui.screens.ProposalDetailScreen
 import com.crayon.wisl.ui.screens.ProposalScreen
 import com.crayon.wisl.ui.screens.SignUpScreen
 import com.crayon.wisl.ui.screens.UserTypeSelectionScreen
+import com.crayon.wisl.ui.screens.sampleProposals
 import com.crayon.wisl.viewmodel.HomeViewModel
 
 @SuppressLint("UnrememberedGetBackStackEntry")
@@ -64,7 +67,24 @@ fun AppNavHost(
         }
 
         composable<Proposal> {
-            ProposalScreen()
+            ProposalScreen(
+                onClickItem = { item ->
+                    navController.navigate(ProposalDetail(id = item.id))   // ← id만 전달
+                }
+            )
+        }
+
+        composable<ProposalDetail> { backStackEntry ->
+            val args = backStackEntry.toRoute<ProposalDetail>()
+            val id = args.id
+
+            // TODO: 실제로는 VM/Repo에서 id로 데이터 로드
+            val item = remember(id) { sampleProposals().first { it.id == id } }
+
+            ProposalDetailScreen(
+                item = item,
+                onBack = { navController.popBackStack() }
+            )
         }
 
         composable<Funding> {

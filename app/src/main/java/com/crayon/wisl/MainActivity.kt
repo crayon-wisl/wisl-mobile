@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -19,6 +20,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -53,6 +57,7 @@ class MainActivity : ComponentActivity() {
                         .fillMaxSize()
                         .background(White)
                         .windowInsetsPadding(WindowInsets.statusBars)
+                        .clearFocusOnTapOutside()
                 ) {
                     MainScreen()
                 }
@@ -111,6 +116,12 @@ fun MainScreen() {
     }
 }
 
+fun Modifier.clearFocusOnTapOutside(): Modifier = composed {
+    val focus = LocalFocusManager.current
+    pointerInput(Unit) {
+        detectTapGestures(onTap = { focus.clearFocus() })
+    }
+}
 
 
 

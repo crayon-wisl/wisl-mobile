@@ -62,7 +62,7 @@ data class ProposalItem(
     val status: ProposalStatus
 )
 
-private fun sampleProposals() = listOf(
+fun sampleProposals() = listOf(
     ProposalItem("1","김싸피","1시간 전","홈 · 리빙",
         "새로운 배달 서비스 함께 하실 분",
         "야간 배달 시 안전을 위한 실시간 위치 공유 기능을 추가하면 어떨까요? 고객과 배달원 모두에게 안전할 수 있는…",
@@ -147,8 +147,6 @@ fun ProposalScreen(
                 onClickOpenSheet = { showSheet = true }
             )
 
-            Spacer(Modifier.height(2.dp))
-
             LazyColumn(
                 contentPadding = PaddingValues(bottom = innerPadding.calculateBottomPadding()),
                 modifier = Modifier.fillMaxSize()
@@ -157,7 +155,7 @@ fun ProposalScreen(
                 val lastIndex = items.lastIndex
 
                 itemsIndexed(items, key = { _, it -> it.id }) { index, item ->
-                    val topPad = if (index == 0) 2.dp else 14.dp
+                    val topPad = if (index == 0) 14.dp else 14.dp
                     ProposalRow(
                         item = item,
                         topPadding = topPad,
