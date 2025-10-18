@@ -591,6 +591,11 @@ fun CommentItem(
     var isCommentLiked by remember { mutableStateOf(comment.isLiked) }
     var commentLikeCount by remember { mutableStateOf(comment.likeCount) }
 
+    // 댓글 수정 상태 관리
+    var isEditing by remember { mutableStateOf(false) }
+    var editedContent by remember { mutableStateOf(comment.content) }
+    var displayContent by remember { mutableStateOf(comment.content) }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -780,7 +785,8 @@ fun CommentItem(
                                     .clickable(
                                         onClick = {
                                             expandedMenu = false
-                                            // TODO: 수정 로직
+                                            isEditing = true
+                                            editedContent = displayContent
                                         },
                                         interactionSource = editInteractionSource,
                                         indication = null
@@ -833,26 +839,109 @@ fun CommentItem(
 
             Spacer(modifier = Modifier.height(2.dp))
 
-            // 댓글 내용과 작성시간
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = comment.content,
-                    color = Black,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.weight(1f)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = comment.createdAt,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Gray_01
-                )
+            // 댓글 내용과 작성시간 (수정 모드에 따라 다르게 표시)
+            if (isEditing) {
+                // 수정 모드: TextField와 확인/취소 버튼을 같은 라인에
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    // TextField
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .background(
+                                color = White,
+                                shape = RoundedCornerShape(8.dp)
+                            )
+                            .border(
+                                width = 1.dp,
+                                color = Main_Navy,
+                                shape = RoundedCornerShape(8.dp)
+                            )
+                            .padding(8.dp)
+                    ) {
+                        if (editedContent.isEmpty()) {
+                            Text(
+                                text = "댓글을 입력하세요",
+                                color = Gray_01,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                        BasicTextField(
+                            value = editedContent,
+                            onValueChange = { editedContent = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            textStyle = LocalTextStyle.current.copy(
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = Black
+                            )
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(4.dp))
+
+                    // 확인/취소 버튼
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        // 확인 버튼
+                        Text(
+                            text = "확인",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Main_Navy,
+                            modifier = Modifier
+                                .clickable {
+                                    if (editedContent.isNotBlank()) {
+                                        displayContent = editedContent
+                                        isEditing = false
+                                        // TODO: 서버에 수정 요청
+                                    }
+                                }
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+
+                        // 취소 버튼
+                        Text(
+                            text = "취소",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Gray_01,
+                            modifier = Modifier
+                                .clickable {
+                                    isEditing = false
+                                    editedContent = displayContent
+                                }
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+            } else {
+                // 일반 모드: 댓글 내용 표시
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = displayContent,
+                        color = Black,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = comment.createdAt,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Gray_01
+                    )
+                }
             }
         }
     }
