@@ -35,7 +35,9 @@ import com.crayon.wisl.navigation.topLevelRoutes
 import com.crayon.wisl.ui.components.TopBarActions
 import com.crayon.wisl.ui.components.getTopBarTitle
 import com.crayon.wisl.ui.components.shouldShowTopBar
+import dagger.hilt.android.AndroidEntryPoint
 
+@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
