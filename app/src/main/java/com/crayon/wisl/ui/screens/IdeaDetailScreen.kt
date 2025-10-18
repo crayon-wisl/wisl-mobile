@@ -66,9 +66,16 @@ fun IdeaDetailScreen(
     var heartIdCounter by remember { mutableStateOf(0) }
     val coroutineScope = rememberCoroutineScope()
 
+    // 댓글 및 대댓글 관리
+    var commentsWithReplies by remember {
+        mutableStateOf(ideaDetail.comments.map { comment ->
+            comment to comment.replies.toMutableList()
+        }.toMutableList())
+    }
+
     // 전체 댓글 수 계산 (댓글 + 대댓글)
-    val totalCommentCount = remember(ideaDetail) {
-        ideaDetail.comments.size + ideaDetail.comments.sumOf { it.replies.size }
+    val totalCommentCount = remember(commentsWithReplies) {
+        commentsWithReplies.size + commentsWithReplies.sumOf { it.second.size }
     }
 
     Column(
@@ -154,14 +161,37 @@ fun IdeaDetailScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             // 댓글 목록
-            ideaDetail.comments.forEach { comment ->
-                CommentItem(comment = comment)
+            commentsWithReplies.forEachIndexed { index, (comment, replies) ->
+                CommentItem(
+                    comment = comment,
+                    onReplyAdded = { replyContent ->
+                        // 새 대댓글 생성
+                        val newReply = Comment(
+                            id = System.currentTimeMillis().toLong(),
+                            author = Author(
+                                id = 0,
+                                name = "나",
+                                profileImage = ""
+                            ),
+                            content = replyContent,
+                            createdAt = "방금 전",
+                            likeCount = 0,
+                            isLiked = false,
+                            replies = emptyList()
+                        )
+                        // 대댓글 추가
+                        commentsWithReplies = commentsWithReplies.toMutableList().apply {
+                            this[index] = comment to (replies + newReply).toMutableList()
+                        }
+                    }
+                )
 
                 // 대댓글
-                comment.replies.forEach { reply ->
+                replies.forEach { reply ->
                     CommentItem(
                         comment = reply,
-                        isReply = true
+                        isReply = true,
+                        onReplyAdded = {} // 대댓글의 대댓글은 처리하지 않음
                     )
                 }
                 Divider(
@@ -583,7 +613,8 @@ fun InteractionBar(
 @Composable
 fun CommentItem(
     comment: Comment,
-    isReply: Boolean = false
+    isReply: Boolean = false,
+    onReplyAdded: (String) -> Unit = {}
 ) {
     var expandedMenu by remember { mutableStateOf(false) }
 
@@ -596,254 +627,414 @@ fun CommentItem(
     var editedContent by remember { mutableStateOf(comment.content) }
     var displayContent by remember { mutableStateOf(comment.content) }
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(
-                start = if (isReply) 36.dp else 16.dp,
-                end = 16.dp,
-                top = 16.dp,
-                bottom = 8.dp
-            )
-    ) {
-        if (isReply) {
-            Icon(
-                painter = painterResource(R.drawable.ic_reply),
-                contentDescription = "대댓글",
-                modifier = Modifier
-                    .size(24.dp)
-                    .padding(top = 4.dp),
-                tint = Dark_Navy_01
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-        }
+    // 대댓글 작성 상태 관리
+    var isReplying by remember { mutableStateOf(false) }
+    var replyContent by remember { mutableStateOf("") }
 
-        // 프로필 아이콘
-        Surface(
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
             modifier = Modifier
-                .size(44.dp)
-                .clip(CircleShape),
-            color = White
+                .fillMaxWidth()
+                .padding(
+                    start = if (isReply) 36.dp else 16.dp,
+                    end = 16.dp,
+                    top = 16.dp,
+                    bottom = 8.dp
+                )
         ) {
-            Box(
-                modifier = Modifier
-                    .background(White)
-                    .border(1.dp, Main_Navy, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
+            if (isReply) {
                 Icon(
-                    painter = painterResource(id = R.drawable.ic_profile_2),
-                    contentDescription = "프로필",
-                    modifier = Modifier.size(36.dp),
-                    tint = Color.Unspecified
+                    painter = painterResource(R.drawable.ic_reply),
+                    contentDescription = "대댓글",
+                    modifier = Modifier
+                        .size(24.dp)
+                        .padding(top = 4.dp),
+                    tint = Dark_Navy_01
                 )
+                Spacer(modifier = Modifier.width(8.dp))
             }
-        }
 
-        Spacer(modifier = Modifier.width(12.dp))
-
-        Column(modifier = Modifier.weight(1f)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+            // 프로필 아이콘
+            Surface(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape),
+                color = White
             ) {
-                Text(
-                    text = comment.author.name,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 16.sp,
-                    color = Dark_Navy_01
-                )
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically
+                Box(
+                    modifier = Modifier
+                        .background(White)
+                        .border(1.dp, Main_Navy, CircleShape),
+                    contentAlignment = Alignment.Center
                 ) {
-                    // 좋아요 수 표시 (상태값 사용)
-                    if (commentLikeCount > 0 || isCommentLiked) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_heart_filled),
-                            contentDescription = "좋아요",
-                            modifier = Modifier.size(16.dp),
-                            tint = if (isCommentLiked) Yellow_02 else Main_Navy
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = commentLikeCount.toString(),
-                            fontSize = 14.sp,
-                            color = if (isCommentLiked) Yellow_02 else Main_Navy
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                    }
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_profile_2),
+                        contentDescription = "프로필",
+                        modifier = Modifier.size(36.dp),
+                        tint = Color.Unspecified
+                    )
+                }
+            }
 
-                    // 더보기 아이콘 및 드롭다운 메뉴
-                    ExposedDropdownMenuBox(
-                        expanded = expandedMenu,
-                        onExpandedChange = { expandedMenu = it }
+            Spacer(modifier = Modifier.width(12.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = comment.author.name,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 16.sp,
+                        color = Dark_Navy_01
+                    )
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        IconButton(
-                            onClick = { expandedMenu = true },
-                            modifier = Modifier
-                                .size(28.dp)
-                                .menuAnchor()
-                        ) {
+                        // 좋아요 수 표시 (상태값 사용)
+                        if (commentLikeCount > 0 || isCommentLiked) {
                             Icon(
-                                Icons.Default.MoreVert,
-                                contentDescription = "더보기",
-                                tint = Dark_Navy_01
+                                painter = painterResource(R.drawable.ic_heart_filled),
+                                contentDescription = "좋아요",
+                                modifier = Modifier.size(16.dp),
+                                tint = if (isCommentLiked) Yellow_02 else Main_Navy
                             )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = commentLikeCount.toString(),
+                                fontSize = 14.sp,
+                                color = if (isCommentLiked) Yellow_02 else Main_Navy
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
                         }
 
-                        ExposedDropdownMenu(
+                        // 더보기 아이콘 및 드롭다운 메뉴
+                        ExposedDropdownMenuBox(
                             expanded = expandedMenu,
-                            onDismissRequest = { expandedMenu = false },
-                            modifier = Modifier
-                                .width(100.dp)
-                                .background(White, RoundedCornerShape(8.dp))
-                                .border(1.dp, Dark_Navy_01, RoundedCornerShape(8.dp))
+                            onExpandedChange = { expandedMenu = it }
                         ) {
-                            // 대댓글 메뉴
-                            val replyInteractionSource = remember { MutableInteractionSource() }
-                            val isReplyPressed by replyInteractionSource.collectIsPressedAsState()
-
-                            Box(
+                            IconButton(
+                                onClick = { expandedMenu = true },
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(36.dp)
-                                    .background(if (isReplyPressed) Main_Navy else White)
-                                    .clickable(
-                                        onClick = {
-                                            expandedMenu = false
-                                            // TODO: 대댓글 로직
-                                        },
-                                        interactionSource = replyInteractionSource,
-                                        indication = null
-                                    ),
-                                contentAlignment = Alignment.Center
+                                    .size(28.dp)
+                                    .menuAnchor()
                             ) {
-                                Text(
-                                    "대댓글",
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (isReplyPressed) White else Dark_Navy_01
+                                Icon(
+                                    Icons.Default.MoreVert,
+                                    contentDescription = "더보기",
+                                    tint = Dark_Navy_01
                                 )
                             }
 
-                            Divider(
-                                color = Dark_Navy_01,
-                                thickness = 1.dp
-                            )
-
-                            // 좋아요/좋아요 취소 메뉴
-                            val likeInteractionSource = remember { MutableInteractionSource() }
-                            val isLikePressed by likeInteractionSource.collectIsPressedAsState()
-
-                            Box(
+                            ExposedDropdownMenu(
+                                expanded = expandedMenu,
+                                onDismissRequest = { expandedMenu = false },
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(36.dp)
-                                    .background(if (isLikePressed) Main_Navy else White)
-                                    .clickable(
-                                        onClick = {
-                                            expandedMenu = false
-                                            if (isCommentLiked) {
-                                                // 좋아요 취소
-                                                isCommentLiked = false
-                                                commentLikeCount = commentLikeCount - 1
-                                            } else {
-                                                // 좋아요 추가
-                                                isCommentLiked = true
-                                                commentLikeCount = commentLikeCount + 1
-                                            }
-                                        },
-                                        interactionSource = likeInteractionSource,
-                                        indication = null
-                                    ),
-                                contentAlignment = Alignment.Center
+                                    .width(100.dp)
+                                    .background(White, RoundedCornerShape(8.dp))
+                                    .border(1.dp, Dark_Navy_01, RoundedCornerShape(8.dp))
                             ) {
-                                Text(
-                                    text = if (isCommentLiked) "좋아요 취소" else "좋아요",
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (isLikePressed) White else Dark_Navy_01
+                                // 대댓글 메뉴 (대댓글이 아닐 때만 표시)
+                                if (!isReply) {
+                                    val replyInteractionSource = remember { MutableInteractionSource() }
+                                    val isReplyPressed by replyInteractionSource.collectIsPressedAsState()
+
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(36.dp)
+                                            .background(if (isReplyPressed) Main_Navy else White)
+                                            .clickable(
+                                                onClick = {
+                                                    expandedMenu = false
+                                                    isReplying = true
+                                                    replyContent = ""
+                                                },
+                                                interactionSource = replyInteractionSource,
+                                                indication = null
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            "대댓글",
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (isReplyPressed) White else Dark_Navy_01
+                                        )
+                                    }
+
+                                    Divider(
+                                        color = Dark_Navy_01,
+                                        thickness = 1.dp
+                                    )
+                                }
+
+                                // 좋아요/좋아요 취소 메뉴
+                                val likeInteractionSource = remember { MutableInteractionSource() }
+                                val isLikePressed by likeInteractionSource.collectIsPressedAsState()
+
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(36.dp)
+                                        .background(if (isLikePressed) Main_Navy else White)
+                                        .clickable(
+                                            onClick = {
+                                                expandedMenu = false
+                                                if (isCommentLiked) {
+                                                    // 좋아요 취소
+                                                    isCommentLiked = false
+                                                    commentLikeCount = commentLikeCount - 1
+                                                } else {
+                                                    // 좋아요 추가
+                                                    isCommentLiked = true
+                                                    commentLikeCount = commentLikeCount + 1
+                                                }
+                                            },
+                                            interactionSource = likeInteractionSource,
+                                            indication = null
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = if (isCommentLiked) "좋아요 취소" else "좋아요",
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (isLikePressed) White else Dark_Navy_01
+                                    )
+                                }
+
+                                Divider(
+                                    color = Dark_Navy_01,
+                                    thickness = 1.dp
                                 )
-                            }
 
-                            Divider(
-                                color = Dark_Navy_01,
-                                thickness = 1.dp
-                            )
+                                // 수정 메뉴
+                                val editInteractionSource = remember { MutableInteractionSource() }
+                                val isEditPressed by editInteractionSource.collectIsPressedAsState()
 
-                            // 수정 메뉴
-                            val editInteractionSource = remember { MutableInteractionSource() }
-                            val isEditPressed by editInteractionSource.collectIsPressedAsState()
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(36.dp)
+                                        .background(if (isEditPressed) Main_Navy else White)
+                                        .clickable(
+                                            onClick = {
+                                                expandedMenu = false
+                                                isEditing = true
+                                                editedContent = displayContent
+                                            },
+                                            interactionSource = editInteractionSource,
+                                            indication = null
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        "수정",
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (isEditPressed) White else Dark_Navy_01
+                                    )
+                                }
 
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(36.dp)
-                                    .background(if (isEditPressed) Main_Navy else White)
-                                    .clickable(
-                                        onClick = {
-                                            expandedMenu = false
-                                            isEditing = true
-                                            editedContent = displayContent
-                                        },
-                                        interactionSource = editInteractionSource,
-                                        indication = null
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    "수정",
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (isEditPressed) White else Dark_Navy_01
+                                Divider(
+                                    color = Dark_Navy_01,
+                                    thickness = 1.dp
                                 )
-                            }
 
-                            Divider(
-                                color = Dark_Navy_01,
-                                thickness = 1.dp
-                            )
+                                // 삭제 메뉴
+                                val deleteInteractionSource = remember { MutableInteractionSource() }
+                                val isDeletePressed by deleteInteractionSource.collectIsPressedAsState()
 
-                            // 삭제 메뉴
-                            val deleteInteractionSource = remember { MutableInteractionSource() }
-                            val isDeletePressed by deleteInteractionSource.collectIsPressedAsState()
-
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(36.dp)
-                                    .background(if (isDeletePressed) Main_Navy else White)
-                                    .clickable(
-                                        onClick = {
-                                            expandedMenu = false
-                                            // TODO: 삭제 로직
-                                        },
-                                        interactionSource = deleteInteractionSource,
-                                        indication = null
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    "삭제",
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (isDeletePressed) White else Dark_Navy_01
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(36.dp)
+                                        .background(if (isDeletePressed) Main_Navy else White)
+                                        .clickable(
+                                            onClick = {
+                                                expandedMenu = false
+                                                // TODO: 삭제 로직
+                                            },
+                                            interactionSource = deleteInteractionSource,
+                                            indication = null
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        "삭제",
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (isDeletePressed) White else Dark_Navy_01
+                                    )
+                                }
                             }
                         }
                     }
                 }
+
+                Spacer(modifier = Modifier.height(2.dp))
+
+                // 댓글 내용과 작성시간 (수정 모드에 따라 다르게 표시)
+                if (isEditing) {
+                    // 수정 모드: TextField와 확인/취소 버튼을 같은 라인에
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        // TextField
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .background(
+                                    color = White,
+                                    shape = RoundedCornerShape(8.dp)
+                                )
+                                .border(
+                                    width = 1.dp,
+                                    color = Main_Navy,
+                                    shape = RoundedCornerShape(8.dp)
+                                )
+                                .padding(8.dp)
+                        ) {
+                            if (editedContent.isEmpty()) {
+                                Text(
+                                    text = "댓글을 입력하세요",
+                                    color = Gray_01,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                            BasicTextField(
+                                value = editedContent,
+                                onValueChange = { editedContent = it },
+                                modifier = Modifier.fillMaxWidth(),
+                                textStyle = LocalTextStyle.current.copy(
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = Black
+                                )
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.width(4.dp))
+
+                        // 확인/취소 버튼
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            // 확인 버튼
+                            Text(
+                                text = "확인",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Main_Navy,
+                                modifier = Modifier
+                                    .clickable {
+                                        if (editedContent.isNotBlank()) {
+                                            displayContent = editedContent
+                                            isEditing = false
+                                            // TODO: 서버에 수정 요청
+                                        }
+                                    }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+
+                            // 취소 버튼
+                            Text(
+                                text = "취소",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Gray_01,
+                                modifier = Modifier
+                                    .clickable {
+                                        isEditing = false
+                                        editedContent = displayContent
+                                    }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                } else {
+                    // 일반 모드: 댓글 내용 표시
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.Bottom,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = displayContent,
+                            color = Black,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = comment.createdAt,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Gray_01
+                        )
+                    }
+                }
             }
+        }
 
-            Spacer(modifier = Modifier.height(2.dp))
+        // 대댓글 작성 UI (댓글 아래에 들여쓰기되어 표시)
+        if (isReplying && !isReply) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        start = 36.dp,
+                        end = 16.dp,
+                        top = 8.dp,
+                        bottom = 8.dp
+                    ),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // 대댓글 아이콘
+                Icon(
+                    painter = painterResource(R.drawable.ic_reply),
+                    contentDescription = "대댓글",
+                    modifier = Modifier.size(24.dp),
+                    tint = Dark_Navy_01
+                )
 
-            // 댓글 내용과 작성시간 (수정 모드에 따라 다르게 표시)
-            if (isEditing) {
-                // 수정 모드: TextField와 확인/취소 버튼을 같은 라인에
+                Spacer(modifier = Modifier.width(8.dp))
+
+                // 프로필 아이콘
+                Surface(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape),
+                    color = White
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .background(White)
+                            .border(1.dp, Main_Navy, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_profile_2),
+                            contentDescription = "프로필",
+                            modifier = Modifier.size(36.dp),
+                            tint = Color.Unspecified
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(12.dp))
+
+                // TextField와 확인/취소 버튼
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -862,17 +1053,17 @@ fun CommentItem(
                             )
                             .padding(8.dp)
                     ) {
-                        if (editedContent.isEmpty()) {
+                        if (replyContent.isEmpty()) {
                             Text(
-                                text = "댓글을 입력하세요",
+                                text = "대댓글을 입력하세요",
                                 color = Gray_01,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Medium
                             )
                         }
                         BasicTextField(
-                            value = editedContent,
-                            onValueChange = { editedContent = it },
+                            value = replyContent,
+                            onValueChange = { replyContent = it },
                             modifier = Modifier.fillMaxWidth(),
                             textStyle = LocalTextStyle.current.copy(
                                 fontSize = 14.sp,
@@ -896,10 +1087,10 @@ fun CommentItem(
                             color = Main_Navy,
                             modifier = Modifier
                                 .clickable {
-                                    if (editedContent.isNotBlank()) {
-                                        displayContent = editedContent
-                                        isEditing = false
-                                        // TODO: 서버에 수정 요청
+                                    if (replyContent.isNotBlank()) {
+                                        onReplyAdded(replyContent)
+                                        isReplying = false
+                                        replyContent = ""
                                     }
                                 }
                                 .padding(horizontal = 8.dp, vertical = 4.dp)
@@ -913,34 +1104,12 @@ fun CommentItem(
                             color = Gray_01,
                             modifier = Modifier
                                 .clickable {
-                                    isEditing = false
-                                    editedContent = displayContent
+                                    isReplying = false
+                                    replyContent = ""
                                 }
                                 .padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }
-                }
-            } else {
-                // 일반 모드: 댓글 내용 표시
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.Bottom,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = displayContent,
-                        color = Black,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = comment.createdAt,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Gray_01
-                    )
                 }
             }
         }
