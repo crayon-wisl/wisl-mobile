@@ -41,17 +41,26 @@ fun IdeaDetailScreen(
 ) {
     var commentText by remember { mutableStateOf("") }
 
+    // 게시글 좋아요 상태 관리
+    var isPostLiked by remember { mutableStateOf(ideaDetail.isLiked) }
+    var postLikeCount by remember { mutableStateOf(ideaDetail.likeCount) }
+
+    // 전체 댓글 수 계산 (댓글 + 대댓글)
+    val totalCommentCount = remember(ideaDetail) {
+        ideaDetail.comments.size + ideaDetail.comments.sumOf { it.replies.size }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .imePadding()  // 먼저 imePadding 적용
-            .background(White)  // 그 다음 background
+            .imePadding()
+            .background(White)
     ) {
         // 스크롤 가능한 콘텐츠 영역
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f)  // 남은 공간을 모두 차지
+                .weight(1f)
                 .verticalScroll(rememberScrollState())
         ) {
             // 작성자 정보
@@ -107,10 +116,20 @@ fun IdeaDetailScreen(
 
             // 좋아요, 댓글 수
             InteractionBar(
-                commentCount = ideaDetail.commentCount,
-                likeCount = ideaDetail.likeCount,
-                isLiked = ideaDetail.isLiked,
-                onLikeClick = { /* 좋아요 토글 */ },
+                commentCount = totalCommentCount,
+                likeCount = postLikeCount,
+                isLiked = isPostLiked,
+                onLikeClick = {
+                    if (isPostLiked) {
+                        // 좋아요 취소
+                        isPostLiked = false
+                        postLikeCount = postLikeCount - 1
+                    } else {
+                        // 좋아요 추가
+                        isPostLiked = true
+                        postLikeCount = postLikeCount + 1
+                    }
+                },
                 onShareClick = { /* 공유 */ }
             )
 
@@ -124,17 +143,13 @@ fun IdeaDetailScreen(
 
             // 댓글 목록
             ideaDetail.comments.forEach { comment ->
-                CommentItem(
-                    comment = comment,
-                    onLikeClick = { /* 댓글 좋아요 */ }
-                )
+                CommentItem(comment = comment)
 
                 // 대댓글
                 comment.replies.forEach { reply ->
                     CommentItem(
                         comment = reply,
-                        isReply = true,
-                        onLikeClick = { /* 대댓글 좋아요 */ }
+                        isReply = true
                     )
                 }
                 Divider(
@@ -145,7 +160,7 @@ fun IdeaDetailScreen(
             }
         }
 
-        // 댓글 입력 영역 (Column의 자식으로 배치)
+        // 댓글 입력 영역
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shadowElevation = 16.dp,
@@ -223,12 +238,25 @@ fun IdeaDetailScreen(
 
                 Spacer(modifier = Modifier.width(12.dp))
 
-                // 좋아요 버튼
+                // 좋아요 버튼 (게시글 좋아요 상태와 연동)
                 IconButton(
-                    onClick = { /* 좋아요 */ },
+                    onClick = {
+                        if (isPostLiked) {
+                            // 좋아요 취소
+                            isPostLiked = false
+                            postLikeCount = postLikeCount - 1
+                        } else {
+                            // 좋아요 추가
+                            isPostLiked = true
+                            postLikeCount = postLikeCount + 1
+                        }
+                    },
                     modifier = Modifier
                         .size(40.dp)
-                        .background(Main_Navy, CircleShape)
+                        .background(
+                            color = if (isPostLiked) Yellow_02 else Main_Navy,
+                            shape = CircleShape
+                        )
                 ) {
                     Icon(
                         Icons.Default.Favorite,
@@ -334,7 +362,7 @@ fun InteractionBar(
                 painter = painterResource(R.drawable.ic_heart_filled),
                 contentDescription = "좋아요",
                 modifier = Modifier.size(20.dp),
-                tint = if (isLiked) Dark_Navy_01 else Yellow_02
+                tint = if (isLiked) Yellow_02 else Main_Navy
             )
         }
         Spacer(modifier = Modifier.width(6.dp))
@@ -342,7 +370,7 @@ fun InteractionBar(
             text = likeCount.toString(),
             fontWeight = FontWeight.SemiBold,
             fontSize = 16.sp,
-            color = if (isLiked) Dark_Navy_01 else Yellow_02
+            color = if (isLiked) Yellow_02 else Main_Navy
         )
 
         Spacer(modifier = Modifier.weight(1f))
@@ -362,8 +390,7 @@ fun InteractionBar(
 @Composable
 fun CommentItem(
     comment: Comment,
-    isReply: Boolean = false,
-    onLikeClick: () -> Unit
+    isReply: Boolean = false
 ) {
     Row(
         modifier = Modifier
@@ -427,21 +454,19 @@ fun CommentItem(
                 Row(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // 좋아요 수
+                    // 좋아요 수 표시만
                     if (comment.likeCount > 0 || comment.isLiked) {
                         Icon(
                             painter = painterResource(R.drawable.ic_heart_filled),
                             contentDescription = "좋아요",
                             modifier = Modifier.size(16.dp),
-                            tint = if (comment.isLiked) Dark_Navy_01
-                            else Yellow_02
+                            tint = if (comment.isLiked) Yellow_02 else Main_Navy
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = comment.likeCount.toString(),
                             fontSize = 14.sp,
-                            color = if (comment.isLiked) Dark_Navy_01
-                            else Yellow_02
+                            color = if (comment.isLiked) Yellow_02 else Main_Navy
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                     }
@@ -462,10 +487,9 @@ fun CommentItem(
 
             Spacer(modifier = Modifier.height(2.dp))
 
-            // 댓글 내용과 작성시간 (같은 라인, 양쪽 끝)
+            // 댓글 내용과 작성시간
             Row(
-                modifier = Modifier
-                    .fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.Bottom,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
