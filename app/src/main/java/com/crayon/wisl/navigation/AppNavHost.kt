@@ -28,11 +28,13 @@ import com.crayon.wisl.viewmodel.HomeViewModel
 @Composable
 fun AppNavHost(
     navController: NavHostController,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onRegisterStateChanged: (Boolean) -> Unit = {},
+    onRegisterClickChanged: (() -> Unit) -> Unit = {}
 ) {
     NavHost(
         navController = navController,
-        startDestination = IdeaRegister,
+        startDestination = Login,
         modifier = modifier
     ) {
         composable<Login> {
@@ -142,10 +144,21 @@ fun AppNavHost(
 
         composable<IdeaRegister> {
             IdeaRegisterScreen(
-                onBackPressedCallback = {
-                    navController.navigateUp()
-                },
+                isRegisterEnabled = { enabled ->
+                    onRegisterStateChanged(enabled)
+                }
             )
+            // 등록 콜백을 TopBar에 연결
+            onRegisterClickChanged {
+                // 등록 로직 (API 호출 등)
+                // TODO: 실제 등록 처리
+
+                // 홈으로 이동
+                navController.navigate(Home) {
+                    popUpTo(Home) { inclusive = false }
+                    launchSingleTop = true
+                }
+            }
         }
     }
 }

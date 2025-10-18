@@ -13,6 +13,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -40,6 +41,8 @@ import com.crayon.wisl.navigation.Profile
 import com.crayon.wisl.navigation.Proposal
 import com.crayon.wisl.navigation.SignUp
 import com.crayon.wisl.ui.theme.Black
+import com.crayon.wisl.ui.theme.Gray_01
+import com.crayon.wisl.ui.theme.Main_Navy
 
 // com.crayon.wisl.ui.components.CustomTopAppBar.kt
 @OptIn(ExperimentalMaterial3Api::class)
@@ -111,10 +114,28 @@ fun getTopBarTitle(navController: NavHostController): String {
 }
 
 @Composable
-fun TopBarActions(navController: NavHostController) {
+fun TopBarActions(
+    navController: NavHostController,
+    isRegisterEnabled: Boolean = false,
+    onRegisterClick: () -> Unit = {}
+) {
     val dest = navController.currentBackStackEntryAsState().value?.destination
 
     when {
+        dest?.hasRoute(IdeaRegister::class) == true -> {
+            // 등록 버튼
+            TextButton(
+                onClick = onRegisterClick,
+                enabled = isRegisterEnabled
+            ) {
+                Text(
+                    text = "등록",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (isRegisterEnabled) Main_Navy else Gray_01
+                )
+            }
+        }
         dest?.hasRoute(Home::class) == true -> {
             IconButton(onClick = { navController.navigate(IdeaSearch) }) {
                 Icon(painterResource(R.drawable.ic_search), contentDescription = "검색")

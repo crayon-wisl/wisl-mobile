@@ -1,5 +1,8 @@
 package com.crayon.wisl.ui.screens
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -16,23 +19,24 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Divider
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,10 +46,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.rememberAsyncImagePainter
 import com.crayon.wisl.R
 import com.crayon.wisl.ui.theme.Dark_Navy_01
 import com.crayon.wisl.ui.theme.Gray_01
@@ -56,18 +60,35 @@ import com.crayon.wisl.ui.theme.White
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun IdeaRegisterScreen(
-    onBackPressedCallback: () -> Unit
+    isRegisterEnabled: (Boolean) -> Unit  // 등록 가능 여부를 전달
 ) {
     var title by remember { mutableStateOf("") }
     var content by remember { mutableStateOf("") }
-    var selectedImage by remember { mutableStateOf<Any?>(null) }
-    var selectedCategory by remember { mutableStateOf("도서·만화") }
+    var selectedImage by remember { mutableStateOf<Uri?>(null) }
+    var selectedCategory by remember { mutableStateOf("") }
     var expandedCategory by remember { mutableStateOf(false) }
+
+    val imagePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        selectedImage = uri
+    }
+
+    // 필수 입력값 검증 (제목, 내용, 카테고리)
+    val isFormValid by remember {
+        derivedStateOf {
+            title.isNotBlank() && content.isNotBlank() && selectedCategory.isNotBlank()
+        }
+    }
+
+    // 상태 전달
+    isRegisterEnabled(isFormValid)
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.White)
+            .background(White)
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp)
     ) {
         Spacer(modifier = Modifier.height(16.dp))
@@ -108,7 +129,7 @@ fun IdeaRegisterScreen(
         Spacer(modifier = Modifier.height(16.dp))
 
         // 내용 입력 필드
-        OutlinedTextField(
+        androidx.compose.material3.OutlinedTextField(
             value = content,
             onValueChange = { content = it },
             placeholder = {
@@ -122,7 +143,7 @@ fun IdeaRegisterScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(200.dp),
-            colors = OutlinedTextFieldDefaults.colors(
+            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
                 unfocusedBorderColor = Light_Gray,
                 focusedBorderColor = Main_Navy,
                 unfocusedContainerColor = White,
@@ -136,12 +157,12 @@ fun IdeaRegisterScreen(
         // 이미지 섹션
         Text(
             text = "이미지",
-            fontSize = 16.sp,
+            fontSize = 18.sp,
             fontWeight = FontWeight.SemiBold,
             color = Dark_Navy_01
         )
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
         Row(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -152,18 +173,58 @@ fun IdeaRegisterScreen(
                     .size(80.dp)
                     .clip(RoundedCornerShape(8.dp))
                     .border(1.dp, Light_Gray, RoundedCornerShape(8.dp))
-                    .clickable { /* 이미지 선택 로직 */ }
+                    .clickable {
+                    /* 이미지 선택 로직 */
+                        imagePickerLauncher.launch("image/*")
+
+                    }
                     .background(White),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    painter = painterResource(id = R.drawable.ic_image_add),
+                    painter = androidx.compose.ui.res.painterResource(id = R.drawable.ic_image_add),
                     contentDescription = "이미지 추가",
                     tint = Color.Unspecified,
                     modifier = Modifier.size(44.dp)
                 )
             }
+            selectedImage?.let { uri ->
+                Box(
+                    modifier = Modifier.size(80.dp)
+                ) {
+                    // 이미지
+                    Image(
+                        painter = rememberAsyncImagePainter(uri),
+                        contentDescription = "선택된 이미지",
+                        modifier = Modifier
+                            .size(80.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .border(1.dp, Light_Gray, RoundedCornerShape(8.dp)),
+                        contentScale = ContentScale.Crop
+                    )
 
+                    // X 버튼
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)  // 원하는 크기로 완전히 제어 가능
+                            .align(Alignment.TopEnd)
+                            .offset(x = 8.dp, y = (-8).dp)
+                            .background(
+                                Dark_Navy_01,
+                                shape = androidx.compose.foundation.shape.CircleShape
+                            )
+                            .clickable { selectedImage = null },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "이미지 삭제",
+                            tint = White,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+            }
         }
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -181,67 +242,113 @@ fun IdeaRegisterScreen(
                 color = Dark_Navy_01
             )
 
-            // 카테고리 드롭다운
+            // ExposedDropdownMenuBox 사용
             ExposedDropdownMenuBox(
                 expanded = expandedCategory,
                 onExpandedChange = { expandedCategory = it }
             ) {
-                OutlinedTextField(
-                    value = selectedCategory,
-                    onValueChange = {},
-                    readOnly = true,
-                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedCategory) },
+                // 드롭다운 버튼
+                Row(
                     modifier = Modifier
-                        .width(120.dp)
-                        .menuAnchor(),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        unfocusedBorderColor = Color(0xFFE0E0E0),
-                        focusedBorderColor = Color(0xFF6B4EFF),
-                        unfocusedContainerColor = Color.White,
-                        focusedContainerColor = Color.White
-                    ),
-                    shape = RoundedCornerShape(8.dp)
-                )
+                        .width(140.dp)
+                        .height(48.dp)
+                        .menuAnchor()
+                        .clip(RoundedCornerShape(8.dp)),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    Text(
+                        text = if (selectedCategory.isEmpty()) "카테고리" else selectedCategory,
+                        color = Gray_01,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Icon(
+                        imageVector = Icons.Default.KeyboardArrowDown,
+                        contentDescription = "드롭다운",
+                        tint = Gray_01,
+                        modifier = Modifier.size(32.dp)
+                    )
+                }
 
+                // 드롭다운 메뉴
                 ExposedDropdownMenu(
                     expanded = expandedCategory,
-                    onDismissRequest = { expandedCategory = false }
+                    onDismissRequest = { expandedCategory = false },
+                    modifier = Modifier
+                        .width(140.dp)
+                        .background(White, RoundedCornerShape(8.dp))
+                        .border(1.dp, Dark_Navy_01, RoundedCornerShape(8.dp))
                 ) {
-                    listOf("도서·만화", "패션·뷰티", "전자기기", "기타").forEach { category ->
+                    // 메뉴 아이템들
+                    listOf("애플리케이션", "도서·만화", "디자인·문구", "홈·리빙").forEach { category ->
+                        val isSelected = selectedCategory == category
+
                         DropdownMenuItem(
-                            text = { Text(category) },
+                            text = {
+                                Box(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        category,
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (isSelected) White else Dark_Navy_01
+                                    )
+                                }
+                            },
                             onClick = {
                                 selectedCategory = category
                                 expandedCategory = false
-                            }
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(if (isSelected) Main_Navy else White),
+                            colors = MenuDefaults.itemColors(
+                                textColor = if (isSelected) White else Main_Navy
+                            ),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                                horizontal = 16.dp,
+                                vertical = 12.dp
+                            )
                         )
+                        if (category != "홈·리빙") {
+                            Divider(
+                                color = Dark_Navy_01,
+                                thickness = 1.dp,
+                                modifier = Modifier.padding(horizontal = 0.dp)
+                            )
+                        }
                     }
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
         // 선택된 카테고리 태그
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            AssistChip(
-                onClick = { },
-                label = { Text(selectedCategory, fontSize = 14.sp) },
-                trailingIcon = {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = "카테고리 제거",
-                        modifier = Modifier.size(16.dp)
+        if (selectedCategory.isNotEmpty()) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                AssistChip(
+                    onClick = { selectedCategory = "" },
+                    label = { Text(selectedCategory, fontSize = 14.sp) },
+                    trailingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "카테고리 제거",
+                            modifier = Modifier.size(20.dp)
+                        )
+                    },
+                    colors = AssistChipDefaults.assistChipColors(
+                        containerColor = Main_Navy,
+                        labelColor = White,
+                        trailingIconContentColor = White
                     )
-                },
-                colors = AssistChipDefaults.assistChipColors(
-                    containerColor = Color(0xFF6B4EFF),
-                    labelColor = Color.White,
-                    trailingIconContentColor = Color.White
                 )
-            )
+            }
         }
     }
 }
