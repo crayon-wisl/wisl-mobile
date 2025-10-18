@@ -183,15 +183,29 @@ fun IdeaDetailScreen(
                         commentsWithReplies = commentsWithReplies.toMutableList().apply {
                             this[index] = comment to (replies + newReply).toMutableList()
                         }
+                    },
+                    onCommentDeleted = {
+                        // 댓글과 모든 대댓글 삭제
+                        commentsWithReplies = commentsWithReplies.toMutableList().apply {
+                            removeAt(index)
+                        }
                     }
                 )
 
                 // 대댓글
-                replies.forEach { reply ->
+                replies.forEachIndexed { replyIndex, reply ->
                     CommentItem(
                         comment = reply,
                         isReply = true,
-                        onReplyAdded = {} // 대댓글의 대댓글은 처리하지 않음
+                        onReplyAdded = {}, // 대댓글의 대댓글은 처리하지 않음
+                        onCommentDeleted = {
+                            // 대댓글만 삭제
+                            commentsWithReplies = commentsWithReplies.toMutableList().apply {
+                                this[index] = comment to replies.toMutableList().apply {
+                                    removeAt(replyIndex)
+                                }
+                            }
+                        }
                     )
                 }
                 Divider(
@@ -614,7 +628,8 @@ fun InteractionBar(
 fun CommentItem(
     comment: Comment,
     isReply: Boolean = false,
-    onReplyAdded: (String) -> Unit = {}
+    onReplyAdded: (String) -> Unit = {},
+    onCommentDeleted: () -> Unit = {}
 ) {
     var expandedMenu by remember { mutableStateOf(false) }
 
@@ -857,7 +872,7 @@ fun CommentItem(
                                         .clickable(
                                             onClick = {
                                                 expandedMenu = false
-                                                // TODO: 삭제 로직
+                                                onCommentDeleted()
                                             },
                                             interactionSource = deleteInteractionSource,
                                             indication = null
