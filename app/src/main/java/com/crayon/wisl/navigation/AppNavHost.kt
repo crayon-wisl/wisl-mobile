@@ -15,6 +15,7 @@ import com.crayon.wisl.ui.screens.CompanySignUpScreen
 import com.crayon.wisl.ui.screens.ForgotPasswordScreen
 import com.crayon.wisl.ui.screens.FundingScreen
 import com.crayon.wisl.ui.screens.HomeScreen
+import com.crayon.wisl.ui.screens.IdeaRegisterScreen
 import com.crayon.wisl.ui.screens.IdeaSearchScreen
 import com.crayon.wisl.ui.screens.LoginScreen
 import com.crayon.wisl.ui.screens.ProfileScreen
@@ -31,7 +32,7 @@ fun AppNavHost(
 ) {
     NavHost(
         navController = navController,
-        startDestination = Login,
+        startDestination = IdeaRegister,
         modifier = modifier
     ) {
         composable<Login> {
@@ -52,7 +53,12 @@ fun AppNavHost(
         composable<Home> {
             val homeViewModel: HomeViewModel = hiltViewModel()
 
-            HomeScreen(viewModel = homeViewModel)
+            HomeScreen(
+                viewModel = homeViewModel,
+                onNavigateToIdeaRegister = {
+                    navController.navigate(IdeaRegister)
+                }
+            )
         }
 
         composable<Proposal> {
@@ -130,6 +136,14 @@ fun AppNavHost(
                 onSearch = { query ->
                     homeViewModel.setSearchQuery(query)
                     navController.popBackStack()
+                },
+            )
+        }
+
+        composable<IdeaRegister> {
+            IdeaRegisterScreen(
+                onBackPressedCallback = {
+                    navController.navigateUp()
                 },
             )
         }

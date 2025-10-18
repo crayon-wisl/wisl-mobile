@@ -27,3 +27,5 @@ object Onboarding
 object ForgotPassword
 @Serializable
 object IdeaSearch
+@Serializable
+object IdeaRegister

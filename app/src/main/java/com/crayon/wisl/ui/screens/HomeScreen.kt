@@ -26,6 +26,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.crayon.wisl.entity.response.IdeaPost
 import com.crayon.wisl.entity.response.PopularPost
@@ -39,7 +40,8 @@ import com.crayon.wisl.viewmodel.HomeViewModel
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
-    viewModel: HomeViewModel
+    viewModel: HomeViewModel,
+    onNavigateToIdeaRegister: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
@@ -282,7 +284,7 @@ fun HomeScreen(
                             }
 
                             IconButton(
-                                onClick = { /* 아이디어 추가 */ },
+                                onClick = onNavigateToIdeaRegister,
                                 modifier = Modifier.size(32.dp)
                             ) {
                                 Icon(
