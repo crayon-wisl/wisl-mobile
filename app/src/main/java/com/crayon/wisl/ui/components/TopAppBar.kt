@@ -1,24 +1,38 @@
 package com.crayon.wisl.ui.components
 
 import android.annotation.SuppressLint
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -46,8 +60,11 @@ import com.crayon.wisl.navigation.ProfileEdit
 import com.crayon.wisl.navigation.Proposal
 import com.crayon.wisl.navigation.SignUp
 import com.crayon.wisl.ui.theme.Black
+import com.crayon.wisl.ui.theme.Dark_Navy_01
 import com.crayon.wisl.ui.theme.Gray_01
+import com.crayon.wisl.ui.theme.Light_Gray
 import com.crayon.wisl.ui.theme.Main_Navy
+import com.crayon.wisl.ui.theme.White
 
 // com.crayon.wisl.ui.components.CustomTopAppBar.kt
 @OptIn(ExperimentalMaterial3Api::class)
@@ -106,19 +123,20 @@ fun getTopBarTitle(navController: NavHostController): String {
     val backStackEntry = navController.currentBackStackEntryAsState().value
 
     return when {
-        dest.hasRoute(Home::class)     -> "홈"
+        dest.hasRoute(Home::class) -> "홈"
         dest.hasRoute(Proposal::class) -> "기획안"
-        dest.hasRoute(Profile::class)  -> "프로필"
+        dest.hasRoute(Profile::class) -> "프로필"
         dest.hasRoute(Onboarding::class) -> "회원가입"
         dest.hasRoute(SignUp::class) -> "일반 회원가입"
         dest.hasRoute(CompanySignUp::class) -> "기업 회원가입"
         dest.hasRoute(ForgotPassword::class) -> "비밀번호 찾기"
         dest.hasRoute(IdeaSearch::class) -> "검색"
         dest.hasRoute(IdeaRegister::class) -> "아이디어 등록"
-        dest.hasRoute(IdeaEdit::class)      -> "아이디어 수정"
+        dest.hasRoute(IdeaEdit::class) -> "아이디어 수정"
         dest.hasRoute(IdeaDetail::class) -> {
             backStackEntry?.toRoute<IdeaDetail>()?.title ?: "아이디어 글"
         }
+
         dest.hasRoute(Alarm::class) -> "알림센터"
         dest.hasRoute(ProfileEdit::class) -> "프로필 수정"
         else -> ""
@@ -134,6 +152,7 @@ fun TopBarActions(
     onEditClick: () -> Unit = {}
 ) {
     val dest = navController.currentBackStackEntryAsState().value?.destination
+    var showMenu by remember { mutableStateOf(false) }
 
     when {
         dest?.hasRoute(IdeaRegister::class) == true -> {
@@ -150,12 +169,16 @@ fun TopBarActions(
                 )
             }
         }
+
         dest?.hasRoute(IdeaEdit::class) == true -> {
             TextButton(onClick = onEditClick, enabled = isEditEnabled) {
-                Text(text = "수정", fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
-                    color = if (isEditEnabled) Main_Navy else Gray_01)
+                Text(
+                    text = "수정", fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                    color = if (isEditEnabled) Main_Navy else Gray_01
+                )
             }
         }
+
         dest?.hasRoute(Home::class) == true -> {
             IconButton(onClick = { navController.navigate(IdeaSearch) }) {
                 Icon(painterResource(R.drawable.ic_search), contentDescription = "검색")
@@ -164,16 +187,62 @@ fun TopBarActions(
                 Icon(painterResource(R.drawable.ic_alarm), contentDescription = "알림")
             }
         }
+
         dest?.hasRoute(Proposal::class) == true -> {
             IconButton(onClick = { navController.navigate(Alarm) }) {
                 Icon(painterResource(R.drawable.ic_alarm), contentDescription = "알림")
             }
         }
+
         dest?.hasRoute(Profile::class) == true -> {
-            IconButton(onClick = { navController.navigate(Profile) }) {
-                Icon(painterResource(R.drawable.ic_setting), contentDescription = "설정")
+            var isAlarmEnabled by remember { mutableStateOf(true) }
+
+            Box {
+                IconButton(onClick = { showMenu = true }) {
+                    Icon(painterResource(R.drawable.ic_setting), contentDescription = "설정")
+                }
+
+                DropdownMenu(
+                    expanded = showMenu,
+                    onDismissRequest = { showMenu = false },
+                    shape = RoundedCornerShape(24.dp),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(White)
+                        .border(1.dp, Main_Navy, RoundedCornerShape(24.dp))
+                        .padding(horizontal = 4.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "알림",
+                            fontSize = 18.sp,
+                            color = Main_Navy,
+                            fontWeight = FontWeight.SemiBold
+                        )
+
+                        Spacer(modifier = Modifier.width(24.dp))
+
+                        Switch(
+                            checked = isAlarmEnabled,
+                            onCheckedChange = { isAlarmEnabled = it },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = White,
+                                checkedTrackColor = Main_Navy,
+                                uncheckedThumbColor = White,
+                                uncheckedTrackColor = Gray_01
+                            )
+                        )
+                    }
+                }
             }
         }
-        else -> { /* 다른 화면은 비움 */ }
+
+        else -> { /* 다른 화면은 비움 */
+        }
     }
 }
