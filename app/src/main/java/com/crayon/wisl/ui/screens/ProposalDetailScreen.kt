@@ -19,6 +19,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.material3.ModalBottomSheet
@@ -34,11 +36,14 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -666,92 +671,101 @@ private fun ProposeSheet(
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
             .imePadding()
-            .padding(horizontal = 20.dp, vertical = 12.dp)
     ) {
-        // 상단 드래그 핸들
+        // 상단 화살표
         Box(
             modifier = Modifier
-                .padding(top = 4.dp, bottom = 12.dp)
-                .fillMaxWidth(),
-            contentAlignment = Alignment.Center
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)   // ← 개별 섹션에만 가로 패딩
+                .padding(bottom = 4.dp),
+            contentAlignment = Alignment.TopCenter
         ) {
-            Box(
-                modifier = Modifier
-                    .width(36.dp)
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(Color(0xFF6A7788)) // Main_Navy와 비슷한 톤
+            Icon(
+                painter = painterResource(R.drawable.ic_down_arrow),
+                contentDescription = "접기",
+                tint = Main_Navy,
+                modifier = Modifier.size(46.dp).offset(y = (-10).dp)
             )
         }
 
-        // 제목: 큰 폰트 + 밑줄 스타일
-        UnderlineTextField(
-            value = title,
-            onValueChange = { title = it },
-            placeholder = "제목을 입력해주세요.",
-            textStyle = LocalTextStyle.current.copy(
-                color = Dark_Navy_01,
-                fontSize = 28.sp,
-                fontWeight = FontWeight.SemiBold
-            ),
-            underlineColor = Main_Navy,
-            underlineThickness = 1.dp,
-            contentPadding = PaddingValues(top = 8.dp, bottom = 8.dp)
-        )
+        // 제목
+        Box(Modifier.padding(horizontal = 20.dp)) {
+            UnderlineTextField(
+                value = title,
+                onValueChange = { title = it },
+                placeholder = "제목을 입력해주세요.",
+                textStyle = LocalTextStyle.current.copy(
+                    color = Gray_01, fontSize = 18.sp, fontWeight = FontWeight.SemiBold
+                ),
+                underlineColor = Main_Navy,
+                underlineThickness = 1.dp,
+                contentPadding = PaddingValues(top = 8.dp, bottom = 8.dp)
+            )
+        }
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(33.dp))
 
-        // 내용 라벨
-        Text(
-            text = "내용",
-            color = Dark_Navy_01,
-            fontWeight = FontWeight.Medium,
-            fontSize = 18.sp
-        )
-        Spacer(Modifier.height(8.dp))
-
-        // PDF 추가 버튼(라이트 그레이 박스 + 아이콘 중앙)
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp),
-            shape = RoundedCornerShape(12.dp),
-            color = Color(0xFFF5F7FA)
-        ) {
-            Row(
-                Modifier
-                    .fillMaxSize()
-                    .clickable { /* TODO: 파일 첨부 로직 */ }
-                    .padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
+        // 내용 라벨 + PDF 박스
+        Column(Modifier.padding(horizontal = 20.dp)) {
+            Text("내용", color = Dark_Navy_01, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+            Spacer(Modifier.height(7.dp))
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(5.dp),
+                color = LLightGray
             ) {
-                Icon(painterResource(R.drawable.ic_pdf), contentDescription = null, tint = Main_Navy)
-                Spacer(Modifier.width(8.dp))
-                Text("PDF 추가하기", color = Main_Navy, fontWeight = FontWeight.Medium, fontSize = 18.sp)
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable { /* 첨부 */ }
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Icon(painterResource(R.drawable.ic_pdf), null, tint = Main_Navy)
+                    Spacer(Modifier.width(8.dp))
+                    Text("PDF 추가하기", color = Main_Navy, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                }
             }
         }
 
-        Spacer(Modifier.height(24.dp))
-        HorizontalDivider(color = Light_Gray, thickness = 1.dp)
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(19.dp))
 
-        // 제안하기 버튼(짙은 네이비, 크게/둥글게)
-        Button(
-            onClick = { onSubmit(title, body) },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(58.dp),
-            shape = RoundedCornerShape(18.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Main_Navy,
-                contentColor = White
-            )
-        ) {
-            Text("제안하기", fontWeight = FontWeight.SemiBold, fontSize = 20.sp)
+        // Full-bleed Divider (좌우 끝까지)
+        HorizontalDivider(color = Light_Gray, thickness = 0.5.dp)
+
+        Spacer(Modifier.height(8.dp))
+
+        // 제안하기 버튼
+        Box(Modifier.padding(horizontal = 20.dp)) {
+            Button(
+                onClick = { onSubmit(title, body) },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(7.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Main_Navy,
+                    contentColor = White
+                )
+            ) {
+                Text(
+                    text = "제안하기",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Medium,
+                    style = LocalTextStyle.current.copy(
+                        platformStyle = PlatformTextStyle(includeFontPadding = false), // 폰트 위아래 패딩 제거
+                        lineHeight = 18.sp, // 행간을 글자 크기와 동일하게
+                        lineHeightStyle = LineHeightStyle(
+                            alignment = LineHeightStyle.Alignment.Center,
+                            trim = LineHeightStyle.Trim.Both // 위아래 여백 모두 트림
+                        )
+                    )
+                )
+            }
+
         }
     }
 }
+
 
 /**
  * 제목용 밑줄 텍스트필드: 테두리 제거 + 하단 Divider만 보이게
@@ -766,36 +780,55 @@ private fun UnderlineTextField(
     underlineThickness: Dp,
     contentPadding: PaddingValues = PaddingValues(0.dp)
 ) {
+    val focusManager = LocalFocusManager.current
+    val tightStyle = textStyle.copy(
+        // ↓ 아래 여백 제거
+        platformStyle = PlatformTextStyle(includeFontPadding = false),
+        // ↓ 행간 트리밍(위/아래 여백 컷)
+        lineHeightStyle = LineHeightStyle(
+            alignment = LineHeightStyle.Alignment.Center,
+            trim = LineHeightStyle.Trim.Both
+        ),
+        textDecoration = TextDecoration.None
+    )
+
     Column {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(contentPadding)
         ) {
-            // Placeholder
             if (value.isEmpty()) {
                 Text(
                     text = placeholder,
-                    style = textStyle.copy(color = Dark_Navy_01.copy(alpha = 0.5f))
+                    style = tightStyle
                 )
             }
-            // 입력부
             BasicTextField(
                 value = value,
                 onValueChange = onValueChange,
-                textStyle = textStyle,
+                textStyle = tightStyle,
                 cursorBrush = SolidColor(Main_Navy),
-                modifier = Modifier.fillMaxWidth()
+                singleLine = true, // 한 줄
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(
+                    onDone = { focusManager.clearFocus() } // 키보드 내리기
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 0.dp) // 필요시 0~2dp 조절
             )
         }
-        Spacer(Modifier.height(8.dp))
-        Divider(
-            color = underlineColor,
+        HorizontalDivider(
+            modifier = Modifier
+                .fillMaxWidth()
+                .offset(y = (-2).dp), // 더 붙이고 싶으면 -1~-3dp 범위로 올려 붙이기
             thickness = underlineThickness,
-            modifier = Modifier.fillMaxWidth()
+            color = underlineColor
         )
     }
 }
+
 
 
 
