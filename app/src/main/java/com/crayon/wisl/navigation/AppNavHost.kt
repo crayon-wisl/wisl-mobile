@@ -1,6 +1,7 @@
 package com.crayon.wisl.navigation
 
 import android.annotation.SuppressLint
+import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -13,6 +14,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import com.crayon.wisl.entity.response.IdeaEditDto
+import com.crayon.wisl.ui.screens.AlarmScreen
 import com.crayon.wisl.ui.screens.ChatScreen
 import com.crayon.wisl.ui.screens.CompanySignUpScreen
 import com.crayon.wisl.ui.screens.ForgotPasswordScreen
@@ -192,6 +194,10 @@ fun AppNavHost(
                 ideaEditDto = dummy,
                 isEditEnabled = { enabled -> onEditStateChanged(enabled) }
             )
+        }
+
+        composable<Alarm> {
+            AlarmScreen()
         }
     }
 }

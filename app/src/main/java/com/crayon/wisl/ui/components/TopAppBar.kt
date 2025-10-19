@@ -31,6 +31,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.toRoute
 import com.crayon.wisl.R
+import com.crayon.wisl.navigation.Alarm
 import com.crayon.wisl.navigation.CompanySignUp
 import com.crayon.wisl.navigation.ForgotPassword
 import com.crayon.wisl.navigation.Home
@@ -117,6 +118,7 @@ fun getTopBarTitle(navController: NavHostController): String {
         dest.hasRoute(IdeaDetail::class) -> {
             backStackEntry?.toRoute<IdeaDetail>()?.title ?: "아이디어 글"
         }
+        dest.hasRoute(Alarm::class) -> "알림센터"
         else -> ""
     }
 }
@@ -156,12 +158,12 @@ fun TopBarActions(
             IconButton(onClick = { navController.navigate(IdeaSearch) }) {
                 Icon(painterResource(R.drawable.ic_search), contentDescription = "검색")
             }
-            IconButton(onClick = { /* 알림 */ }) {
+            IconButton(onClick = { navController.navigate(Alarm) }) {
                 Icon(painterResource(R.drawable.ic_alarm), contentDescription = "알림")
             }
         }
         dest?.hasRoute(Proposal::class) == true -> {
-            IconButton(onClick = { /* 알림 */ }) {
+            IconButton(onClick = { navController.navigate(Alarm) }) {
                 Icon(painterResource(R.drawable.ic_alarm), contentDescription = "알림")
             }
         }

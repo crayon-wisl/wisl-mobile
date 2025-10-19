@@ -33,3 +33,5 @@ object IdeaRegister
 data class IdeaDetail(val title: String)
 @Serializable
 object IdeaEdit
+@Serializable
+object Alarm
