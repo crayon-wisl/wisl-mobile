@@ -42,6 +42,8 @@ import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -49,6 +51,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.zIndex
 import androidx.core.content.FileProvider
 import com.crayon.wisl.R
 import com.crayon.wisl.ui.theme.*
@@ -218,6 +221,13 @@ fun ProposalDetailScreen(
     var tabIndex by remember { mutableStateOf(0) }          // 0: 기획, 1: 문의, 2: 제안
     var showSheet by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    // 문의 입력창(오버레이) 상태 - 화면 전체 오버레이에서 사용
+    var composerOpen by remember { mutableStateOf(false) }
+    var composerText by remember { mutableStateOf("") }
+    var composerSecret by remember { mutableStateOf(false) }
+    var composerPw by remember { mutableStateOf<String?>(null) }   // 잠금 시 전송용
+    var showComposerPwDialog by remember { mutableStateOf(false) }  // 잠금 설정 다이얼로그
+
 
     Scaffold(
         containerColor = White,
@@ -227,59 +237,160 @@ fun ProposalDetailScreen(
             )
         }
     ) { inner ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(White)
-                .padding(inner),
-            contentPadding = PaddingValues(bottom = 16.dp)
-        ) {
-            /* 헤더(카테고리/상태) */
-            item {
-                HeaderBlock(item = item)
-            }
+        when (tabIndex) {
+            // 문의 탭: 루트 교체 (중첩 스크롤 제거)
+// 탭 == 1 (문의)
+            1 -> {
+                // 화면 전체를 덮는 컨테이너
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(White)
+                        .padding(inner)
+                ) {
+                    // 내용(헤더/작성자/탭/리스트)은 기존대로
+                    Column(Modifier.fillMaxSize()) {
+                        HeaderBlock(item)
+                        AuthorCard()
+                        Spacer(Modifier.height(20.dp))
+                        HorizontalDivider(color = Color(0xFFF4F4F4), thickness = 5.dp)
+                        DetailTabs(tabIndex = tabIndex, onChange = { tabIndex = it })
 
-            /* 작성자 카드 */
-            item {
-                AuthorCard()
-            }
+                        // 리스트만 그리게 변경
+                        Box(Modifier.fillMaxWidth().weight(1f)) {
+                            val demo = listOf(
+                                Inquiry("1","송진우", R.drawable.ic_temp_image2, "이게 팔려요????", "1일 전", "2025.10.18", false, null),
+                                Inquiry("2","송진우", R.drawable.ic_temp_image2, "비밀글입니다.", "1일 전", "2025.10.18", true, "1234")
+                            )
+                            // ⬇오버레이와 FAB은 내부에서 안 그리도록 flag 전달
+                            InquirySection(
+                                list = demo,
+                                onSend = { _,_,_ -> },
+                                drawOverlayInside = false,   // NEW
+                                onRequestOpenComposer = { composerOpen = true },  // NEW
+                                onRequestCloseComposer = { composerOpen = false } // NEW
+                            )
+                        }
+                    }
 
-            /* 탭 */
-            item {
-                Spacer(Modifier.height(20.dp))
-                HorizontalDivider(color = Color(0xFFF4F4F4), thickness = 5.dp)
-            }
-
-            item {
-                DetailTabs(tabIndex = tabIndex, onChange = { tabIndex = it })
-            }
-
-            /* 탭 컨텐츠 */
-            when (tabIndex) {
-                0 -> { // 기획: PDF(미리보기 자리)
-                    item {
-                        Spacer(Modifier.height(8.dp))
-                        // 서버에서 받은 presigned GET URL 리스트로 교체해 사용
-                        val pdfs: List<PdfSource> = listOf(
+                    // ⬇여기부터가 "화면 전체"에 그려지는 오버레이(입력창/스크림/FAB)
+                    // 스크림: 바깥 터치로 닫기
+                    if (composerOpen) {
+                        Box(
+                            Modifier
+                                .matchParentSize()
+                                .zIndex(1f) // 스크롤 위
+                                .clickable(
+                                    indication = null,
+                                    interactionSource = remember { MutableInteractionSource() }
+                                ) { composerOpen = false }
                         )
-                        PdfListViewer(sources = pdfs)
+                    }
+
+// 입력창(항상 화면 하단 기준)
+                    if (composerOpen) {
+                        InquiryComposerBar(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(horizontal = 16.dp, vertical = 12.dp)
+                                .imePadding()
+                                .zIndex(2f),
+                            text = composerText,
+                            onTextChange = { composerText = it },
+                            secret = composerSecret,
+                            onLockClick = {
+                                if (composerSecret) {
+                                    composerSecret = false
+                                    composerPw = null
+                                } else {
+                                    showComposerPwDialog = true
+                                }
+                            },
+                            onSend = {
+                                // TODO: 실제 전송
+                                composerText = ""
+                                composerSecret = false
+                                composerPw = null
+                                composerOpen = false
+                            }
+                        )
+                    }
+
+// (선택) 입력창 잠금 설정 다이얼로그
+                    if (showComposerPwDialog) {
+                        SetPasswordDialog(
+                            onDismiss = { showComposerPwDialog = false },
+                            onConfirm = { typed ->
+                                composerPw = typed
+                                composerSecret = true
+                                showComposerPwDialog = false
+                            }
+                        )
+                    }
+
+
+                    // FAB (입력창 열리면 감춤)
+                    if (!composerOpen) {
+                        FloatingActionButton(
+                            onClick = { composerOpen = true },
+                            containerColor = Main_Navy,
+                            contentColor = White,
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(16.dp, 20.dp)
+                                .zIndex(2f) // 리스트 위
+                        ) {
+                            Icon(painterResource(R.drawable.ic_send), contentDescription = "문의 작성")
+                        }
                     }
                 }
-                1 -> { // 문의: 댓글 리스트
-                    items(sampleComments) { c ->
-                        CommentRow(c)
+            }
+
+
+            // 그 외 탭(기획/제안): 기존처럼 바깥 LazyColumn 유지
+            else -> {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(White)
+                        .padding(inner),
+                    contentPadding = PaddingValues(bottom = 16.dp)
+                ) {
+                    /* 헤더(카테고리/상태) */
+                    item { HeaderBlock(item = item) }
+
+                    /* 작성자 카드 */
+                    item { AuthorCard() }
+
+                    /* 탭 */
+                    item {
+                        Spacer(Modifier.height(20.dp))
+                        HorizontalDivider(color = Color(0xFFF4F4F4), thickness = 5.dp)
                     }
-                    item { CommentInputBar() }
-                }
-                2 -> { // 제안: 기업 제안 리스트
-                    items(sampleProposalsFromCompany) { p ->
-                        CompanyProposalRow(p)
+                    item { DetailTabs(tabIndex = tabIndex, onChange = { tabIndex = it }) }
+
+                    /* 탭 컨텐츠 */
+                    when (tabIndex) {
+                        0 -> { // 기획
+                            item {
+                                Spacer(Modifier.height(8.dp))
+                                val pdfs: List<PdfSource> = listOf()
+                                PdfListViewer(sources = pdfs)
+                            }
+                        }
+                        2 -> { // 제안
+                            items(sampleProposalsFromCompany) { p ->
+                                CompanyProposalRow(p)
+                            }
+                            item { Spacer(Modifier.height(84.dp)) }
+                        }
                     }
-                    item { Spacer(Modifier.height(84.dp)) }
                 }
             }
         }
     }
+
 
     if (showSheet) {
         ModalBottomSheet(
@@ -449,68 +560,427 @@ private fun DetailTabs(tabIndex: Int, onChange: (Int) -> Unit) {
 
 
 /* 문의 탭: 댓글 아이템 & 입력 */
-data class Comment(val id: String, val author: String, val text: String, val timeAgo: String)
+/* ──────────────────────────────────────────────────────────────── */
+/*  문의 탭 섹션 (FAB + 입력 바 + 리스트 + 비번 다이얼로그)            */
+/* ──────────────────────────────────────────────────────────────── */
 
-private val sampleComments = listOf(
-    Comment("1", "송진우", "이거 팔려요????", "1일 전"),
-    Comment("2", "송진우", "비밀글입니다.", "1일 전")
+data class Inquiry(
+    val id: String,
+    val author: String,
+    val avatarRes: Int,
+    val content: String,
+    val timeAgo: String,      // "1일 전"
+    val dateBadge: String,    // "2025.10.19"
+    val isSecret: Boolean,
+    val password4: String? = null
 )
 
 @Composable
-private fun CommentRow(c: Comment) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.Top
-    ) {
-        Image(
-            painter = painterResource(R.drawable.ic_character_1),
-            contentDescription = null,
-            modifier = Modifier
-                .size(36.dp)
-                .clip(CircleShape)
-                .border(1.dp, Black, CircleShape),
-            contentScale = ContentScale.Crop
-        )
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(c.author, fontWeight = FontWeight.Bold, color = Dark_Navy_01)
-                Spacer(Modifier.width(8.dp))
-                Text(c.timeAgo, fontSize = 12.sp, color = Gray_01)
+private fun InquirySection(
+    list: List<Inquiry>,
+    onReplyClick: (Inquiry) -> Unit = {},
+    onMenuClick: (Inquiry) -> Unit = {},
+    onSend: (text: String, isSecret: Boolean, password4: String?) -> Unit = { _,_,_ -> },
+    drawOverlayInside: Boolean = true,
+    onRequestOpenComposer: () -> Unit = {},
+    onRequestCloseComposer: () -> Unit = {}
+) {
+    var composerOpen by remember { mutableStateOf(false) }
+    var text by remember { mutableStateOf("") }
+
+    // 입력창 잠금 상태/비번
+    var composerSecret by remember { mutableStateOf(false) }
+    var composerPw by remember { mutableStateOf<String?>(null) }
+    var showComposerPwDialog by remember { mutableStateOf(false) }
+
+    // 목록 비밀글 해제용
+    var needPwFor by remember { mutableStateOf<Inquiry?>(null) }
+    val unlocked = remember { mutableStateMapOf<String, Boolean>() }
+
+    val composerBottomSpace = if (composerOpen) 88.dp else 16.dp
+
+    Box(Modifier.fillMaxSize()) {
+
+        // 리스트
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = 12.dp,
+                bottom = composerBottomSpace
+            )
+        ) {
+            items(list, key = { it.id }) { q ->
+                val canRead = !q.isSecret || unlocked[q.id] == true
+                InquiryItem(
+                    item = q,
+                    canRead = canRead,
+                    onSecretClick = { if (q.isSecret && !canRead) needPwFor = q },
+                    onMenuClick = { onMenuClick(q) },
+                    onReplyClick = { onReplyClick(q) }
+                )
+                Spacer(Modifier.height(20.dp))
             }
-            Spacer(Modifier.height(6.dp))
-            Text(c.text, color = Dark_Navy_01)
         }
-        IconButton(onClick = { /* more */ }) {
-            Icon(painterResource(R.drawable.ic_threepoint), contentDescription = null, tint = Gray_01)
+        if (drawOverlayInside) {
+            // 스크림: 입력창 외 영역 터치 시 닫힘
+            if (composerOpen) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .clickable(
+                            indication = null,
+                            interactionSource = remember { MutableInteractionSource() }
+                        ) {
+                            composerOpen = false
+                        }
+                )
+            }
+
+            // 하단 입력창 (오버레이)
+            if (composerOpen) {
+                InquiryComposerBar(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                        .imePadding(),
+                    text = text,
+                    onTextChange = { text = it },
+                    secret = composerSecret,
+                    onLockClick = {
+                        if (composerSecret) {
+                            // 잠금 해제
+                            composerSecret = false
+                            composerPw = null
+                        } else {
+                            // 잠금 설정: 비번 입력 다이얼로그 호출
+                            showComposerPwDialog = true
+                        }
+                    },
+                    onSend = {
+                        if (text.isNotBlank()) {
+                            onSend(text.trim(), composerSecret, composerPw)
+                            text = ""
+                            composerSecret = false
+                            composerPw = null
+                            composerOpen = false
+                        }
+                    }
+                )
+            }
+
+            // FAB (입력창 열리면 숨김)
+            if (!composerOpen) {
+                FloatingActionButton(
+                    onClick = { composerOpen = true },
+                    containerColor = Main_Navy,
+                    contentColor = White,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp, 20.dp)
+                ) {
+                    Icon(painterResource(R.drawable.ic_send), contentDescription = "문의 작성")
+                }
+            }
+        }
+    }
+
+    // 목록 비밀글 해제 다이얼로그
+    if (needPwFor != null) {
+        PasswordDialog(
+            onDismiss = { needPwFor = null },
+            onConfirm = { typed ->
+                val target = needPwFor!!
+                if (target.password4 != null && typed == target.password4) {
+                    unlocked[target.id] = true
+                    needPwFor = null
+                }
+            }
+        )
+    }
+
+    // 입력창 잠금 설정 다이얼로그
+    if (showComposerPwDialog) {
+        SetPasswordDialog(
+            onDismiss = { showComposerPwDialog = false },
+            onConfirm = { typed ->
+                composerPw = typed
+                composerSecret = true
+                showComposerPwDialog = false
+            }
+        )
+    }
+}
+
+
+
+@Composable
+private fun InquiryItem(
+    item: Inquiry,
+    canRead: Boolean,
+    onSecretClick: () -> Unit,
+    onMenuClick: () -> Unit,
+    onReplyClick: () -> Unit
+) {
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Top
+        ) {
+            // 프로필
+            Image(
+                painter = painterResource(item.avatarRes),
+                contentDescription = null,
+                modifier = Modifier.size(50.dp).clip(CircleShape),
+                contentScale = ContentScale.Crop
+            )
+            Spacer(Modifier.width(12.dp))
+
+            // 본문
+            Column(Modifier.weight(1f)) {
+                Text(item.author, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = Black,
+                    style = TextStyle(platformStyle = PlatformTextStyle(false),
+                        lineHeight = 14.sp,
+                        lineHeightStyle = LineHeightStyle(
+                            alignment = LineHeightStyle.Alignment.Center,
+                            trim = LineHeightStyle.Trim.Both
+                        )
+                    ))
+
+                if (item.isSecret && !canRead) {
+                    // 🔒 아이콘 제거: 텍스트만
+                    Spacer(Modifier.height(5.dp))
+                    Text("비밀글입니다.", color = Gray_01, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                        style = TextStyle(platformStyle = PlatformTextStyle(false),
+                            lineHeight = 13.sp,
+                            lineHeightStyle = LineHeightStyle(
+                                alignment = LineHeightStyle.Alignment.Center,
+                                trim = LineHeightStyle.Trim.Both
+                            )
+                        ))
+                } else {
+                    Spacer(Modifier.height(1.dp))
+                    Text(item.content, color = Black, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                        style = TextStyle(platformStyle = PlatformTextStyle(false),
+                            lineHeight = 13.sp,
+                            lineHeightStyle = LineHeightStyle(
+                                alignment = LineHeightStyle.Alignment.Center,
+                                trim = LineHeightStyle.Trim.Both
+                            )
+                        ))
+                }
+
+                Spacer(Modifier.height(4.dp))
+                // 하단 한 줄
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (item.isSecret && !canRead) {
+                        // 🔒 제거: 오른쪽은 비워 둠
+                        Box(Modifier) {}
+                    } else {
+                        Text(item.timeAgo, fontSize = 10.sp, color = Color(0xFF898989), fontWeight = FontWeight.Medium,
+                            style = TextStyle(platformStyle = PlatformTextStyle(false),
+                                lineHeight = 10.sp,
+                                lineHeightStyle = LineHeightStyle(
+                                    alignment = LineHeightStyle.Alignment.Center,
+                                    trim = LineHeightStyle.Trim.Both
+                                )
+                            ))
+                        Text(
+                            "답변하기",
+                            color = Dark_Navy_01,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.clickable { onReplyClick() }.offset(x = 20.dp),
+                            style = TextStyle(platformStyle = PlatformTextStyle(false),
+                                lineHeight = 10.sp,
+                                lineHeightStyle = LineHeightStyle(
+                                    alignment = LineHeightStyle.Alignment.Center,
+                                    trim = LineHeightStyle.Trim.Both
+                                )
+                            )
+                        )
+                    }
+                }
+            }
+
+            // 우측 상단: 비밀글이면 점3개 대신 🔒 (이것만 남김)
+            if (item.isSecret && !canRead) {
+                IconButton(onClick = onSecretClick, modifier = Modifier.offset(x = 12.dp)) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_lock_filled),
+                        contentDescription = "비밀글",
+                        tint = Main_Navy
+                    )
+                }
+            } else {
+                Surface(shape = RoundedCornerShape(6.dp), color = LLightGray) {
+                    IconButton(onClick = onMenuClick, modifier = Modifier.size(22.dp)) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_threepoint),
+                            contentDescription = "메뉴",
+                            tint = Main_Navy
+                        )
+                    }
+                }
+            }
         }
     }
 }
 
+
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CommentInputBar() {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
+private fun InquiryComposerBar(
+    modifier: Modifier = Modifier,
+    text: String,
+    onTextChange: (String) -> Unit,
+    secret: Boolean,
+    onLockClick: () -> Unit,
+    onSend: () -> Unit
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth().shadow(10.dp, RoundedCornerShape(28.dp)),
+        color = Color.Transparent
     ) {
-        OutlinedTextField(
-            value = "",
-            onValueChange = { /*TODO*/ },
-            modifier = Modifier.weight(1f),
-            placeholder = { Text("문의 남길 것~~", color = Gray_01) },
-            singleLine = true,
-            shape = RoundedCornerShape(12.dp)
-        )
-        Spacer(Modifier.width(8.dp))
-        IconButton(onClick = { /* send */ }) {
-            Icon(painterResource(R.drawable.ic_send), contentDescription = null, tint = Main_Navy)
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(72.dp))
+                .background(LLightGray)
+                .padding(vertical = 2.dp)
+                .padding(start = 17.dp, end = 5.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            BasicTextField(
+                value = text,
+                onValueChange = onTextChange,
+                textStyle = LocalTextStyle.current.copy(
+                    color = Black, fontSize = 15.sp,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                    lineHeight = 16.sp,
+                    lineHeightStyle = LineHeightStyle(
+                        alignment = LineHeightStyle.Alignment.Center,
+                        trim = LineHeightStyle.Trim.Both
+                    )
+                ),
+                cursorBrush = SolidColor(Main_Navy),
+                modifier = Modifier.weight(1f).padding(vertical = 0.dp),
+                decorationBox = { inner ->
+                    if (text.isEmpty()) Text("내용을 입력해주세요.", color = Gray_01, fontSize = 15.sp,
+                        style = TextStyle(platformStyle = PlatformTextStyle(false),
+                            lineHeight = 15.sp,
+                            lineHeightStyle = LineHeightStyle(
+                                alignment = LineHeightStyle.Alignment.Center,
+                                trim = LineHeightStyle.Trim.Both
+                            )
+                        ))
+                    inner()
+                },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                keyboardActions = KeyboardActions(onSend = { onSend() })
+            )
+
+            CompositionLocalProvider(
+                LocalMinimumInteractiveComponentSize provides 30.dp
+            ) {
+                IconButton(
+                    onClick = onLockClick,
+                    modifier = Modifier.size(24.dp) // 버튼 프레임 축소
+                ) {
+                    Icon(
+                        painter = painterResource(if (secret) R.drawable.ic_lock_filled else R.drawable.ic_lock_open),
+                        contentDescription = null,
+                        tint = Main_Navy,
+                        modifier = Modifier.size(18.dp) // 내부 아이콘 크기
+                    )
+                }
+                Spacer(modifier = Modifier.width(4.dp))
+
+                IconButton(
+                    onClick = onSend,
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_send),
+                        contentDescription = "보내기",
+                        tint = Main_Navy,
+                        modifier = Modifier.size(30.dp)
+                    )
+                }
+            }
         }
     }
 }
+
+
+
+@Composable
+private fun PasswordDialog(
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit
+) {
+    var typed by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = { if (typed.length == 4) onConfirm(typed) }) { Text("확인", color = Main_Navy) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("취소") } },
+        title = { Text("비밀글 보기") },
+        text = {
+            Column {
+                Text("비밀번호 4자리를 입력하세요.")
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = typed,
+                    onValueChange = { if (it.length <= 4 && it.all(Char::isDigit)) typed = it },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    trailingIcon = { Icon(painterResource(R.drawable.ic_lock_filled), null, tint = Main_Navy) }
+                )
+            }
+        }
+    )
+}
+
+@Composable
+private fun SetPasswordDialog(
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit
+) {
+    var typed by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(
+                onClick = { if (typed.length == 4) onConfirm(typed) },
+                enabled = typed.length == 4
+            ) { Text("완료", color = Main_Navy) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("취소") } },
+        title = { Text("비밀번호 설정") },
+        text = {
+            OutlinedTextField(
+                value = typed,
+                onValueChange = { if (it.length <= 4 && it.all(Char::isDigit)) typed = it },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                trailingIcon = { Icon(painterResource(R.drawable.ic_lock_filled), null, tint = Main_Navy) },
+                placeholder = { Text("4자리 숫자") }
+            )
+        }
+    )
+}
+
+
 
 /* 제안 탭: 기업 제안 리스트(간단) */
 data class CompanyProposal(val id: String, val author: String, val title: String, val timeAgo: String, val status: String?)
