@@ -37,3 +37,5 @@ object IdeaEdit
 object Alarm
 @Serializable
 object ProfileEdit
+@Serializable
+object Point

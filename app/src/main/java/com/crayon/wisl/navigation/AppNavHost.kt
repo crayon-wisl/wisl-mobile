@@ -25,6 +25,7 @@ import com.crayon.wisl.ui.screens.IdeaEditScreen
 import com.crayon.wisl.ui.screens.IdeaRegisterScreen
 import com.crayon.wisl.ui.screens.IdeaSearchScreen
 import com.crayon.wisl.ui.screens.LoginScreen
+import com.crayon.wisl.ui.screens.PointScreen
 import com.crayon.wisl.ui.screens.ProfileEditScreen
 import com.crayon.wisl.ui.screens.ProfileScreen
 import com.crayon.wisl.ui.screens.ProposalScreen
@@ -44,7 +45,7 @@ fun AppNavHost(
 ) {
     NavHost(
         navController = navController,
-        startDestination = Home,
+        startDestination = Login,
         modifier = modifier
     ) {
         composable<Login> {
@@ -92,6 +93,9 @@ fun AppNavHost(
             ProfileScreen(
                 onNavigateToProfileEdit = {
                     navController.navigate(ProfileEdit)
+                },
+                onNavigateToPoint = {
+                    navController.navigate(Point)
                 }
             )
         }
@@ -211,6 +215,10 @@ fun AppNavHost(
                     navController.navigateUp()
                 }
             )
+        }
+
+        composable<Point> {
+            PointScreen()
         }
     }
 }

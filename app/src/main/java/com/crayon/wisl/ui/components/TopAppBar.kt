@@ -55,6 +55,7 @@ import com.crayon.wisl.navigation.IdeaRegister
 import com.crayon.wisl.navigation.IdeaSearch
 import com.crayon.wisl.navigation.Login
 import com.crayon.wisl.navigation.Onboarding
+import com.crayon.wisl.navigation.Point
 import com.crayon.wisl.navigation.Profile
 import com.crayon.wisl.navigation.ProfileEdit
 import com.crayon.wisl.navigation.Proposal
@@ -136,9 +137,9 @@ fun getTopBarTitle(navController: NavHostController): String {
         dest.hasRoute(IdeaDetail::class) -> {
             backStackEntry?.toRoute<IdeaDetail>()?.title ?: "아이디어 글"
         }
-
         dest.hasRoute(Alarm::class) -> "알림센터"
         dest.hasRoute(ProfileEdit::class) -> "프로필 수정"
+        dest.hasRoute(Point::class) -> "포인트"
         else -> ""
     }
 }

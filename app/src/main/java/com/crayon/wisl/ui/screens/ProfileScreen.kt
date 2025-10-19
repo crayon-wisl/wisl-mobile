@@ -24,7 +24,8 @@ import com.crayon.wisl.ui.theme.White
 
 @Composable
 fun ProfileScreen(
-    onNavigateToProfileEdit: () -> Unit
+    onNavigateToProfileEdit: () -> Unit,
+    onNavigateToPoint: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -110,7 +111,9 @@ fun ProfileScreen(
 
                 // 포인트 섹션
                 Card(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onNavigateToPoint() },
                     shape = RoundedCornerShape(12.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = Main_Navy
