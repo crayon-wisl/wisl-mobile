@@ -1,6 +1,7 @@
 package com.crayon.wisl.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -22,7 +23,9 @@ import com.crayon.wisl.ui.theme.Main_Navy
 import com.crayon.wisl.ui.theme.White
 
 @Composable
-fun ProfileScreen() {
+fun ProfileScreen(
+    onNavigateToProfileEdit: () -> Unit
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -67,7 +70,9 @@ fun ProfileScreen() {
 
                     // 이름과 이메일
                     Column(
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable { onNavigateToProfileEdit() }
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),

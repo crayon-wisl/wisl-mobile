@@ -30,15 +30,27 @@ fun BottomNavigationBar(navController: NavHostController) {
         containerColor = White
     ) {
         topLevelRoutes.forEach { topLevelRoute ->
-            val selected = currentDestination
-                ?.hierarchy
-                ?.any { destination ->
-                    destination.hasRoute(topLevelRoute.route::class)
-                } == true
+            // ProfileEdit 화면일 때 Profile 탭이 선택되도록
+            val isProfileEdit = currentDestination?.hasRoute(ProfileEdit::class) == true
+            val isProfileTab = topLevelRoute.route::class == Profile::class
+
+            val selected = if (isProfileEdit && isProfileTab) {
+                true
+            } else {
+                currentDestination
+                    ?.hierarchy
+                    ?.any { destination ->
+                        destination.hasRoute(topLevelRoute.route::class)
+                    } == true
+            }
 
             NavigationBarItem(
                 selected = selected,
                 onClick = {
+                    if (isProfileEdit) {
+                        navController.popBackStack()
+                    }
+
                     navController.navigate(topLevelRoute.route) {
                         popUpTo(navController.graph.findStartDestination().id) {
                             saveState = true
@@ -67,11 +79,11 @@ fun BottomNavigationBar(navController: NavHostController) {
                     )
                 },
                 colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = Dark_Navy_01,      // 선택된 아이콘 색
-                    selectedTextColor = Dark_Navy_01,      // 선택된 텍스트 색
-                    unselectedIconColor = Navy_02,  // 미선택 아이콘 색
-                    unselectedTextColor = Navy_02,  // 미선택 텍스트 색
-                    indicatorColor = White               // 선택된 배경 색
+                    selectedIconColor = Dark_Navy_01,
+                    selectedTextColor = Dark_Navy_01,
+                    unselectedIconColor = Navy_02,
+                    unselectedTextColor = Navy_02,
+                    indicatorColor = White
                 )
             )
         }
@@ -83,9 +95,14 @@ fun shouldShowBottomBar(navController: NavHostController): Boolean {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
 
-    return currentDestination?.hierarchy?.any { destination ->
+    // ProfileEdit 화면도 포함시키기
+    val isProfileEdit = currentDestination?.hasRoute(ProfileEdit::class) == true
+
+    val isTopLevel = currentDestination?.hierarchy?.any { destination ->
         topLevelRoutes.any { topLevelRoute ->
             destination.hasRoute(topLevelRoute.route::class)
         }
     } == true
+
+    return isTopLevel || isProfileEdit
 }

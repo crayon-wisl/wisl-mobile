@@ -35,3 +35,5 @@ data class IdeaDetail(val title: String)
 object IdeaEdit
 @Serializable
 object Alarm
+@Serializable
+object ProfileEdit
