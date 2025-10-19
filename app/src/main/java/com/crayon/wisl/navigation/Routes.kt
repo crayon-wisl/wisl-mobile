@@ -30,6 +30,9 @@ object IdeaSearch
 @Serializable
 object IdeaRegister
 @Serializable
+data class ProposalDetail(val id: String)
+
+@Serializable
 data class IdeaDetail(val title: String)
 @Serializable
 object IdeaEdit
