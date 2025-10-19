@@ -20,10 +20,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.crayon.wisl.entity.response.MatchingStatus
+import com.crayon.wisl.entity.response.Plan
 import com.crayon.wisl.entity.response.Post
 import com.crayon.wisl.ui.theme.Dark_Navy_01
 import com.crayon.wisl.ui.theme.Gray_01
 import com.crayon.wisl.ui.theme.Main_Navy
+import com.crayon.wisl.ui.theme.Red
 import com.crayon.wisl.ui.theme.White
 import com.crayon.wisl.ui.theme.Yellow_02
 
@@ -66,6 +69,22 @@ fun MyPostScreen(
             imageUrl = "https://picsum.photos/201"
         ),
         Post(7, "블루투스 샤워기 좀 누가 만들어주세요.", "1", "10", "카테고리", "2025.09.20")
+    )
+
+    // 기획안 샘플 데이터
+    val plans = listOf(
+        Plan(1, "블루투스 샤워기 좀 누가 만들어주세요.",
+            "야간 배달 시 안전을 위한 실시간 위치 공유 기능을 추가 해주세요..",
+            "522", MatchingStatus.IN_PROGRESS, "2025.09.20", "카테고리"),
+        Plan(2, "블루투스 샤워기 좀 누가 만들어주세요.",
+            "야간 배달 시 안전을 위한 실시간 위치 공유 기능을 추가 해주세요..",
+            "522", MatchingStatus.IN_PROGRESS, "2025.09.20", "카테고리"),
+        Plan(3, "블루투스 샤워기 좀 누가 만들어주세요.",
+            "야간 배달 시 안전을 위한 실시간 위치 공유 기능을 추가 해주세요..",
+            "522", MatchingStatus.COMPLETED, "2025.09.20", "카테고리"),
+        Plan(4, "블루투스 샤워기 좀 누가 만들어주세요.",
+            "야간 배달 시 안전을 위한 실시간 위치 공유 기능을 추가 해주세요..",
+            "522", MatchingStatus.IN_PROGRESS, "2025.09.20", "카테고리")
     )
 
     Column(
@@ -112,11 +131,23 @@ fun MyPostScreen(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            items(posts) { post ->
-                PostItem(
-                    post = post,
-                    onClick = { onNavigateToIdeaDetail(post.content) }
-                )
+            when (selectedTab) {
+                0 -> {
+                    items(posts) { post ->
+                        PostItem(
+                            post = post,
+                            onClick = { onNavigateToIdeaDetail(post.content) }
+                        )
+                    }
+                }
+                1 -> {
+                    items(plans) { plan ->
+                        PlanPostItem(
+                            plan = plan,
+                            onClick = { /* 기획안 상세로 이동 */ }
+                        )
+                    }
+                }
             }
         }
     }
@@ -237,6 +268,122 @@ fun PostItem(
                             fontWeight = FontWeight.SemiBold
                         )
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun PlanPostItem(
+    plan: Plan,
+    onClick: () -> Unit = {}
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(20.dp),
+        color = White,
+        shadowElevation = 4.dp
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp)
+        ) {
+            // 제목
+            Text(
+                text = plan.title,
+                fontSize = 16.sp,
+                color = Dark_Navy_01,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            // 내용
+            Text(
+                text = plan.content,
+                fontSize = 12.sp,
+                color = Gray_01,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            // 하단 정보 영역
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // 좋아요 및 제안 상태
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(
+                        painter = painterResource(id = com.crayon.wisl.R.drawable.ic_heart_filled),
+                        contentDescription = "좋아요",
+                        tint = Yellow_02,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        text = if (plan.matchingStatus == MatchingStatus.IN_PROGRESS) {
+                            "${plan.likes}개의 기업 제안 중"
+                        } else {
+                            "${plan.likes}개의 기업 제안"
+                        },
+                        fontSize = 12.sp,
+                        color = Yellow_02,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                // 매칭 상태
+                Surface(
+                    color = if (plan.matchingStatus == MatchingStatus.IN_PROGRESS)
+                        Yellow_02 else Red,
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(
+                        text = if (plan.matchingStatus == MatchingStatus.IN_PROGRESS)
+                            "매칭 전" else "매칭 완료",
+                        modifier = Modifier.padding(horizontal = 8.dp),
+                        fontSize = 10.sp,
+                        color = White,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+
+                Spacer(modifier = Modifier.weight(1f))
+
+                // 날짜
+                Text(
+                    text = plan.date,
+                    fontSize = 12.sp,
+                    color = Gray_01,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+
+                // 카테고리
+                Surface(
+                    color = Main_Navy,
+                    shape = RoundedCornerShape(20.dp)
+                ) {
+                    Text(
+                        text = plan.category,
+                        modifier = Modifier.padding(horizontal = 10.dp),
+                        fontSize = 10.sp,
+                        color = White,
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
             }
         }
