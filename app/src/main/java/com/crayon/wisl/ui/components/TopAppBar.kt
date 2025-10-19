@@ -107,7 +107,7 @@ fun getTopBarTitle(navController: NavHostController): String {
     return when {
         dest.hasRoute(Home::class)     -> "홈"
         dest.hasRoute(Proposal::class) -> "기획안"
-        dest.hasRoute(Profile::class)  -> "마이페이지"
+        dest.hasRoute(Profile::class)  -> "프로필"
         dest.hasRoute(Onboarding::class) -> "회원가입"
         dest.hasRoute(SignUp::class) -> "일반 회원가입"
         dest.hasRoute(CompanySignUp::class) -> "기업 회원가입"
@@ -165,6 +165,11 @@ fun TopBarActions(
         dest?.hasRoute(Proposal::class) == true -> {
             IconButton(onClick = { navController.navigate(Alarm) }) {
                 Icon(painterResource(R.drawable.ic_alarm), contentDescription = "알림")
+            }
+        }
+        dest?.hasRoute(Profile::class) == true -> {
+            IconButton(onClick = { navController.navigate(Profile) }) {
+                Icon(painterResource(R.drawable.ic_setting), contentDescription = "설정")
             }
         }
         else -> { /* 다른 화면은 비움 */ }
