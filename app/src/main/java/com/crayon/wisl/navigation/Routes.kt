@@ -52,3 +52,5 @@ object MyPost
 object MyLikes
 @Serializable
 object MyComments
+@Serializable
+object MyFunding
