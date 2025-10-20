@@ -29,6 +29,7 @@ fun ProfileEditScreen(
 ) {
     var name by remember { mutableStateOf("송송진") }
     var email by remember { mutableStateOf("thdwls@naver.com") }
+    var introduction by remember { mutableStateOf("저는 샤이진우입니다.") }
     var selectedGender by remember { mutableStateOf("남") }
     var selectedAge by remember { mutableStateOf("20대") }
 
@@ -144,6 +145,50 @@ fun ProfileEditScreen(
                                 .fillMaxWidth()
                                 .padding(horizontal = 12.dp, vertical = 2.dp)
                         ) {
+                            innerTextField()
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Divider(
+                            color = Dark_Navy_01,
+                            thickness = 1.dp
+                        )
+                    }
+                }
+            )
+        }
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        // 소개글 입력 필드
+        Column(
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            BasicTextField(
+                value = introduction,
+                onValueChange = { introduction = it },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp),
+                textStyle = TextStyle(
+                    fontSize = 20.sp,
+                    color = Dark_Navy_01,
+                    fontWeight = FontWeight.SemiBold
+                ),
+                decorationBox = { innerTextField ->
+                    Column {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 2.dp)
+                        ) {
+                            if (introduction.isEmpty()) {
+                                Text(
+                                    text = "소개글을 입력하세요",
+                                    fontSize = 20.sp,
+                                    color = Light_Gray_03,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
                             innerTextField()
                         }
                         Spacer(modifier = Modifier.height(6.dp))
