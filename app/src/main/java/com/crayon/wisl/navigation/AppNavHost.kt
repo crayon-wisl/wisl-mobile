@@ -27,6 +27,7 @@ import com.crayon.wisl.ui.screens.IdeaRegisterScreen
 import com.crayon.wisl.ui.screens.IdeaSearchScreen
 import com.crayon.wisl.ui.screens.LoginScreen
 import com.crayon.wisl.ui.screens.MyCommentsScreen
+import com.crayon.wisl.ui.screens.MyFundingScreen
 import com.crayon.wisl.ui.screens.MyLikesScreen
 import com.crayon.wisl.ui.screens.MyPostScreen
 import com.crayon.wisl.ui.screens.PointScreen
@@ -140,6 +141,9 @@ fun AppNavHost(
                 },
                 onNavigateToMyComments = {
                     navController.navigate(MyComments)
+                },
+                onNavigateToMyFunding = {
+                    navController.navigate(MyFunding)
                 }
             )
         }
@@ -281,6 +285,8 @@ fun AppNavHost(
             MyCommentsScreen()
         }
 
-
+        composable<MyFunding> {
+            MyFundingScreen()
+        }
     }
 }

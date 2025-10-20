@@ -37,8 +37,9 @@ fun BottomNavigationBar(navController: NavHostController) {
             val isProfileTab = topLevelRoute.route::class == Profile::class
             val isMyLikesTab = currentDestination?.hasRoute(MyLikes::class) == true
             val isMyCommentsTab = currentDestination?.hasRoute(MyComments::class) == true
+            val isMyFundingTab = currentDestination?.hasRoute(MyFunding::class) == true
 
-            val selected = if ((isProfileEdit || isPoint || isMyPost || isMyLikesTab || isMyCommentsTab) && isProfileTab) {
+            val selected = if ((isProfileEdit || isPoint || isMyPost || isMyLikesTab || isMyCommentsTab || isMyFundingTab) && isProfileTab) {
                 true
             } else {
                 currentDestination
@@ -51,7 +52,7 @@ fun BottomNavigationBar(navController: NavHostController) {
             NavigationBarItem(
                 selected = selected,
                 onClick = {
-                    if (isProfileEdit || isPoint || isMyPost || isMyLikesTab || isMyCommentsTab) {
+                    if (isProfileEdit || isPoint || isMyPost || isMyLikesTab || isMyCommentsTab || isMyFundingTab) {
                         navController.popBackStack()
                     }
 
@@ -105,6 +106,7 @@ fun shouldShowBottomBar(navController: NavHostController): Boolean {
     val isMyPost = currentDestination?.hasRoute(MyPost::class) == true
     val isMyLikes = currentDestination?.hasRoute(MyLikes::class) == true
     val isMyComments = currentDestination?.hasRoute(MyComments::class) == true
+    val isMyFunding = currentDestination?.hasRoute(MyFunding::class) == true
 
     val isTopLevel = currentDestination?.hierarchy?.any { destination ->
         topLevelRoutes.any { topLevelRoute ->
@@ -112,5 +114,5 @@ fun shouldShowBottomBar(navController: NavHostController): Boolean {
         }
     } == true
 
-    return isTopLevel || isProfileEdit || isPoint || isMyPost || isMyLikes || isMyComments
+    return isTopLevel || isProfileEdit || isPoint || isMyPost || isMyLikes || isMyComments || isMyFunding
 }
