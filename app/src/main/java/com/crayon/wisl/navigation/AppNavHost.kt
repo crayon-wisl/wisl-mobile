@@ -26,6 +26,7 @@ import com.crayon.wisl.ui.screens.IdeaEditScreen
 import com.crayon.wisl.ui.screens.IdeaRegisterScreen
 import com.crayon.wisl.ui.screens.IdeaSearchScreen
 import com.crayon.wisl.ui.screens.LoginScreen
+import com.crayon.wisl.ui.screens.MyLikesScreen
 import com.crayon.wisl.ui.screens.MyPostScreen
 import com.crayon.wisl.ui.screens.PointScreen
 import com.crayon.wisl.ui.screens.ProfileEditScreen
@@ -120,6 +121,9 @@ fun AppNavHost(
                 },
                 onNavigateToMyPost = {
                     navController.navigate(MyPost)
+                },
+                onNavigateToMyLikes = {
+                    navController.navigate(MyLikes)
                 }
             )
         }
@@ -251,6 +255,10 @@ fun AppNavHost(
                     navController.navigate(IdeaDetail(title = title))
                 }
             )
+        }
+
+        composable<MyLikes> {
+            MyLikesScreen()
         }
     }
 }

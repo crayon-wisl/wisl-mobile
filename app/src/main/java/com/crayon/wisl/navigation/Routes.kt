@@ -44,3 +44,5 @@ object ProfileEdit
 object Point
 @Serializable
 object MyPost
+@Serializable
+object MyLikes

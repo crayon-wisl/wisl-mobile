@@ -26,7 +26,8 @@ import com.crayon.wisl.ui.theme.White
 fun ProfileScreen(
     onNavigateToProfileEdit: () -> Unit,
     onNavigateToPoint: () -> Unit,
-    onNavigateToMyPost: () -> Unit
+    onNavigateToMyPost: () -> Unit,
+    onNavigateToMyLikes: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -177,7 +178,7 @@ fun ProfileScreen(
         ) {
             Column {
                 MenuItemRow("작성한 글 목록", onClick = onNavigateToMyPost)
-                MenuItemRow("좋아요 목록")
+                MenuItemRow("좋아요 목록", onClick = onNavigateToMyLikes)
                 MenuItemRow("댓글단 글 목록")
                 MenuItemRow("펀딩 후원 목록")
                 MenuItemRow("계약서 목록")

@@ -35,8 +35,9 @@ fun BottomNavigationBar(navController: NavHostController) {
             val isPoint = currentDestination?.hasRoute(Point::class) == true
             val isMyPost = currentDestination?.hasRoute(MyPost::class) == true
             val isProfileTab = topLevelRoute.route::class == Profile::class
+            val isMyLikesTab = currentDestination?.hasRoute(MyLikes::class) == true
 
-            val selected = if ((isProfileEdit || isPoint || isMyPost) && isProfileTab) {
+            val selected = if ((isProfileEdit || isPoint || isMyPost || isMyLikesTab) && isProfileTab) {
                 true
             } else {
                 currentDestination
@@ -49,7 +50,7 @@ fun BottomNavigationBar(navController: NavHostController) {
             NavigationBarItem(
                 selected = selected,
                 onClick = {
-                    if (isProfileEdit || isPoint || isMyPost) {
+                    if (isProfileEdit || isPoint || isMyPost || isMyLikesTab) {
                         navController.popBackStack()
                     }
 
@@ -101,6 +102,7 @@ fun shouldShowBottomBar(navController: NavHostController): Boolean {
     val isProfileEdit = currentDestination?.hasRoute(ProfileEdit::class) == true
     val isPoint = currentDestination?.hasRoute(Point::class) == true
     val isMyPost = currentDestination?.hasRoute(MyPost::class) == true
+    val isMyLikes = currentDestination?.hasRoute(MyLikes::class) == true
 
     val isTopLevel = currentDestination?.hierarchy?.any { destination ->
         topLevelRoutes.any { topLevelRoute ->
@@ -108,5 +110,5 @@ fun shouldShowBottomBar(navController: NavHostController): Boolean {
         }
     } == true
 
-    return isTopLevel || isProfileEdit || isPoint || isMyPost
+    return isTopLevel || isProfileEdit || isPoint || isMyPost || isMyLikes
 }
