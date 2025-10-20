@@ -55,6 +55,7 @@ import com.crayon.wisl.navigation.IdeaRegister
 import com.crayon.wisl.navigation.IdeaSearch
 import com.crayon.wisl.navigation.Login
 import com.crayon.wisl.navigation.MyComments
+import com.crayon.wisl.navigation.MyContracts
 import com.crayon.wisl.navigation.MyFunding
 import com.crayon.wisl.navigation.MyLikes
 import com.crayon.wisl.navigation.MyPost
@@ -159,6 +160,7 @@ fun getTopBarTitle(navController: NavHostController): String {
         dest.hasRoute(MyLikes::class) -> "좋아요 한 목록"
         dest.hasRoute(MyComments::class) -> "댓글단 글 목록"
         dest.hasRoute(MyFunding::class) -> "펀딩 후원 목록"
+        dest.hasRoute(MyContracts::class) -> "계약서 목록"
         else -> ""
     }
 }
