@@ -1,11 +1,16 @@
 package com.crayon.wisl.ui.screens
 
+import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import android.provider.OpenableColumns
 import android.webkit.WebSettings
 import android.webkit.WebView
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.LocalIndication
@@ -1343,8 +1348,32 @@ private fun BottomAction(icon: Int, label: String) {
 private fun ProposeSheet(
     onSubmit: (title: String, body: String) -> Unit
 ) {
+    val ctx = LocalContext.current
+
     var title by remember { mutableStateOf("") }
     var body by remember { mutableStateOf("") }
+
+    // PDF 상태
+    var pdfUri by remember { mutableStateOf<Uri?>(null) }
+    var pdfName by remember { mutableStateOf<String?>(null) }
+
+    // SAF: PDF 문서 선택기
+    val pdfPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            // 퍼시스턴트 권한(재시작 후에도 접근 가능)
+            try {
+                ctx.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (_: SecurityException) { /* 이미 보유한 경우 등 */ }
+
+            pdfUri = uri
+            pdfName = queryDisplayName(ctx, uri) ?: "선택한 파일.pdf"
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -1356,7 +1385,7 @@ private fun ProposeSheet(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp)   // ← 개별 섹션에만 가로 패딩
+                .padding(horizontal = 20.dp)
                 .padding(bottom = 4.dp),
             contentAlignment = Alignment.TopCenter
         ) {
@@ -1385,38 +1414,77 @@ private fun ProposeSheet(
 
         Spacer(Modifier.height(33.dp))
 
-        // 내용 라벨 + PDF 박스
+        // 내용 + PDF 첨부
         Column(Modifier.padding(horizontal = 20.dp)) {
             Text("내용", color = Dark_Navy_01, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
             Spacer(Modifier.height(7.dp))
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(5.dp),
-                color = LLightGray
-            ) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable { /* 첨부 */ }
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
+
+            if (pdfUri == null) {
+                // 아직 선택 안 함 → "PDF 추가하기" 버튼
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(5.dp),
+                    color = LLightGray
                 ) {
-                    Icon(painterResource(R.drawable.ic_pdf), null, tint = Main_Navy)
-                    Spacer(Modifier.width(8.dp))
-                    Text("PDF 추가하기", color = Main_Navy, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable { pdfPicker.launch(arrayOf("application/pdf")) }
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(painterResource(R.drawable.ic_pdf), null, tint = Main_Navy)
+                        Spacer(Modifier.width(8.dp))
+                        Text("PDF 추가하기", color = Main_Navy, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                    }
+                }
+            } else {
+                // 선택됨 → 파일칩 표시 + 삭제(X)
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(7.dp),
+                    color = Color(0xFF3E4861) /* 남색 */
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_pdf),
+                            contentDescription = null,
+                            tint = White
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = pdfName ?: "선택한 파일.pdf",
+                            color = White,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(
+                            onClick = { pdfUri = null; pdfName = null },
+                            modifier = Modifier.size(20.dp)
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_close), // 붉은 X 아이콘(리소스 준비)
+                                contentDescription = "삭제",
+                                tint = Color.Unspecified
+                            )
+                        }
+                    }
                 }
             }
         }
 
         Spacer(Modifier.height(19.dp))
-
-        // Full-bleed Divider (좌우 끝까지)
         HorizontalDivider(color = Light_Gray, thickness = 0.5.dp)
-
         Spacer(Modifier.height(8.dp))
 
-        // 제안하기 버튼
+        // 제안하기 버튼 (예: 제목 && PDF 선택 시 활성화 하려면 enabled 조건 추가)
         Box(Modifier.padding(horizontal = 20.dp)) {
             Button(
                 onClick = { onSubmit(title, body) },
@@ -1426,25 +1494,18 @@ private fun ProposeSheet(
                     containerColor = Main_Navy,
                     contentColor = White
                 )
+                // enabled = title.isNotBlank() && pdfUri != null
             ) {
                 Text(
                     text = "제안하기",
                     fontSize = 18.sp,
-                    fontWeight = FontWeight.Medium,
-                    style = LocalTextStyle.current.copy(
-                        platformStyle = PlatformTextStyle(includeFontPadding = false), // 폰트 위아래 패딩 제거
-                        lineHeight = 18.sp, // 행간을 글자 크기와 동일하게
-                        lineHeightStyle = LineHeightStyle(
-                            alignment = LineHeightStyle.Alignment.Center,
-                            trim = LineHeightStyle.Trim.Both // 위아래 여백 모두 트림
-                        )
-                    )
+                    fontWeight = FontWeight.Medium
                 )
             }
-
         }
     }
 }
+
 
 
 /**
@@ -1562,4 +1623,16 @@ fun rememberKeyboardOpenState(): Boolean {
     val insets = WindowInsets.ime
     val imeVisible = insets.getBottom(LocalDensity.current) > 0
     return imeVisible
+}
+
+fun queryDisplayName(context: Context, uri: Uri): String? {
+    val cr = context.contentResolver
+    var name: String? = null
+    cr.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+        if (c.moveToFirst()) {
+            val idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+            if (idx >= 0) name = c.getString(idx)
+        }
+    }
+    return name
 }

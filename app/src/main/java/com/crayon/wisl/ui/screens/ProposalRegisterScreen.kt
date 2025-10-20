@@ -1,5 +1,9 @@
 package com.crayon.wisl.ui.screens
 
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +25,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
@@ -68,9 +73,29 @@ fun ProposalRegisterScreen(
     var category by remember { mutableStateOf<String?>(null) }
     var showCategorySheet by remember { mutableStateOf(false) }
 
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var pdfUri by remember { mutableStateOf<Uri?>(null) }
+    var pdfName by remember { mutableStateOf<String?>(null) }
+
+    val pickPdf = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                ctx.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (_: SecurityException) { /* 1회성 권한일 수 있음 */ }
+            pdfUri = uri
+            pdfName = queryDisplayName(ctx, uri) ?: "첨부파일.pdf"
+        }
+    }
+
+
     // 등록 버튼 활성화: 제목 + 내용 + 카테고리 모두 채워졌을 때
-    LaunchedEffect(title, body, category) {
-        onRegisterStateChanged(title.isNotBlank() && body.isNotBlank() && category != null)
+    LaunchedEffect(title, body, category, pdfUri) {
+        onRegisterStateChanged(title.isNotBlank() && body.isNotBlank() && category != null && pdfUri != null)
     }
 
     // 등록 콜백
@@ -105,35 +130,51 @@ fun ProposalRegisterScreen(
 
         Spacer(Modifier.height(15.dp))
 
-        // 내용
-        Surface(
-            shape = RoundedCornerShape(6.dp),
-            color = LLightGray
-        ) {
+// 내용
+        val bodyFilled = body.isNotBlank()
+        val bodyBg     = if (bodyFilled) Main_Navy else LLightGray
+        val bodyText   = if (bodyFilled) White else Black
+        val bodyHint   = if (bodyFilled) White else Gray_01
+        val bodyCursor = if (bodyFilled) White else Main_Navy
+
+        Surface(shape = RoundedCornerShape(6.dp), color = bodyBg) {
             TextField(
                 value = body,
                 onValueChange = { body = it },
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 83.dp),
-                placeholder = { Text("내용을 입력해주세요.", color = Gray_01, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-                    style = TextStyle(
-                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                        lineHeight = 15.sp, // 줄 간격 조절 (작을수록 촘촘)
-                        lineHeightStyle = LineHeightStyle(
-                            alignment = LineHeightStyle.Alignment.Center,
-                            trim = LineHeightStyle.Trim.Both
+                placeholder = {
+                    Text(
+                        "내용을 입력해주세요.",
+                        color = bodyHint,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        style = TextStyle(
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            lineHeight = 15.sp,
+                            lineHeightStyle = LineHeightStyle(
+                                alignment = LineHeightStyle.Alignment.Center,
+                                trim = LineHeightStyle.Trim.Both
+                            )
                         )
-                    ))},
+                    )
+                },
+                textStyle = LocalTextStyle.current.copy(
+                    color = bodyText,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold
+                ),
                 colors = TextFieldDefaults.colors(
-                    focusedContainerColor = LLightGray,
-                    unfocusedContainerColor = LLightGray,
+                    focusedContainerColor = bodyBg,
+                    unfocusedContainerColor = bodyBg,
                     focusedIndicatorColor = Color.Transparent,
                     unfocusedIndicatorColor = Color.Transparent,
-                    cursorColor = Main_Navy
+                    cursorColor = bodyCursor
                 )
             )
         }
+
 
         Spacer(Modifier.height(15.dp))
 
@@ -144,18 +185,28 @@ fun ProposalRegisterScreen(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text("카테고리", color = Dark_Navy_01, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+
+            val selected = category != null
+            val chipBg   = if (selected) Main_Navy else LLightGray
+            val chipFg   = if (selected) White else Gray_01
+            val arrowTint= if (selected) White else Gray_01
+
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(5.dp))
-                    .background(LLightGray)
+                    .background(chipBg)
                     .clickable { showCategorySheet = true }
                     .padding(start = 8.dp, end = 5.dp, top = 4.dp, bottom = 4.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(category ?: "카테고리", color = Gray_01, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
+                    Text(
+                        category ?: "카테고리",
+                        color = chipFg,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.sp,
                         style = TextStyle(
                             platformStyle = PlatformTextStyle(includeFontPadding = false),
-                            lineHeight = 13.sp, // 줄 간격 조절 (작을수록 촘촘)
+                            lineHeight = 13.sp,
                             lineHeightStyle = LineHeightStyle(
                                 alignment = LineHeightStyle.Alignment.Center,
                                 trim = LineHeightStyle.Trim.Both
@@ -163,42 +214,105 @@ fun ProposalRegisterScreen(
                         )
                     )
                     Spacer(Modifier.width(6.dp))
-                    Icon(painterResource(R.drawable.ic_down_arrow_category), null, tint = Gray_01 , modifier = Modifier.height(6.dp))
+                    Icon(
+                        painterResource(R.drawable.ic_down_arrow_category),
+                        contentDescription = null,
+                        tint = arrowTint,
+                        modifier = Modifier.height(6.dp)
+                    )
                 }
             }
         }
+
 
         Spacer(Modifier.height(15.dp))
 
         Text("첨부파일", color = Dark_Navy_01, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
         Spacer(Modifier.height(7.dp))
-        // 첨부파일 (PDF)
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(5.dp),
-            color = LLightGray
-        ) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clickable { /* TODO: 파일 피커 */ }
-                    .padding(vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
+
+        if (pdfUri == null) {
+            // 아직 선택 안 함 → "PDF 추가하기" 버튼 (LLightGray)
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(5.dp),
+                color = LLightGray
             ) {
-                Icon(painterResource(R.drawable.ic_pdf), null, tint = Main_Navy)
-                Spacer(Modifier.width(8.dp))
-                Text("PDF 추가하기", color = Main_Navy, fontWeight = FontWeight.SemiBold, fontSize = 15.sp,
-                    style = TextStyle(
-                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                        lineHeight = 15.sp, // 줄 간격 조절 (작을수록 촘촘)
-                        lineHeightStyle = LineHeightStyle(
-                            alignment = LineHeightStyle.Alignment.Center,
-                            trim = LineHeightStyle.Trim.Both
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable { pickPdf.launch(arrayOf("application/pdf")) }
+                        .padding(vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Icon(painterResource(R.drawable.ic_pdf), null, tint = Main_Navy)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        "PDF 추가하기",
+                        color = Main_Navy,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 15.sp,
+                        style = TextStyle(
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            lineHeight = 15.sp,
+                            lineHeightStyle = LineHeightStyle(
+                                alignment = LineHeightStyle.Alignment.Center,
+                                trim = LineHeightStyle.Trim.Both
+                            )
                         )
-                    ))
+                    )
+                }
+            }
+        } else {
+            // 선택됨 → 남색 칩(흰 글자) + X 버튼 (제안 모달과 동일 스타일)
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(5.dp),
+                color = Main_Navy // 남색
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp , vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_pdf),
+                        contentDescription = null,
+                        tint = White
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = pdfName ?: "선택한 파일.pdf",
+                        color = White,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 15.sp,
+                        modifier = Modifier.weight(1f),
+                        style = TextStyle(
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            lineHeight = 15.sp,
+                            lineHeightStyle = LineHeightStyle(
+                                alignment = LineHeightStyle.Alignment.Center,
+                                trim = LineHeightStyle.Trim.Both
+                            )
+                        )
+                    )
+                    IconButton(
+                        onClick = { pdfUri = null; pdfName = null },
+                        modifier = Modifier.size(20.dp)
+                    ) {
+                        // ProposeSheet와 똑같이 tint 지정 안 함(아이콘 자체 색 사용)
+                        Icon(
+                            painter = painterResource(R.drawable.ic_close),
+                            contentDescription = "삭제",
+                            tint = Color.Unspecified
+                        )
+                    }
+                }
             }
         }
+
+
 
         Spacer(Modifier.height(15.dp))
 
