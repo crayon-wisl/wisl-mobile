@@ -18,6 +18,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.crayon.wisl.entity.response.Funding
 import com.crayon.wisl.entity.response.MatchingStatus
 import com.crayon.wisl.entity.response.Plan
 import com.crayon.wisl.entity.response.Post
@@ -27,6 +28,7 @@ import com.crayon.wisl.ui.theme.Dark_Navy_01
 import com.crayon.wisl.ui.theme.Gray_01
 import com.crayon.wisl.ui.theme.Light_Gray
 import com.crayon.wisl.ui.theme.Light_Gray_02
+import com.crayon.wisl.ui.theme.Light_Gray_03
 import com.crayon.wisl.ui.theme.Main_Navy
 import com.crayon.wisl.ui.theme.Navy_02
 import com.crayon.wisl.ui.theme.Red
@@ -79,7 +81,7 @@ fun MyPostScreen(
     val plans = listOf(
         Plan(1, "블루투스 샤워기 좀 누가 만들어주세요.",
             "야간 배달 시 안전을 위한 실시간 위치 공유 기능을 추가 해주세요..",
-            "522", MatchingStatus.IN_PROGRESS, "2025.09.20", "카테고리"),
+            "522", MatchingStatus.BEFORE, "2025.09.20", "카테고리"),
         Plan(2, "블루투스 샤워기 좀 누가 만들어주세요.",
             "야간 배달 시 안전을 위한 실시간 위치 공유 기능을 추가 해주세요..",
             "522", MatchingStatus.IN_PROGRESS, "2025.09.20", "카테고리"),
@@ -132,6 +134,52 @@ fun MyPostScreen(
             ProposalState.WAITING,
             "2025.09.20",
             "최윤수"
+        )
+    )
+
+    // 펀딩 샘플 데이터
+    val fundings = listOf(
+        Funding(
+            1,
+            "한동근 티셔츠 판매합니다!!!",
+            "카테고리",
+            "10,000,000",
+            "10,000,000",
+            65,
+            "44명 펀딩 중",
+            "2025.09.20"
+        ),
+        Funding(
+            2,
+            "한동근 티셔츠 판매합니다!!!",
+            "카테고리",
+            "10,000,000",
+            "10,000,000",
+            65,
+            "44명 펀딩 중",
+            "2025.09.20",
+            "https://picsum.photos/201"
+        ),
+        Funding(
+            3,
+            "한동근 티셔츠 판매합니다!!!",
+            "카테고리",
+            "10,000,000",
+            "10,000,000",
+            65,
+            "44명 펀딩 중",
+            "2025.09.20"
+        ),
+        Funding(
+            4,
+            "한동근 티셔츠 판매합니다!!!",
+            "카테고리",
+            "10,000,000",
+            "10,000,000",
+            65,
+            "44명 펀딩 중",
+            "2025.09.20",
+            "https://picsum.photos/203"
         )
     )
 
@@ -201,6 +249,14 @@ fun MyPostScreen(
                         ProposalPostItem(
                             proposal = proposal,
                             onClick = { /* 제안서 상세로 이동 */ }
+                        )
+                    }
+                }
+                3 -> {
+                    items(fundings) { funding ->
+                        FundingPostItem(
+                            funding = funding,
+                            onClick = { /* 펀딩 상세로 이동 */ }
                         )
                     }
                 }
@@ -403,13 +459,13 @@ fun PlanPostItem(
 
                 // 매칭 상태
                 Surface(
-                    color = if (plan.matchingStatus == MatchingStatus.IN_PROGRESS)
-                        Yellow_02 else Red,
+                    color = if (plan.matchingStatus == MatchingStatus.BEFORE)
+                        Main_Navy else if(plan.matchingStatus == MatchingStatus.IN_PROGRESS) Yellow_02 else Red,
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     Text(
-                        text = if (plan.matchingStatus == MatchingStatus.IN_PROGRESS)
-                            "매칭 전" else "매칭 완료",
+                        text = if (plan.matchingStatus == MatchingStatus.BEFORE)
+                            "매칭 전" else if(plan.matchingStatus == MatchingStatus.IN_PROGRESS) "매칭 중" else "매칭 완료",
                         modifier = Modifier.padding(horizontal = 8.dp),
                         fontSize = 10.sp,
                         color = White,
@@ -594,6 +650,151 @@ fun ProposalPostItem(
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+fun FundingPostItem(
+    funding: Funding,
+    onClick: () -> Unit = {}
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(20.dp),
+        color = White,
+        shadowElevation = 4.dp
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top
+            ) {
+                // 왼쪽: 이미지
+                AsyncImage(
+                    model = funding.imageUrl,
+                    contentDescription = "펀딩 이미지",
+                    modifier = Modifier
+                        .size(80.dp)
+                        .clip(RoundedCornerShape(12.dp)),
+                    contentScale = ContentScale.Crop,
+                    placeholder = painterResource(id = com.crayon.wisl.R.drawable.ic_default_profile),
+                    error = painterResource(id = com.crayon.wisl.R.drawable.ic_default_profile)
+                )
+
+                Spacer(modifier = Modifier.width(12.dp))
+
+                // 오른쪽: 정보 영역
+                Column(
+                    modifier = Modifier.weight(1f)
+                ) {
+                    // 상단: 카테고리와 날짜
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            color = Main_Navy,
+                            shape = RoundedCornerShape(16.dp)
+                        ) {
+                            Text(
+                                text = funding.category,
+                                modifier = Modifier.padding(horizontal = 10.dp),
+                                fontSize = 10.sp,
+                                color = White,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        Text(
+                            text = funding.date,
+                            fontSize = 12.sp,
+                            color = Gray_01,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    // 제목
+                    Text(
+                        text = funding.title,
+                        fontSize = 16.sp,
+                        color = Dark_Navy_01,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    // 참여자 수
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            painter = painterResource(id = com.crayon.wisl.R.drawable.ic_heart_filled),
+                            contentDescription = "참여자",
+                            tint = Yellow_02,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = funding.supporterCount,
+                            fontSize = 12.sp,
+                            color = Yellow_02,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // 펀딩 금액과 달성률 (전체 너비)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "${funding.currentAmount}원",
+                    fontSize = 16.sp,
+                    color = Dark_Navy_01,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "${funding.percentage}%",
+                    fontSize = 16.sp,
+                    color = Red,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            // 프로그레스 바
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(Light_Gray_03)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(funding.percentage / 100f)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(Red)
+                )
             }
         }
     }

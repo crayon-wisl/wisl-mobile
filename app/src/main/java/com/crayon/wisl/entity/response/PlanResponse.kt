@@ -5,12 +5,13 @@ data class Plan(
     val title: String,
     val content: String,
     val likes: String,
-    val matchingStatus: MatchingStatus, // "전", "완료"
+    val matchingStatus: MatchingStatus, // "전", "중", "완료"
     val date: String,
     val category: String
 )
 
 enum class MatchingStatus(val displayName: String) {
-    IN_PROGRESS("전"),
+    BEFORE("전"),
+    IN_PROGRESS("중"),
     COMPLETED("완료")
 }
