@@ -29,10 +29,12 @@ import com.crayon.wisl.ui.screens.LoginScreen
 import com.crayon.wisl.ui.screens.MyCommentsScreen
 import com.crayon.wisl.ui.screens.MyLikesScreen
 import com.crayon.wisl.ui.screens.MyPostScreen
+import com.crayon.wisl.ui.screens.PdfSource
 import com.crayon.wisl.ui.screens.PointScreen
 import com.crayon.wisl.ui.screens.ProfileEditScreen
 import com.crayon.wisl.ui.screens.ProfileScreen
 import com.crayon.wisl.ui.screens.ProposalDetailScreen
+import com.crayon.wisl.ui.screens.ProposalOfferScreen
 import com.crayon.wisl.ui.screens.ProposalRegisterScreen
 import com.crayon.wisl.ui.screens.ProposalScreen
 import com.crayon.wisl.ui.screens.SignUpScreen
@@ -102,7 +104,10 @@ fun AppNavHost(
 
             ProposalDetailScreen(
                 item = item,
-                onBack = { navController.popBackStack() }
+                onBack = { navController.popBackStack() },
+                onOpenOffer = { offer ->
+                    navController.navigate(ProposalOffer(id = offer.id, author = offer.author))
+                }
             )
         }
 
@@ -112,6 +117,20 @@ fun AppNavHost(
                 onBack = { navController.popBackStack() },
                 onRegisterStateChanged = { enabled -> onRegisterStateChanged(enabled) },
                 onRegisterClickChanged = { callback -> onRegisterClickChanged(callback) }
+            )
+        }
+
+        composable<ProposalOffer> { backStackEntry ->
+            val args = backStackEntry.toRoute<ProposalOffer>()
+
+            // TODO: 실제로는 args.id 로 서버에서 제안서 PDF 목록을 받아오세요.
+
+            ProposalOfferScreen(
+                author = args.author,
+                pdfs =          listOf(
+                ),
+                onDecline = { /* API: 거절 */ navController.popBackStack() },
+                onAccept  = { /* API: 수락 */  navController.popBackStack() }
             )
         }
 

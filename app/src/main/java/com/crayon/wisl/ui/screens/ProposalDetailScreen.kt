@@ -63,6 +63,7 @@ import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.zIndex
 import androidx.core.content.FileProvider
 import com.crayon.wisl.R
+import com.crayon.wisl.navigation.ProposalOffer
 import com.crayon.wisl.ui.theme.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -83,7 +84,7 @@ sealed class PdfSource {
 
 // ------------- PDF 리스트 뷰어 -------------
 @Composable
-private fun PdfListViewer(sources: List<PdfSource>) {
+fun PdfListViewer(sources: List<PdfSource>) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -225,7 +226,8 @@ private fun RemotePdfToLocal(url: String, modifier: Modifier = Modifier) {
 @Composable
 fun ProposalDetailScreen(
     item: ProposalItem,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onOpenOffer: (CompanyProposal) -> Unit
 ) {
     var tabIndex by remember { mutableStateOf(0) }          // 0: 기획, 1: 문의, 2: 제안
     var showSheet by remember { mutableStateOf(false) }
@@ -411,7 +413,10 @@ fun ProposalDetailScreen(
                         }
                         2 -> { // 제안
                             items(sampleProposalsFromCompany, key = { it.id }) { p ->
-                                CompanyProposalRow(p)
+                                CompanyProposalRow(
+                                    p,
+                                    onOpenOffer = { offer -> onOpenOffer(offer) }   // ← 콜백 사용
+                                )
                             }
                             item { Spacer(Modifier.height(84.dp)) }
                         }
@@ -1131,8 +1136,7 @@ private fun PdfChip(
         .background(bg)
         .padding(top = 4.dp, bottom = 5.dp, start = 10.dp, end = 10.dp)
 
-    val clickableMod =
-         base.clickable { onClick() }
+    val clickableMod = if (enabled) base.clickable { onClick() } else base
 
     Row(clickableMod, verticalAlignment = Alignment.CenterVertically) {
         Icon(
@@ -1155,7 +1159,8 @@ private fun PdfChip(
 
 
 @Composable
-private fun CompanyProposalRow(p: CompanyProposal) {
+private fun CompanyProposalRow(    p: CompanyProposal,
+                                   onOpenOffer: ((CompanyProposal) -> Unit)? = null) {
     var expanded by remember { mutableStateOf(false) }
 
     Row(
@@ -1189,7 +1194,7 @@ private fun CompanyProposalRow(p: CompanyProposal) {
                 text = p.title,
                 filled = p.isMine,
                 enabled = p.isMine,
-                onClick = { /* TODO: PDF 열기 */ }
+                onClick = { onOpenOffer?.invoke(p) }
             )
         }
 

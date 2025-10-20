@@ -63,6 +63,7 @@ import com.crayon.wisl.navigation.Profile
 import com.crayon.wisl.navigation.ProfileEdit
 import com.crayon.wisl.navigation.Proposal
 import com.crayon.wisl.navigation.ProposalDetail
+import com.crayon.wisl.navigation.ProposalOffer
 import com.crayon.wisl.navigation.ProposalRegister
 import com.crayon.wisl.navigation.SignUp
 import com.crayon.wisl.ui.theme.Black
@@ -134,6 +135,11 @@ fun getTopBarTitle(navController: NavHostController): String {
         dest.hasRoute(ProposalDetail::class) -> {
             backStackEntry?.toRoute<ProposalDetail>()?.title ?: "기획안 글"
         }
+        dest.hasRoute(ProposalRegister::class) -> "기획안 등록"
+        dest.hasRoute(ProposalOffer::class) -> {
+            val r = backStackEntry?.toRoute<ProposalOffer>()
+            "${r?.author ?: ""} 제안서"
+        }
         dest.hasRoute(Profile::class) -> "프로필"
         dest.hasRoute(Onboarding::class) -> "회원가입"
         dest.hasRoute(SignUp::class) -> "일반 회원가입"
@@ -145,7 +151,6 @@ fun getTopBarTitle(navController: NavHostController): String {
         dest.hasRoute(IdeaDetail::class) -> {
             backStackEntry?.toRoute<IdeaDetail>()?.title ?: "아이디어 글"
         }
-        dest.hasRoute(ProposalRegister::class) -> "기획안 등록"
         dest.hasRoute(Alarm::class) -> "알림센터"
         dest.hasRoute(ProfileEdit::class) -> "프로필 수정"
         dest.hasRoute(Point::class) -> "포인트"
