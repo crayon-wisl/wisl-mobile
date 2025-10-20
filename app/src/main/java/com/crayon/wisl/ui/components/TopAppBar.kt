@@ -63,6 +63,7 @@ import com.crayon.wisl.navigation.Profile
 import com.crayon.wisl.navigation.ProfileEdit
 import com.crayon.wisl.navigation.Proposal
 import com.crayon.wisl.navigation.ProposalDetail
+import com.crayon.wisl.navigation.ProposalRegister
 import com.crayon.wisl.navigation.SignUp
 import com.crayon.wisl.ui.theme.Black
 import com.crayon.wisl.ui.theme.Dark_Navy_01
@@ -144,6 +145,7 @@ fun getTopBarTitle(navController: NavHostController): String {
         dest.hasRoute(IdeaDetail::class) -> {
             backStackEntry?.toRoute<IdeaDetail>()?.title ?: "아이디어 글"
         }
+        dest.hasRoute(ProposalRegister::class) -> "기획안 등록"
         dest.hasRoute(Alarm::class) -> "알림센터"
         dest.hasRoute(ProfileEdit::class) -> "프로필 수정"
         dest.hasRoute(Point::class) -> "포인트"
@@ -202,6 +204,21 @@ fun TopBarActions(
         dest?.hasRoute(Proposal::class) == true -> {
             IconButton(onClick = { navController.navigate(Alarm) }) {
                 Icon(painterResource(R.drawable.ic_alarm), contentDescription = "알림")
+            }
+        }
+
+        dest?.hasRoute(ProposalRegister::class) == true -> {
+            // 등록 버튼
+            TextButton(
+                onClick = onRegisterClick,
+                enabled = isRegisterEnabled
+            ) {
+                Text(
+                    text = "등록",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (isRegisterEnabled) Main_Navy else Gray_01
+                )
             }
         }
 

@@ -33,6 +33,7 @@ import com.crayon.wisl.ui.screens.PointScreen
 import com.crayon.wisl.ui.screens.ProfileEditScreen
 import com.crayon.wisl.ui.screens.ProfileScreen
 import com.crayon.wisl.ui.screens.ProposalDetailScreen
+import com.crayon.wisl.ui.screens.ProposalRegisterScreen
 import com.crayon.wisl.ui.screens.ProposalScreen
 import com.crayon.wisl.ui.screens.SignUpScreen
 import com.crayon.wisl.ui.screens.UserTypeSelectionScreen
@@ -51,7 +52,7 @@ fun AppNavHost(
 ) {
     NavHost(
         navController = navController,
-        startDestination = Login,
+        startDestination = Proposal,
         modifier = modifier
     ) {
         composable<Login> {
@@ -85,6 +86,7 @@ fun AppNavHost(
 
         composable<Proposal> {
             ProposalScreen(
+                onClickAdd = { navController.navigate(ProposalRegister) },
                 onClickItem = { item ->
                     navController.navigate(ProposalDetail(id = item.id, title = item.title))   // ← id만 전달
                 }
@@ -103,6 +105,16 @@ fun AppNavHost(
                 onBack = { navController.popBackStack() }
             )
         }
+
+        // AppNavHost()
+        composable<ProposalRegister> {
+            ProposalRegisterScreen(
+                onBack = { navController.popBackStack() },
+                onRegisterStateChanged = { enabled -> onRegisterStateChanged(enabled) },
+                onRegisterClickChanged = { callback -> onRegisterClickChanged(callback) }
+            )
+        }
+
 
         composable<Funding> {
             FundingScreen()
@@ -268,5 +280,7 @@ fun AppNavHost(
         composable<MyComments> {
             MyCommentsScreen()
         }
+
+
     }
 }

@@ -492,10 +492,10 @@ private fun HeaderBlock(item: ProposalItem) {
 /* ──────────────────────────────────────────────────────────────── */
 
 @Composable
-private fun AuthorCard() {
+fun AuthorCard(register : Boolean = false) {
     Surface(
         modifier = Modifier
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = if(register) 0.dp else 16.dp)
             .fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         shadowElevation = 6.dp,
@@ -1446,7 +1446,7 @@ private fun ProposeSheet(
  * 제목용 밑줄 텍스트필드: 테두리 제거 + 하단 Divider만 보이게
  */
 @Composable
-private fun UnderlineTextField(
+fun UnderlineTextField(
     value: String,
     onValueChange: (String) -> Unit,
     placeholder: String,
