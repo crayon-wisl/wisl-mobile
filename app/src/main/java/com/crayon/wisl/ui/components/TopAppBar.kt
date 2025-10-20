@@ -61,6 +61,7 @@ import com.crayon.wisl.navigation.Point
 import com.crayon.wisl.navigation.Profile
 import com.crayon.wisl.navigation.ProfileEdit
 import com.crayon.wisl.navigation.Proposal
+import com.crayon.wisl.navigation.ProposalDetail
 import com.crayon.wisl.navigation.SignUp
 import com.crayon.wisl.ui.theme.Black
 import com.crayon.wisl.ui.theme.Dark_Navy_01
@@ -128,6 +129,9 @@ fun getTopBarTitle(navController: NavHostController): String {
     return when {
         dest.hasRoute(Home::class) -> "홈"
         dest.hasRoute(Proposal::class) -> "기획안"
+        dest.hasRoute(ProposalDetail::class) -> {
+            backStackEntry?.toRoute<ProposalDetail>()?.title ?: "기획안 글"
+        }
         dest.hasRoute(Profile::class) -> "프로필"
         dest.hasRoute(Onboarding::class) -> "회원가입"
         dest.hasRoute(SignUp::class) -> "일반 회원가입"
