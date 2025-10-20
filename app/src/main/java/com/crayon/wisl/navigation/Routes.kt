@@ -46,3 +46,5 @@ object Point
 object MyPost
 @Serializable
 object MyLikes
+@Serializable
+object MyComments
