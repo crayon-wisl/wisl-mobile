@@ -46,7 +46,7 @@ fun AppNavHost(
 ) {
     NavHost(
         navController = navController,
-        startDestination = MyPost,
+        startDestination = Login,
         modifier = modifier
     ) {
         composable<Login> {

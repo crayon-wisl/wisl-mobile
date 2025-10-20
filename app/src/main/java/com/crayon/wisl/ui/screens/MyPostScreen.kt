@@ -1,6 +1,5 @@
 package com.crayon.wisl.ui.screens
 
-import android.R.attr.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -12,7 +11,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -23,11 +21,17 @@ import coil.compose.AsyncImage
 import com.crayon.wisl.entity.response.MatchingStatus
 import com.crayon.wisl.entity.response.Plan
 import com.crayon.wisl.entity.response.Post
+import com.crayon.wisl.entity.response.Proposal
+import com.crayon.wisl.entity.response.ProposalState
 import com.crayon.wisl.ui.theme.Dark_Navy_01
 import com.crayon.wisl.ui.theme.Gray_01
+import com.crayon.wisl.ui.theme.Light_Gray
+import com.crayon.wisl.ui.theme.Light_Gray_02
 import com.crayon.wisl.ui.theme.Main_Navy
+import com.crayon.wisl.ui.theme.Navy_02
 import com.crayon.wisl.ui.theme.Red
 import com.crayon.wisl.ui.theme.White
+import com.crayon.wisl.ui.theme.Yellow
 import com.crayon.wisl.ui.theme.Yellow_02
 
 @Composable
@@ -85,6 +89,50 @@ fun MyPostScreen(
         Plan(4, "블루투스 샤워기 좀 누가 만들어주세요.",
             "야간 배달 시 안전을 위한 실시간 위치 공유 기능을 추가 해주세요..",
             "522", MatchingStatus.IN_PROGRESS, "2025.09.20", "카테고리")
+    )
+
+    // 제안서 샘플 데이터
+    val proposals = listOf(
+        Proposal(
+            1,
+            "카테고리",
+            "저희 팀 능력자들 모였어요! 한 달만에 개발 가능 -",
+            "블루투스 샤워기 좀 누가 만들어주세요.",
+            "522",
+            ProposalState.WAITING,
+            "2025.09.20",
+            "최윤수"
+        ),
+        Proposal(
+            2,
+            "카테고리",
+            "저희 팀 능력자들 모였어요! 한 달만에 개발 가능 -",
+            "블루투스 샤워기 좀 누가 만들어주세요.",
+            "522",
+            ProposalState.ACCEPTED,
+            "2025.09.20",
+            "최윤수"
+        ),
+        Proposal(
+            3,
+            "카테고리",
+            "저희 팀 능력자들 모였어요! 한 달만에 개발 가능 -",
+            "블루투스 샤워기 좀 누가 만들어주세요.",
+            "522",
+            ProposalState.REJECTED,
+            "2025.09.20",
+            "최윤수"
+        ),
+        Proposal(
+            4,
+            "카테고리",
+            "저희 팀 능력자들 모였어요! 한 달만에 개발 가능 -",
+            "블루투스 샤워기 좀 누가 만들어주세요.",
+            "522",
+            ProposalState.WAITING,
+            "2025.09.20",
+            "최윤수"
+        )
     )
 
     Column(
@@ -145,6 +193,14 @@ fun MyPostScreen(
                         PlanPostItem(
                             plan = plan,
                             onClick = { /* 기획안 상세로 이동 */ }
+                        )
+                    }
+                }
+                2 -> {
+                    items(proposals) { proposal ->
+                        ProposalPostItem(
+                            proposal = proposal,
+                            onClick = { /* 제안서 상세로 이동 */ }
                         )
                     }
                 }
@@ -370,7 +426,7 @@ fun PlanPostItem(
                     color = Gray_01,
                     fontWeight = FontWeight.SemiBold
                 )
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width( 8.dp))
 
                 // 카테고리
                 Surface(
@@ -384,6 +440,159 @@ fun PlanPostItem(
                         color = White,
                         fontWeight = FontWeight.SemiBold
                     )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ProposalPostItem(
+    proposal: Proposal,
+    onClick: () -> Unit = {}
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(20.dp),
+        color = White,
+        shadowElevation = 4.dp
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp)
+        ) {
+            // 상단: 카테고리, 상태 배지, 날짜
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // 왼쪽: 카테고리와 상태 배지
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // 카테고리
+                    Surface(
+                        color = Main_Navy,
+                        shape = RoundedCornerShape(20.dp)
+                    ) {
+                        Text(
+                            text = proposal.category,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
+                            fontSize = 11.sp,
+                            color = White,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+
+                    // 상태 배지
+                    Surface(
+                        color = when (proposal.matchingStatus) {
+                            ProposalState.WAITING -> Light_Gray
+                            ProposalState.ACCEPTED -> Yellow
+                            ProposalState.REJECTED -> Red
+                        },
+                        shape = RoundedCornerShape(20.dp)
+                    ) {
+                        Text(
+                            text = when (proposal.matchingStatus) {
+                                ProposalState.WAITING -> "응답 대기 중"
+                                ProposalState.ACCEPTED -> "수락"
+                                ProposalState.REJECTED -> "거절"
+                            },
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
+                            fontSize = 11.sp,
+                            color = when (proposal.matchingStatus) {
+                                ProposalState.WAITING -> Dark_Navy_01
+                                ProposalState.ACCEPTED -> White
+                                ProposalState.REJECTED -> White
+                            },
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+
+                // 오른쪽: 날짜
+                Text(
+                    text = proposal.date,
+                    fontSize = 12.sp,
+                    color = Gray_01,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // 제목
+            Text(
+                text = proposal.title,
+                fontSize = 16.sp,
+                color = Dark_Navy_01,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // 회색 배경 박스
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = Light_Gray_02,
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp)
+                ) {
+                    // 내용
+                    Text(
+                        text = proposal.content,
+                        fontSize = 14.sp,
+                        color = Dark_Navy_01,
+                        maxLines = 1,
+                        fontWeight = FontWeight.SemiBold,
+                        overflow = TextOverflow.Ellipsis
+                    )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    // 하단 정보
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        // 좋아요 및 기업 제안 개수
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                painter = painterResource(id = com.crayon.wisl.R.drawable.ic_heart_filled),
+                                contentDescription = "좋아요",
+                                tint = Navy_02,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = "${proposal.proposalCount}개 기업 제안 중",
+                                fontSize = 12.sp,
+                                color = Navy_02,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+
+                        // 작성자
+                        Text(
+                            text = "작성자",
+                            fontSize = 12.sp,
+                            color = Gray_01,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
             }
         }
