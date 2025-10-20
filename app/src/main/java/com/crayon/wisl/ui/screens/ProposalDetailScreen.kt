@@ -6,12 +6,15 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.webkit.WebSettings
 import android.webkit.WebView
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -29,14 +32,18 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
@@ -48,9 +55,11 @@ import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.zIndex
 import androidx.core.content.FileProvider
 import com.crayon.wisl.R
@@ -227,6 +236,21 @@ fun ProposalDetailScreen(
     var composerSecret by remember { mutableStateOf(false) }
     var composerPw by remember { mutableStateOf<String?>(null) }   // 잠금 시 전송용
     var showComposerPwDialog by remember { mutableStateOf(false) }  // 잠금 설정 다이얼로그
+    val keyboardOpen = rememberKeyboardOpenState()
+
+
+    LaunchedEffect(composerOpen) {
+        if (!composerOpen) {
+            composerText = ""
+            composerSecret = false
+            composerPw = null
+            showComposerPwDialog = false
+        }
+    }
+
+    LaunchedEffect(tabIndex) {
+        composerOpen = false  // 닫히면서 위 이펙트로 초기화
+    }
 
 
     Scaffold(
@@ -241,12 +265,18 @@ fun ProposalDetailScreen(
             // 문의 탭: 루트 교체 (중첩 스크롤 제거)
 // 탭 == 1 (문의)
             1 -> {
+                val layoutDir = LocalLayoutDirection.current
+                val effectiveBottom = if (keyboardOpen) 0.dp else inner.calculateBottomPadding()
                 // 화면 전체를 덮는 컨테이너
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(White)
-                        .padding(inner)
+                        .padding(
+                            start = inner.calculateLeftPadding(layoutDir),
+                            top   = inner.calculateTopPadding(),
+                            end   = inner.calculateRightPadding(layoutDir),
+                            bottom= effectiveBottom)
                 ) {
                     // 내용(헤더/작성자/탭/리스트)은 기존대로
                     Column(Modifier.fillMaxSize()) {
@@ -380,7 +410,7 @@ fun ProposalDetailScreen(
                             }
                         }
                         2 -> { // 제안
-                            items(sampleProposalsFromCompany) { p ->
+                            items(sampleProposalsFromCompany, key = { it.id }) { p ->
                                 CompanyProposalRow(p)
                             }
                             item { Spacer(Modifier.height(84.dp)) }
@@ -605,8 +635,6 @@ private fun InquirySection(
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
-                start = 16.dp,
-                end = 16.dp,
                 top = 12.dp,
                 bottom = composerBottomSpace
             )
@@ -620,6 +648,8 @@ private fun InquirySection(
                     onMenuClick = { onMenuClick(q) },
                     onReplyClick = { onReplyClick(q) }
                 )
+                Spacer(modifier = Modifier.height(8.dp))
+                HorizontalDivider(color = Color(0xFFF4F4F4), modifier = Modifier.height(1.dp).fillMaxWidth())
                 Spacer(Modifier.height(20.dp))
             }
         }
@@ -722,7 +752,10 @@ private fun InquiryItem(
     onMenuClick: () -> Unit,
     onReplyClick: () -> Unit
 ) {
-    Column(Modifier.fillMaxWidth()) {
+
+    var expanded by remember { mutableStateOf(false) }
+
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.Top
@@ -779,7 +812,6 @@ private fun InquiryItem(
                 ) {
                     if (item.isSecret && !canRead) {
                         // 🔒 제거: 오른쪽은 비워 둠
-                        Box(Modifier) {}
                     } else {
                         Text(item.timeAgo, fontSize = 10.sp, color = Color(0xFF898989), fontWeight = FontWeight.Medium,
                             style = TextStyle(platformStyle = PlatformTextStyle(false),
@@ -807,29 +839,112 @@ private fun InquiryItem(
                 }
             }
 
-            // 우측 상단: 비밀글이면 점3개 대신 🔒 (이것만 남김)
             if (item.isSecret && !canRead) {
-                IconButton(onClick = onSecretClick, modifier = Modifier.offset(x = 12.dp)) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_lock_filled),
-                        contentDescription = "비밀글",
-                        tint = Main_Navy
-                    )
+                Surface(color = White) {
+                    // 필요 시 최소 터치 크기 축소
+                    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 22.dp) {
+                        IconButton(onClick = onSecretClick, modifier = Modifier.size(22.dp)) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_lock_filled),
+                                contentDescription = "비밀글",
+                                tint = Main_Navy
+                            )
+                        }
+                    }
                 }
             } else {
-                Surface(shape = RoundedCornerShape(6.dp), color = LLightGray) {
-                    IconButton(onClick = onMenuClick, modifier = Modifier.size(22.dp)) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_threepoint),
-                            contentDescription = "메뉴",
-                            tint = Main_Navy
-                        )
+                Box(Modifier.wrapContentSize()) {
+                    Surface(shape = RoundedCornerShape(6.dp), color = LLightGray) {
+                        IconButton(onClick = { expanded = true }, modifier = Modifier.size(22.dp)) {
+                            Icon(painterResource(R.drawable.ic_threepoint), contentDescription = "메뉴", tint = Main_Navy)
+                        }
+                    }
+
+                    DropdownMenu(
+                        expanded = expanded,
+                        onDismissRequest = { expanded = false },
+                        // 아이콘의 오른쪽 위 기준으로 붙이기
+                        modifier = Modifier.align(Alignment.TopEnd),
+                        // 아래로 살짝 내림 (아이콘 높이에 맞춰 조절)
+                        containerColor = Color.Transparent,
+                        shadowElevation = 0.dp,
+                        tonalElevation = 0.dp
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(9.dp),
+                            color = Color.White,
+                            border = BorderStroke(0.5.dp, Dark_Navy_01)
+                        ) {
+                            Column() {
+                                PressableMenuItem("수정", topRounded = true, bottomRounded = false) {
+                                    expanded = false
+                                }
+                                HorizontalDivider(thickness = 0.5.dp, color = Dark_Navy_01)
+                                PressableMenuItem("삭제", topRounded = false, bottomRounded = true) {
+                                    expanded = false
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
     }
 }
+
+@Composable
+private fun PressableMenuItem(
+    text: String,
+    topRounded: Boolean,
+    bottomRounded: Boolean,
+    onClick: () -> Unit
+) {
+    var pressed by remember { mutableStateOf(false) }
+
+    val shape = RoundedCornerShape(
+        topStart = if (topRounded) 9.dp else 0.dp,
+        topEnd = if (topRounded) 9.dp else 0.dp,
+        bottomStart = if (bottomRounded) 9.dp else 0.dp,
+        bottomEnd = if (bottomRounded) 9.dp else 0.dp
+    )
+
+    Box(
+        modifier = Modifier
+            .clip(shape)
+            .background(if (pressed) Dark_Navy_01 else Color.White)
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onPress = {
+                        pressed = true
+                        try {
+                            // 손가락이 올라갈 때까지 pressed 유지
+                            tryAwaitRelease()
+                        } finally {
+                            pressed = false
+                        }
+                        onClick()
+                    }
+                )
+            }
+            .padding(horizontal = 14.dp, vertical = 8.dp)
+            .fillMaxWidth(),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = if (pressed) Color.White else Dark_Navy_01,
+            style = TextStyle(platformStyle = PlatformTextStyle(false),
+                lineHeight = 13.sp,
+                lineHeightStyle = LineHeightStyle(
+                    alignment = LineHeightStyle.Alignment.Center,
+                    trim = LineHeightStyle.Trim.Both
+                )
+        ))
+    }
+}
+
 
 
 
@@ -983,72 +1098,162 @@ private fun SetPasswordDialog(
 
 
 /* 제안 탭: 기업 제안 리스트(간단) */
-data class CompanyProposal(val id: String, val author: String, val title: String, val timeAgo: String, val status: String?)
+data class CompanyProposal(
+    val id: String,
+    val author: String,
+    val title: String,     // 칩에 보일 텍스트
+    val timeAgo: String,
+    val status: String? = null, // 필요 시 유지
+    val isMine: Boolean    // 내 글 여부
+)
+
 
 private val sampleProposalsFromCompany = listOf(
-    CompanyProposal("1","송진우","협업하실래요?","1일 전",null),
-    CompanyProposal("2","최운수","여긴 제목입니다","3일 전",null),
-    CompanyProposal("3","송진우","협업하실래요?","1일 전","거절")
+    CompanyProposal("1","송진우","협업하실래요?","1일 전", isMine = true),
+    CompanyProposal("2","최운수","여긴 제목입니다","3일 전", isMine = false),
+    CompanyProposal("3","최운수","협업하실래요?","3일 전","거절", isMine = false)
 )
 
 @Composable
-private fun CompanyProposalRow(p: CompanyProposal) {
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Image(
-                painter = painterResource(R.drawable.ic_character_1),
-                contentDescription = null,
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .border(1.dp, Black, CircleShape),
-                contentScale = ContentScale.Crop
-            )
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Text(p.author, fontWeight = FontWeight.Bold, color = Dark_Navy_01)
-                Spacer(Modifier.height(6.dp))
-                Surface(
-                    color = Dark_Navy_03,
-                    contentColor = White,
-                    shape = RoundedCornerShape(16.dp)
-                ) {
-                    Text(
-                        p.title,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        fontSize = 13.sp,
-                        style = TextStyle(platformStyle = PlatformTextStyle(false),
-                            lineHeight = 13.sp,
-                            lineHeightStyle = LineHeightStyle(
-                                alignment = LineHeightStyle.Alignment.Center,
-                                trim = LineHeightStyle.Trim.Both
-                            )
-                        )
-                    )
-                }
-            }
-            Spacer(Modifier.width(8.dp))
-            Column(horizontalAlignment = Alignment.End) {
-                Text(p.timeAgo, fontSize = 12.sp, color = Gray_01)
-                if (p.status != null) {
-                    Spacer(Modifier.height(6.dp))
-                    Surface(
-                        color = Yellow_02,
-                        contentColor = White,
-                        shape = RoundedCornerShape(999.dp)
-                    ) {
-                        Text(
-                            p.status,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-            }
-        }
+private fun PdfChip(
+    text: String,
+    filled: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    val bg = if (filled) Main_Navy else Color.Transparent
+    val fg = if (filled) White else Dark_Navy_01
+    val border = if (filled) null else BorderStroke(1.dp, Dark_Navy_01)
+
+    val base = Modifier
+        .clip(RoundedCornerShape(7.dp))
+        .then(if (border != null) Modifier.border(border, RoundedCornerShape(7.dp)) else Modifier)
+        .background(bg)
+        .padding(top = 4.dp, bottom = 5.dp, start = 10.dp, end = 10.dp)
+
+    val clickableMod =
+         base.clickable { onClick() }
+
+    Row(clickableMod, verticalAlignment = Alignment.CenterVertically) {
+        Icon(
+            painter = painterResource(R.drawable.ic_pdf),
+            contentDescription = null,
+            tint = fg,
+            modifier = Modifier.size(12.dp)
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(text, color = fg, fontWeight = FontWeight.SemiBold, fontSize = 12.sp,
+            style = TextStyle(platformStyle = PlatformTextStyle(false),
+                lineHeight = 12.sp,
+                lineHeightStyle = LineHeightStyle(
+                    alignment = LineHeightStyle.Alignment.Center,
+                    trim = LineHeightStyle.Trim.Both
+                )))
     }
 }
+
+
+
+@Composable
+private fun CompanyProposalRow(p: CompanyProposal) {
+    var expanded by remember { mutableStateOf(false) }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        // 아바타
+        Image(
+            painter = if(p.id == "1") painterResource(R.drawable.ic_temp_image2) else painterResource(R.drawable.ic_temp_image),
+            contentDescription = null,
+            modifier = Modifier.size(50.dp).clip(CircleShape),
+            contentScale = ContentScale.Crop
+        )
+
+        Spacer(Modifier.width(12.dp))
+
+        // 가운데: 작성자 + PDF 칩
+        Column(modifier = Modifier.weight(1f)) {
+            Text(p.author, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = Black,                         style = TextStyle(platformStyle = PlatformTextStyle(false),
+                lineHeight = 14.sp,
+                lineHeightStyle = LineHeightStyle(
+                    alignment = LineHeightStyle.Alignment.Center,
+                    trim = LineHeightStyle.Trim.Both
+                )))
+            Spacer(Modifier.height(6.dp))
+
+            // 내 글이면: 채움 + 클릭 가능 / 남의 글이면: 외곽선 + 비활성
+            PdfChip(
+                text = p.title,
+                filled = p.isMine,
+                enabled = p.isMine,
+                onClick = { /* TODO: PDF 열기 */ }
+            )
+        }
+
+        Spacer(Modifier.width(8.dp))
+
+        // 오른쪽: 점3개(내 글만) + 시간
+        Column(
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.heightIn(min = 56.dp)
+        ) {
+            if (p.isMine) {
+                Box(Modifier.wrapContentSize()) {
+                    Surface(shape = RoundedCornerShape(6.dp), color = LLightGray) {
+                        IconButton(onClick = { expanded = true }, modifier = Modifier.size(22.dp)) {
+                            Icon(painterResource(R.drawable.ic_threepoint), contentDescription = "메뉴", tint = Main_Navy)
+                        }
+                    }
+
+                    DropdownMenu(
+                        expanded = expanded,
+                        onDismissRequest = { expanded = false },
+                        // 아이콘의 오른쪽 위 기준으로 붙이기
+                        modifier = Modifier.align(Alignment.TopEnd),
+                        // 아래로 살짝 내림 (아이콘 높이에 맞춰 조절)
+                        containerColor = Color.Transparent,
+                        shadowElevation = 0.dp,
+                        tonalElevation = 0.dp
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(9.dp),
+                            color = Color.White,
+                            border = BorderStroke(0.5.dp, Dark_Navy_01)
+                        ) {
+                            Column() {
+                                PressableMenuItem("수정", topRounded = true, bottomRounded = false) {
+                                    expanded = false
+                                }
+                                HorizontalDivider(thickness = 0.5.dp, color = Dark_Navy_01)
+                                PressableMenuItem("삭제", topRounded = false, bottomRounded = true) {
+                                    expanded = false
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                Spacer(Modifier.height(36.dp)) // 점3개 자리 맞춤
+            }
+
+            Spacer(Modifier.height(8.dp))
+            Text(p.timeAgo, fontSize = 10.sp, color = Gray_01, fontWeight = FontWeight.Medium,
+                style = TextStyle(platformStyle = PlatformTextStyle(false),
+                    lineHeight = 10.sp,
+                    lineHeightStyle = LineHeightStyle(
+                        alignment = LineHeightStyle.Alignment.Center,
+                        trim = LineHeightStyle.Trim.Both
+                    )))
+        }
+    }
+    // 행 간 구분선(선택)
+    HorizontalDivider(color = Color(0xFFF0F0F0))
+}
+
 
 /* ──────────────────────────────────────────────────────────────── */
 /*  하단 바 + 모달 시트                                               */
@@ -1345,4 +1550,11 @@ private fun StatusChip(status: ProposalStatus) {
             )
         )
     }
+}
+
+@Composable
+fun rememberKeyboardOpenState(): Boolean {
+    val insets = WindowInsets.ime
+    val imeVisible = insets.getBottom(LocalDensity.current) > 0
+    return imeVisible
 }

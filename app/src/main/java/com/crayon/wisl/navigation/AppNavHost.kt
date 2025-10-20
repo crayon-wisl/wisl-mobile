@@ -48,7 +48,7 @@ fun AppNavHost(
 ) {
     NavHost(
         navController = navController,
-        startDestination = Login,
+        startDestination = Proposal,
         modifier = modifier
     ) {
         composable<Login> {
@@ -83,7 +83,7 @@ fun AppNavHost(
         composable<Proposal> {
             ProposalScreen(
                 onClickItem = { item ->
-                    navController.navigate(ProposalDetail(id = item.id))   // ← id만 전달
+                    navController.navigate(ProposalDetail(id = item.id, title = item.title))   // ← id만 전달
                 }
             )
         }
