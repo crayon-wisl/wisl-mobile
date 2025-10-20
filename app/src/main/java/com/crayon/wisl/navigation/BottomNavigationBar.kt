@@ -33,9 +33,10 @@ fun BottomNavigationBar(navController: NavHostController) {
             // ProfileEdit 화면일 때 Profile 탭이 선택되도록
             val isProfileEdit = currentDestination?.hasRoute(ProfileEdit::class) == true
             val isPoint = currentDestination?.hasRoute(Point::class) == true
+            val isMyPost = currentDestination?.hasRoute(MyPost::class) == true
             val isProfileTab = topLevelRoute.route::class == Profile::class
 
-            val selected = if ((isProfileEdit || isPoint) && isProfileTab) {
+            val selected = if ((isProfileEdit || isPoint || isMyPost) && isProfileTab) {
                 true
             } else {
                 currentDestination
@@ -48,7 +49,7 @@ fun BottomNavigationBar(navController: NavHostController) {
             NavigationBarItem(
                 selected = selected,
                 onClick = {
-                    if (isProfileEdit || isPoint) {
+                    if (isProfileEdit || isPoint || isMyPost) {
                         navController.popBackStack()
                     }
 
@@ -99,6 +100,7 @@ fun shouldShowBottomBar(navController: NavHostController): Boolean {
     // ProfileEdit 화면도 포함시키기
     val isProfileEdit = currentDestination?.hasRoute(ProfileEdit::class) == true
     val isPoint = currentDestination?.hasRoute(Point::class) == true
+    val isMyPost = currentDestination?.hasRoute(MyPost::class) == true
 
     val isTopLevel = currentDestination?.hierarchy?.any { destination ->
         topLevelRoutes.any { topLevelRoute ->
@@ -106,5 +108,5 @@ fun shouldShowBottomBar(navController: NavHostController): Boolean {
         }
     } == true
 
-    return isTopLevel || isProfileEdit || isPoint
+    return isTopLevel || isProfileEdit || isPoint || isMyPost
 }

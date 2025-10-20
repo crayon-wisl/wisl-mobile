@@ -42,3 +42,5 @@ object Alarm
 object ProfileEdit
 @Serializable
 object Point
+@Serializable
+object MyPost

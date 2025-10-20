@@ -25,7 +25,8 @@ import com.crayon.wisl.ui.theme.White
 @Composable
 fun ProfileScreen(
     onNavigateToProfileEdit: () -> Unit,
-    onNavigateToPoint: () -> Unit
+    onNavigateToPoint: () -> Unit,
+    onNavigateToMyPost: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -175,7 +176,7 @@ fun ProfileScreen(
             colors = CardDefaults.cardColors(containerColor = White)
         ) {
             Column {
-                MenuItemRow("작성한 글 목록")
+                MenuItemRow("작성한 글 목록", onClick = onNavigateToMyPost)
                 MenuItemRow("좋아요 목록")
                 MenuItemRow("댓글단 글 목록")
                 MenuItemRow("펀딩 후원 목록")
@@ -213,10 +214,11 @@ fun ProfileScreen(
 }
 
 @Composable
-private fun MenuItemRow(text: String) {
+private fun MenuItemRow(text: String, onClick: () -> Unit = {}) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .clickable { onClick() }
             .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
