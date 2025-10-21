@@ -1,4 +1,4 @@
-package com.crayon.wisl.entity.response
+package com.crayon.wisl.data.response
 
 data class PointHistory(
     val date: String,

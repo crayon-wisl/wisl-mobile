@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -23,16 +24,21 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.crayon.wisl.ui.theme.Gray_01
 import com.crayon.wisl.ui.theme.Main_Navy
 import com.crayon.wisl.ui.theme.Red
 import com.crayon.wisl.ui.theme.White
+import com.crayon.wisl.viewmodel.LoginState
+import com.crayon.wisl.viewmodel.LoginViewModel
 
 @Composable
 fun LoginScreen(
     onLoginSuccess: () -> Unit,
     onNavigateToSignUp: () -> Unit,
-    onNavigateToForgotPassword: () -> Unit
+    onNavigateToForgotPassword: () -> Unit,
+    viewModel: LoginViewModel = hiltViewModel()
 ) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -40,6 +46,23 @@ fun LoginScreen(
     var showPasswordError by remember { mutableStateOf(false) }
 
     val scrollState = rememberScrollState()
+    val loginState by viewModel.loginState.collectAsState()
+
+    // 로그인 상태 처리
+    LaunchedEffect(loginState) {
+        when (val state = loginState) {
+            is LoginState.Success -> {
+                // 로그인 성공 - 토큰 저장 후 화면 이동
+                onLoginSuccess()
+                viewModel.resetState()
+            }
+            is LoginState.Error -> {
+                // 에러 메시지 표시 (Toast나 SnackBar 사용 권장)
+                // Toast.makeText(context, state.message, Toast.LENGTH_SHORT).show()
+            }
+            else -> {}
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -101,6 +124,7 @@ fun LoginScreen(
 
                 // 둘 다 유효할 때만 로그인 진행
                 if (emailValid && passwordValid) {
+                    viewModel.signInWithEmail(email, password)
                     onLoginSuccess()
                 }
             },
@@ -177,7 +201,7 @@ fun LoginScreen(
         ) {
             // Google 로그인
             IconButton(
-                onClick = { /* Google 로그인 */ },
+                onClick = { viewModel.signInWithGoogle() },
                 modifier = Modifier.size(56.dp)
             ) {
                 Image(

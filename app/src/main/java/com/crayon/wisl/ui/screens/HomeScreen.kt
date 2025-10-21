@@ -1,6 +1,5 @@
 package com.crayon.wisl.ui.screens
 
-import android.R.attr.onClick
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,10 +26,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
-import com.crayon.wisl.entity.response.IdeaPost
-import com.crayon.wisl.entity.response.PopularPost
+import com.crayon.wisl.data.response.IdeaPost
+import com.crayon.wisl.data.response.PopularPost
 import com.crayon.wisl.ui.theme.Dark_Navy_01
 import com.crayon.wisl.ui.theme.Gray_01
 import com.crayon.wisl.ui.theme.Light_Gray

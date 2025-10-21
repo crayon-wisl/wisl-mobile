@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.rememberAsyncImagePainter
 import com.crayon.wisl.R
-import com.crayon.wisl.entity.response.IdeaEditDto
+import com.crayon.wisl.data.response.IdeaEditDto
 import com.crayon.wisl.ui.theme.*
 
 @OptIn(ExperimentalMaterial3Api::class)

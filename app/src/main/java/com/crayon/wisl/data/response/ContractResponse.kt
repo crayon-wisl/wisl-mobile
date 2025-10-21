@@ -1,4 +1,4 @@
-package com.crayon.wisl.entity.response
+package com.crayon.wisl.data.response
 
 // 계약서 데이터 모델
 data class Contract(
