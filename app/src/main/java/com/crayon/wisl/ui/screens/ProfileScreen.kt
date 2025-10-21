@@ -1,5 +1,6 @@
 package com.crayon.wisl.ui.screens
 
+import android.R.attr.onClick
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -29,7 +30,8 @@ fun ProfileScreen(
     onNavigateToMyPost: () -> Unit,
     onNavigateToMyLikes: () -> Unit,
     onNavigateToMyComments: () -> Unit,
-    onNavigateToMyFunding: () -> Unit
+    onNavigateToMyFunding: () -> Unit,
+    onNavigateToMyContracts: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -183,7 +185,7 @@ fun ProfileScreen(
                 MenuItemRow("좋아요 목록", onClick = onNavigateToMyLikes)
                 MenuItemRow("댓글단 글 목록", onClick = onNavigateToMyComments)
                 MenuItemRow("펀딩 후원 목록", onClick = onNavigateToMyFunding)
-                MenuItemRow("계약서 목록")
+                MenuItemRow("계약서 목록", onClick = onNavigateToMyContracts)
             }
         }
 
