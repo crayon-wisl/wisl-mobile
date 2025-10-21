@@ -38,8 +38,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -81,6 +84,13 @@ fun UpdatePasswordScreen(
 
     // 흔들림 애니메이션
     val shakeOffset = remember { Animatable(0f) }
+
+    // 키보드 컨트롤러
+    val keyboardController = LocalSoftwareKeyboardController.current
+
+    // 포커스 요청자
+    val newPasswordFocusRequester = remember { FocusRequester() }
+    val newPasswordConfirmFocusRequester = remember { FocusRequester() }
 
     // 텍스트 선택 색상 커스터마이징
     val customTextSelectionColors = TextSelectionColors(
@@ -152,6 +162,24 @@ fun UpdatePasswordScreen(
         } else {
             showNewPasswordConfirmError = false
             showCompleteButton = true
+            // 키보드 내리기
+            keyboardController?.hide()
+        }
+    }
+
+    // 새 비밀번호 필드가 표시되면 포커스 요청
+    LaunchedEffect(showNewPasswordField) {
+        if (showNewPasswordField) {
+            delay(100) // 애니메이션이 시작된 후 포커스 요청
+            newPasswordFocusRequester.requestFocus()
+        }
+    }
+
+    // 새 비밀번호 확인 필드가 표시되면 포커스 요청
+    LaunchedEffect(showNewPasswordConfirmField) {
+        if (showNewPasswordConfirmField) {
+            delay(100) // 애니메이션이 시작된 후 포커스 요청
+            newPasswordConfirmFocusRequester.requestFocus()
         }
     }
 
@@ -278,7 +306,9 @@ fun UpdatePasswordScreen(
                                                 color = Main_Navy,
                                                 fontSize = 18.sp
                                             ),
-                                            modifier = Modifier.fillMaxWidth(),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .focusRequester(newPasswordFocusRequester),
                                             visualTransformation = PasswordVisualTransformation(),
                                             cursorBrush = SolidColor(Main_Navy)
                                         )
@@ -336,7 +366,9 @@ fun UpdatePasswordScreen(
                                                 color = Main_Navy,
                                                 fontSize = 18.sp
                                             ),
-                                            modifier = Modifier.fillMaxWidth(),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .focusRequester(newPasswordConfirmFocusRequester),
                                             visualTransformation = PasswordVisualTransformation(),
                                             cursorBrush = SolidColor(Main_Navy)
                                         )
