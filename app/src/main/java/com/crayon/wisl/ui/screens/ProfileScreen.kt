@@ -44,7 +44,8 @@ fun ProfileScreen(
     onNavigateToMyFunding: () -> Unit,
     onNavigateToMyContracts: () -> Unit,
     onLogout: () -> Unit = {},
-    onDeleteAccount: () -> Unit = {}
+    onDeleteAccount: () -> Unit = {},
+    onNavigateToUpdatePassword: () -> Unit
 ) {
     var showLogoutDialog by remember { mutableStateOf(false) }
     var showAccountDeletionDialog by remember { mutableStateOf(false) }
@@ -227,7 +228,7 @@ fun ProfileScreen(
         ) {
             Column {
                 MenuItemRow("로그아웃", onClick = { showLogoutDialog = true })
-                MenuItemRow("비밀번호 변경")
+                MenuItemRow("비밀번호 변경", onClick = onNavigateToUpdatePassword)
                 MenuItemRow("회원탈퇴", onClick = { showAccountDeletionDialog = true })
             }
         }

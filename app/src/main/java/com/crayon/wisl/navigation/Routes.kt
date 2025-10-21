@@ -56,3 +56,5 @@ object MyComments
 object MyFunding
 @Serializable
 object MyContracts
+@Serializable
+object UpdatePassword

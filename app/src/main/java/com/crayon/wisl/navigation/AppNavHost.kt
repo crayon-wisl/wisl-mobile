@@ -40,6 +40,7 @@ import com.crayon.wisl.ui.screens.ProposalOfferScreen
 import com.crayon.wisl.ui.screens.ProposalRegisterScreen
 import com.crayon.wisl.ui.screens.ProposalScreen
 import com.crayon.wisl.ui.screens.SignUpScreen
+import com.crayon.wisl.ui.screens.UpdatePasswordScreen
 import com.crayon.wisl.ui.screens.UserTypeSelectionScreen
 import com.crayon.wisl.ui.screens.sampleProposals
 import com.crayon.wisl.viewmodel.HomeViewModel
@@ -167,6 +168,9 @@ fun AppNavHost(
                 },
                 onNavigateToMyContracts = {
                     navController.navigate(MyContracts)
+                },
+                onNavigateToUpdatePassword = {
+                    navController.navigate(UpdatePassword)
                 }
             )
         }
@@ -314,6 +318,14 @@ fun AppNavHost(
 
         composable<MyContracts> {
             MyContractsScreen()
+        }
+
+        composable<UpdatePassword> {
+            UpdatePasswordScreen(
+                onBackPressedCallback = {
+                    navController.navigateUp()
+                }
+            )
         }
     }
 }

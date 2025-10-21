@@ -48,7 +48,7 @@ fun HomeScreen(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     var showBottomSheet by remember { mutableStateOf(false) }
-    var selectedSortOrder by remember { mutableStateOf<String?>(null) }
+    var selectedSortOrder by remember { mutableStateOf<String?>("최신순") }
     var selectedCategories by remember { mutableStateOf(setOf<String>()) }
 
     val searchQuery by viewModel.searchQuery.collectAsState()
@@ -313,21 +313,16 @@ fun HomeScreen(
                                     .weight(1f)
                                     .horizontalScroll(rememberScrollState())
                             ) {
-                                ChipPill(
-                                    text = "카테고리",
-                                    onClick = { showBottomSheet = true },
-                                    selected = false,
-                                    icon = true
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-
                                 selectedSortOrder?.let { sortOrder ->
-                                    SelectedToken(
+                                    ChipPill(
                                         text = sortOrder,
-                                        onRemove = { selectedSortOrder = null }
+                                        onClick = { showBottomSheet = true },
+                                        selected = false,
+                                        icon = true
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
                                 }
+
 
                                 // 검색어 칩 표시 - ViewModel 사용
                                 if (!searchQuery.isNullOrEmpty()) {

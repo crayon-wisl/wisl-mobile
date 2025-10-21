@@ -69,6 +69,7 @@ import com.crayon.wisl.navigation.ProposalDetail
 import com.crayon.wisl.navigation.ProposalOffer
 import com.crayon.wisl.navigation.ProposalRegister
 import com.crayon.wisl.navigation.SignUp
+import com.crayon.wisl.navigation.UpdatePassword
 import com.crayon.wisl.ui.screens.FundingScreen
 import com.crayon.wisl.ui.theme.Black
 import com.crayon.wisl.ui.theme.Dark_Navy_01
@@ -164,6 +165,7 @@ fun getTopBarTitle(navController: NavHostController): String {
         dest.hasRoute(MyFunding::class) -> "펀딩 후원 목록"
         dest.hasRoute(Funding::class) -> "펀딩"
         dest.hasRoute(MyContracts::class) -> "계약서 목록"
+        dest.hasRoute(UpdatePassword::class) -> "비밀번호 변경"
         else -> ""
     }
 }
