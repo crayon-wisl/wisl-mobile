@@ -1,25 +1,36 @@
 package com.crayon.wisl.ui.screens
 
 import android.R.attr.onClick
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.ripple.rememberRipple
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import com.crayon.wisl.ui.theme.Dark_Navy_01
 import com.crayon.wisl.ui.theme.Light_Gray
+import com.crayon.wisl.ui.theme.Light_Gray_03
 import com.crayon.wisl.ui.theme.Main_Navy
 import com.crayon.wisl.ui.theme.White
 
@@ -31,8 +42,13 @@ fun ProfileScreen(
     onNavigateToMyLikes: () -> Unit,
     onNavigateToMyComments: () -> Unit,
     onNavigateToMyFunding: () -> Unit,
-    onNavigateToMyContracts: () -> Unit
+    onNavigateToMyContracts: () -> Unit,
+    onLogout: () -> Unit = {},
+    onDeleteAccount: () -> Unit = {}
 ) {
+    var showLogoutDialog by remember { mutableStateOf(false) }
+    var showAccountDeletionDialog by remember { mutableStateOf(false) }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -210,14 +226,245 @@ fun ProfileScreen(
             colors = CardDefaults.cardColors(containerColor = Color.White)
         ) {
             Column {
-                MenuItemRow("로그아웃")
+                MenuItemRow("로그아웃", onClick = { showLogoutDialog = true })
                 MenuItemRow("비밀번호 변경")
-                MenuItemRow("회원탈퇴")
+                MenuItemRow("회원탈퇴", onClick = { showAccountDeletionDialog = true })
+            }
+        }
+    }
+    // 로그아웃 다이얼로그
+    if (showLogoutDialog) {
+        LogoutDialog(
+            onDismiss = { showLogoutDialog = false },
+            onConfirm = {
+                showLogoutDialog = false
+                onLogout()
+            }
+        )
+    }
+    // 회원탈퇴 다이얼로그
+    if (showAccountDeletionDialog) {
+        AccountDeletionDialog(
+            onDismiss = { showAccountDeletionDialog = false },
+            onConfirm = {
+                showAccountDeletionDialog = false
+                onDeleteAccount()
+            }
+        )
+    }
+}
+
+@Composable
+private fun LogoutDialog(
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = White),
+            border = BorderStroke(1.dp, Main_Navy)
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                // 제목과 내용
+                Column(
+                    modifier = Modifier.padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = "로그아웃",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Main_Navy
+                    )
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    Text(
+                        text = "로그아웃을 원하시나요?",
+                        fontSize = 16.sp,
+                        color = Light_Gray_03,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center
+                    )
+                }
+
+                Divider(color = Main_Navy, thickness = 1.dp)
+
+                // 버튼 영역
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                ) {
+                    // 취소 버튼
+                    val cancelInteractionSource = remember { MutableInteractionSource() }
+                    val isCancelPressed by cancelInteractionSource.collectIsPressedAsState()
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .background(if (isCancelPressed) Main_Navy else White)
+                            .clickable(
+                                interactionSource = cancelInteractionSource,
+                                indication = null
+                            ) { onDismiss() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "취소",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isCancelPressed) White else Main_Navy
+                        )
+                    }
+
+                    // 세로 구분선
+                    Divider(
+                        color = Main_Navy,
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .width(1.dp)
+                    )
+
+                    // 확인 버튼
+                    val confirmInteractionSource = remember { MutableInteractionSource() }
+                    val isConfirmPressed by confirmInteractionSource.collectIsPressedAsState()
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .background(if (isConfirmPressed) Main_Navy else White)
+                            .clickable(
+                                interactionSource = confirmInteractionSource,
+                                indication = null
+                            ) { onConfirm() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "확인",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isConfirmPressed) White else Main_Navy
+                        )
+                    }
+                }
             }
         }
     }
 }
 
+@Composable
+private fun AccountDeletionDialog(
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = White),
+            border = BorderStroke(1.dp, Main_Navy)
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                // 제목과 내용
+                Column(
+                    modifier = Modifier.padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = "회원탈퇴",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Main_Navy
+                    )
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    Text(
+                        text = "정말 탈퇴하시겠습니까?",
+                        fontSize = 16.sp,
+                        color = Light_Gray_03,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center
+                    )
+                }
+
+                Divider(color = Main_Navy, thickness = 1.dp)
+
+                // 버튼 영역
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                ) {
+                    // 취소 버튼
+                    val cancelInteractionSource = remember { MutableInteractionSource() }
+                    val isCancelPressed by cancelInteractionSource.collectIsPressedAsState()
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .background(if (isCancelPressed) Main_Navy else White)
+                            .clickable(
+                                interactionSource = cancelInteractionSource,
+                                indication = null
+                            ) { onDismiss() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "취소",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isCancelPressed) White else Main_Navy
+                        )
+                    }
+
+                    // 세로 구분선
+                    Divider(
+                        color = Main_Navy,
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .width(1.dp)
+                    )
+
+                    // 확인 버튼
+                    val confirmInteractionSource = remember { MutableInteractionSource() }
+                    val isConfirmPressed by confirmInteractionSource.collectIsPressedAsState()
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .background(if (isConfirmPressed) Main_Navy else White)
+                            .clickable(
+                                interactionSource = confirmInteractionSource,
+                                indication = null
+                            ) { onConfirm() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "확인",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isConfirmPressed) White else Main_Navy
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
 @Composable
 private fun MenuItemRow(text: String, onClick: () -> Unit = {}) {
     Row(
