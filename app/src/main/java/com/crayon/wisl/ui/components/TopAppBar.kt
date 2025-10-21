@@ -48,6 +48,7 @@ import com.crayon.wisl.R
 import com.crayon.wisl.navigation.Alarm
 import com.crayon.wisl.navigation.CompanySignUp
 import com.crayon.wisl.navigation.ForgotPassword
+import com.crayon.wisl.navigation.Funding
 import com.crayon.wisl.navigation.Home
 import com.crayon.wisl.navigation.IdeaDetail
 import com.crayon.wisl.navigation.IdeaEdit
@@ -67,6 +68,7 @@ import com.crayon.wisl.navigation.ProposalDetail
 import com.crayon.wisl.navigation.ProposalOffer
 import com.crayon.wisl.navigation.ProposalRegister
 import com.crayon.wisl.navigation.SignUp
+import com.crayon.wisl.ui.screens.FundingScreen
 import com.crayon.wisl.ui.theme.Black
 import com.crayon.wisl.ui.theme.Dark_Navy_01
 import com.crayon.wisl.ui.theme.Gray_01
@@ -159,6 +161,7 @@ fun getTopBarTitle(navController: NavHostController): String {
         dest.hasRoute(MyLikes::class) -> "좋아요 한 목록"
         dest.hasRoute(MyComments::class) -> "댓글단 글 목록"
         dest.hasRoute(MyFunding::class) -> "펀딩 후원 목록"
+        dest.hasRoute(Funding::class) -> "펀딩"
         else -> ""
     }
 }

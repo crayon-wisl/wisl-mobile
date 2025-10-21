@@ -202,7 +202,7 @@ fun ProposalScreen(
 /* ===================== Composables ===================== */
 
 @Composable
-private fun SearchBar(
+fun SearchBar(
     value: String,
     onValueChange: (String) -> Unit
 ) {
