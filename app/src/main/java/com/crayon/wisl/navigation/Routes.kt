@@ -56,3 +56,5 @@ object MyComments
 object MyFunding
 @Serializable
 object MyContracts
+@Serializable
+data class FundingDetail(val id: String, val title: String)
