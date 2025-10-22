@@ -1,5 +1,7 @@
 package com.crayon.wisl.data.response
 
+import android.os.Build
+import androidx.annotation.RequiresApi
 import com.google.gson.annotations.SerializedName
 
 data class AlarmItem(
@@ -45,6 +47,7 @@ data class AlarmItem(
     }
 
     // UI에서 사용할 시간 표시 변환
+    @RequiresApi(Build.VERSION_CODES.O)
     fun getTimeAgo(): String {
         // 간단한 형식으로 변환 (실제로는 시간 계산 로직 필요)
         return try {
