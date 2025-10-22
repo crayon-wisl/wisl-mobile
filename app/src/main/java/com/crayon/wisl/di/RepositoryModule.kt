@@ -1,5 +1,7 @@
 package com.crayon.wisl.di
 
+import com.crayon.wisl.repository.AlarmRepository
+import com.crayon.wisl.repository.AlarmRepositoryImpl
 import com.crayon.wisl.repository.AuthRepository
 import com.crayon.wisl.repository.AuthRepositoryImpl
 import com.crayon.wisl.repository.FcmRepository
@@ -25,4 +27,10 @@ abstract class RepositoryModule {
     abstract fun bindFcmRepository(
         impl: FcmRepositoryImpl
     ): FcmRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindAlarmRepository(
+        alarmRepositoryImpl: AlarmRepositoryImpl
+    ): AlarmRepository
 }

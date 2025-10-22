@@ -1,6 +1,7 @@
 package com.crayon.wisl.di
 
 import com.crayon.wisl.BuildConfig
+import com.crayon.wisl.api.AlarmApi
 import com.crayon.wisl.api.AuthApiService
 import com.crayon.wisl.api.FcmApi
 import com.crayon.wisl.util.AuthInterceptor
@@ -86,5 +87,11 @@ object NetworkModule {
     @Singleton
     fun provideFcmApi(retrofit: Retrofit): FcmApi {
         return retrofit.create(FcmApi::class.java)
+    }
+
+    @Provides
+    @Singleton
+    fun provideAlarmApi(retrofit: Retrofit): AlarmApi {
+        return retrofit.create(AlarmApi::class.java)
     }
 }
