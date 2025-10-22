@@ -2,6 +2,8 @@ package com.crayon.wisl.di
 
 import com.crayon.wisl.repository.AuthRepository
 import com.crayon.wisl.repository.AuthRepositoryImpl
+import com.crayon.wisl.repository.FcmRepository
+import com.crayon.wisl.repository.FcmRepositoryImpl
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -17,4 +19,10 @@ abstract class RepositoryModule {
     abstract fun bindAuthRepository(
         authRepositoryImpl: AuthRepositoryImpl
     ): AuthRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindFcmRepository(
+        impl: FcmRepositoryImpl
+    ): FcmRepository
 }

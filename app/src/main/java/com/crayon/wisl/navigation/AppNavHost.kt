@@ -2,6 +2,7 @@ package com.crayon.wisl.navigation
 
 import android.annotation.SuppressLint
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -9,6 +10,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
+import com.crayon.wisl.MainActivity
 import com.crayon.wisl.data.response.IdeaEditDto
 import com.crayon.wisl.ui.screens.AlarmScreen
 import com.crayon.wisl.ui.screens.ChatScreen
@@ -49,6 +51,63 @@ fun AppNavHost(
     onEditStateChanged: (Boolean) -> Unit = {},
     onEditClickChanged: (() -> Unit) -> Unit = {}
 ) {
+    // AppNavHost에서 딥링크 처리 부분
+    LaunchedEffect(Unit) {
+        MainActivity.deepLinkIntents.collect { intent ->
+            val deeplinkType = intent.getStringExtra("deeplink_type") ?: return@collect
+
+            android.util.Log.d("DeepLink", "포그라운드 딥링크 처리: type=$deeplinkType")
+
+            when (deeplinkType) {
+                "chat" -> {
+                    navController.navigate(Chat) {
+                        launchSingleTop = true
+                    }
+                }
+                "contract" -> {
+                    navController.navigate(MyContracts) {
+                        launchSingleTop = true
+                    }
+                }
+                "idea_detail" -> {
+                    // TODO: 아이디어 목록 화면으로 이동
+                    navController.navigate(Home) {
+                        launchSingleTop = true
+                    }
+                }
+                "plan_detail" -> {
+                    navController.navigate(Proposal) {
+                        launchSingleTop = true
+                    }
+                }
+                "funding_detail" -> {
+                    navController.navigate(Funding) {
+                        launchSingleTop = true
+                    }
+                }
+                "comment_detail" -> {
+                    navController.navigate(MyComments) {
+                        launchSingleTop = true
+                    }
+                }
+                "proposal_detail" -> {
+                    navController.navigate(Proposal) {
+                        launchSingleTop = true
+                    }
+                }
+                "main" -> {
+                    navController.navigate(Home) {
+                        popUpTo(Home) { inclusive = false }
+                        launchSingleTop = true
+                    }
+                }
+            }
+
+            // 처리 완료 후 intent extras 정리
+            intent.removeExtra("deeplink_type")
+        }
+    }
+
     NavHost(
         navController = navController,
         startDestination = Login,

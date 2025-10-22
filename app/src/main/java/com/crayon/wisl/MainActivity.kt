@@ -1,5 +1,6 @@
 package com.crayon.wisl
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,18 +35,51 @@ import com.crayon.wisl.ui.components.CustomTopAppBar
 import com.crayon.wisl.ui.theme.White
 import com.crayon.wisl.ui.theme.WislTheme
 import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavHostController
+import com.crayon.wisl.fcm.NotificationChannels
+import com.crayon.wisl.fcm.NotificationPermissionRequester
 import com.crayon.wisl.navigation.topLevelRoutes
+import com.crayon.wisl.repository.FcmRepository
 import com.crayon.wisl.ui.components.TopBarActions
 import com.crayon.wisl.ui.components.getTopBarTitle
 import com.crayon.wisl.ui.components.shouldShowTopBar
+import com.google.firebase.messaging.FirebaseMessaging
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+
+    @Inject
+    lateinit var fcmRepository: FcmRepository
+
+    companion object {
+        val deepLinkIntents = kotlinx.coroutines.flow.MutableSharedFlow<Intent>(
+            extraBufferCapacity = 1
+        )
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        NotificationChannels.createDefaultChannel(this)
+
+        // FCM 토큰 확인 (디버그용)
+        FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
+            android.util.Log.i("FCM", "현재 토큰: $token")
+        }
+
+        // 최초 Intent 처리
+        intent?.let { emitDeepLinkIntent(it) }
+
+
         enableEdgeToEdge()
         setContent {
+            NotificationPermissionRequester(
+                autoRequest = true,
+                onGranted = { fcmRepository.registerTokenAsync() }
+            )
+
             WislTheme {
                 Surface(
                     modifier = Modifier
@@ -54,16 +89,35 @@ class MainActivity : ComponentActivity() {
                         .windowInsetsPadding(WindowInsets.statusBars)
                         .clearFocusOnTapOutside()
                 ) {
-                    MainScreen()
+                    val nav = rememberNavController()
+                    MainScreen(nav)
                 }
             }
         }
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        emitDeepLinkIntent(intent) // 포그라운드에서 알림 클릭 시
+    }
+
+    private fun emitDeepLinkIntent(intent: Intent) {
+        android.util.Log.d(
+            "DeepLink",
+            "emit intent: action=${intent.action}, extras=${intent.extras}"
+        )
+
+        val hasDeepLinkInfo = intent.hasExtra("deeplink_type")
+        if (hasDeepLinkInfo) {
+            deepLinkIntents.tryEmit(intent)
+        }
+    }
 }
 
+
 @Composable
-fun MainScreen() {
-    val navController = rememberNavController()
+fun MainScreen(navController: NavHostController) {
     val entry = navController.currentBackStackEntryAsState().value
     val dest = entry?.destination
 
@@ -74,7 +128,7 @@ fun MainScreen() {
     var isEditEnabled by remember { mutableStateOf(false) }
     var onEditClick by remember { mutableStateOf({}) }
 
-    // 🔹 현재 목적지가 topLevelRoutes 중 하나인지 확인
+    // 현재 목적지가 topLevelRoutes 중 하나인지 확인
     val isTopLevel = dest?.hierarchy?.any { d ->
         topLevelRoutes.any { route -> d.hasRoute(route.route::class) }
     } == true
