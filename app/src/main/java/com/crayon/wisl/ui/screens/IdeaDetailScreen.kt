@@ -23,6 +23,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -979,42 +980,65 @@ fun CommentItem(
                         }
                     }
                 } else {
-                    // 일반 모드: 댓글 내용 표시
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.Bottom,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = displayContent,
-                            color = Black,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = comment.createdAt,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Gray_01
-                        )
+                    val fontScale = LocalDensity.current.fontScale
+                    val stackTime = fontScale >= 1.3f  // 필요시 임계값 조절
+
+                    if (!stackTime) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.Bottom
+                        ) {
+                            Text(
+                                text = displayContent,
+                                color = Black,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = comment.createdAt,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Gray_01,
+                                maxLines = 1
+                            )
+                        }
+                    } else {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                text = displayContent,
+                                color = Black,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Row(modifier = Modifier.fillMaxWidth()) {
+                                Spacer(Modifier.weight(1f))
+                                Text(
+                                    text = comment.createdAt,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Gray_01,
+                                    maxLines = 1
+                                )
+                            }
+                        }
                     }
+
                 }
             }
         }
 
         // 대댓글 작성 UI (댓글 아래에 들여쓰기되어 표시)
         if (isReplying && !isReply) {
+            val fontScale = LocalDensity.current.fontScale
+            val stackActions = fontScale >= 1.3f   // 글꼴이 클 때는 버튼을 아래로
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(
-                        start = 36.dp,
-                        end = 16.dp,
-                        top = 8.dp,
-                        bottom = 8.dp
-                    ),
+                    .padding(start = 36.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // 대댓글 아이콘
@@ -1051,86 +1075,126 @@ fun CommentItem(
 
                 Spacer(modifier = Modifier.width(12.dp))
 
-                // TextField와 확인/취소 버튼
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    // TextField
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .background(
-                                color = White,
-                                shape = RoundedCornerShape(8.dp)
-                            )
-                            .border(
-                                width = 1.dp,
-                                color = Main_Navy,
-                                shape = RoundedCornerShape(8.dp)
-                            )
-                            .padding(8.dp)
+                // ==== 여기부터 기존 Row -> 조건부 Column/Row ====
+                if (!stackActions) {
+                    // 평소: 한 줄에 TextField와 확인/취소
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        if (replyContent.isEmpty()) {
-                            Text(
-                                text = "대댓글을 입력하세요",
-                                color = Gray_01,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Medium
+                        // TextField
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .background(White, RoundedCornerShape(8.dp))
+                                .border(1.dp, Main_Navy, RoundedCornerShape(8.dp))
+                                .padding(8.dp)
+                        ) {
+                            if (replyContent.isEmpty()) {
+                                Text("대댓글을 입력하세요", color = Gray_01, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                            }
+                            BasicTextField(
+                                value = replyContent,
+                                onValueChange = { replyContent = it },
+                                modifier = Modifier.fillMaxWidth(),
+                                textStyle = LocalTextStyle.current.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Black)
                             )
                         }
-                        BasicTextField(
-                            value = replyContent,
-                            onValueChange = { replyContent = it },
-                            modifier = Modifier.fillMaxWidth(),
-                            textStyle = LocalTextStyle.current.copy(
+
+                        Spacer(modifier = Modifier.width(4.dp))
+
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "확인",
                                 fontSize = 14.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = Black
+                                fontWeight = FontWeight.SemiBold,
+                                color = Main_Navy,
+                                modifier = Modifier
+                                    .clickable {
+                                        if (replyContent.isNotBlank()) {
+                                            onReplyAdded(replyContent)
+                                            isReplying = false
+                                            replyContent = ""
+                                        }
+                                    }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
                             )
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.width(4.dp))
-
-                    // 확인/취소 버튼
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        // 확인 버튼
-                        Text(
-                            text = "확인",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Main_Navy,
-                            modifier = Modifier
-                                .clickable {
-                                    if (replyContent.isNotBlank()) {
-                                        onReplyAdded(replyContent)
+                            Text(
+                                text = "취소",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Gray_01,
+                                modifier = Modifier
+                                    .clickable {
                                         isReplying = false
                                         replyContent = ""
                                     }
-                                }
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
-
-                        // 취소 버튼
-                        Text(
-                            text = "취소",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Gray_01,
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                } else {
+                    // 글꼴 큼: TextField 위, 확인/취소는 아래 줄 우측 정렬
+                    Column(modifier = Modifier.weight(1f)) {
+                        Box(
                             modifier = Modifier
-                                .clickable {
-                                    isReplying = false
-                                    replyContent = ""
-                                }
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
+                                .fillMaxWidth()
+                                .background(White, RoundedCornerShape(8.dp))
+                                .border(1.dp, Main_Navy, RoundedCornerShape(8.dp))
+                                .padding(8.dp)
+                        ) {
+                            if (replyContent.isEmpty()) {
+                                Text("대댓글을 입력하세요", color = Gray_01, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                            }
+                            BasicTextField(
+                                value = replyContent,
+                                onValueChange = { replyContent = it },
+                                modifier = Modifier.fillMaxWidth(),
+                                textStyle = LocalTextStyle.current.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Black)
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(6.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "확인",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Main_Navy,
+                                modifier = Modifier
+                                    .clickable {
+                                        if (replyContent.isNotBlank()) {
+                                            onReplyAdded(replyContent)
+                                            isReplying = false
+                                            replyContent = ""
+                                        }
+                                    }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                            Text(
+                                text = "취소",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Gray_01,
+                                modifier = Modifier
+                                    .clickable {
+                                        isReplying = false
+                                        replyContent = ""
+                                    }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
                     }
                 }
+                // ==== 조건부 레이아웃 끝 ====
             }
         }
+
     }
 }
