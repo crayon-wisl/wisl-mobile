@@ -66,6 +66,12 @@ fun IdeaDetailScreen(
     // ⬇️ 스크롤 최하단으로 끌어올릴 앵커 requester
     val bottomBringRequester = remember { BringIntoViewRequester() }
 
+    // ✅ 텍스트필드 포커스 여부 + 키보드(IME) 높이 관찰
+    var isCommentTfFocused by remember { mutableStateOf(false) }
+    val density = LocalDensity.current
+    // IME가 올라오면 bottom 값이 0보다 커짐
+    val imeBottom = WindowInsets.ime.getBottom(density)
+
     var commentText by remember { mutableStateOf("") }
 
     // 게시글 좋아요 상태 관리
@@ -86,6 +92,23 @@ fun IdeaDetailScreen(
     // 전체 댓글 수 계산 (댓글 + 대댓글)
     val totalCommentCount = remember(commentsWithReplies) {
         commentsWithReplies.size + commentsWithReplies.sumOf { it.second.size }
+    }
+
+    // ✅ 키보드가 올라오고(TextField가 포커스된 상태) 즉시 하단으로 스크롤
+    LaunchedEffect(isCommentTfFocused, imeBottom) {
+        if (isCommentTfFocused && imeBottom > 0) {
+            // 프레임 한 번 양보해서 레이아웃/IME 애니메이션과 동기화
+            kotlinx.coroutines.yield()
+            // 하단 앵커로 bringIntoView → 추가로 최하단까지 스크롤
+            runCatching {
+                bottomBringRequester.bringIntoView()
+            }
+            // 기기별 살짝 보정
+            delay(50)
+            runCatching {
+                scrollState.animateScrollTo(scrollState.maxValue)
+            }
+        }
     }
 
     Column(
@@ -270,19 +293,8 @@ fun IdeaDetailScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .onFocusChanged { fs ->
-                                            if (fs.isFocused) {
-                                                coroutineScope.launch {
-                                                    // 키보드 애니메이션과 맞추기 위해 약간 대기
-                                                    delay(200)
-                                                    // 스크롤 최하단 앵커로 bringIntoView
-                                                    bottomBringRequester.bringIntoView()
-                                                    // 기기/상황에 따라 보정용으로 최하단까지 추가 스크롤
-                                                    delay(50)
-                                                    runCatching {
-                                                        scrollState.animateScrollTo(scrollState.maxValue)
-                                                    }
-                                                }
-                                            }
+                                            // ✅ 포커스 상태만 기록 (실제 스크롤은 LaunchedEffect에서)
+                                            isCommentTfFocused = fs.isFocused
                                         },
                                     textStyle = LocalTextStyle.current.copy(
                                         fontSize = 16.sp,
