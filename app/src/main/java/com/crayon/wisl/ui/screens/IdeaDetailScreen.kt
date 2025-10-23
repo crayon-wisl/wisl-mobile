@@ -7,6 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -20,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -57,6 +60,12 @@ fun IdeaDetailScreen(
     ideaDetail: IdeaDetail = DummyData.sampleIdeaDetail,
     onNavigateToIdeaEdit: () -> Unit
 ) {
+    val scrollState = rememberScrollState()
+    val coroutineScope = rememberCoroutineScope()
+
+    // ⬇️ 스크롤 최하단으로 끌어올릴 앵커 requester
+    val bottomBringRequester = remember { BringIntoViewRequester() }
+
     var commentText by remember { mutableStateOf("") }
 
     // 게시글 좋아요 상태 관리
@@ -66,7 +75,6 @@ fun IdeaDetailScreen(
     // 하트 애니메이션 상태
     var floatingHearts by remember { mutableStateOf<List<FloatingHeart>>(emptyList()) }
     var heartIdCounter by remember { mutableStateOf(0) }
-    val coroutineScope = rememberCoroutineScope()
 
     // 댓글 및 대댓글 관리
     var commentsWithReplies by remember {
@@ -86,12 +94,12 @@ fun IdeaDetailScreen(
             .imePadding()
             .background(White)
     ) {
-        // 스크롤 가능한 콘텐츠 영역
+        // ===== 스크롤 가능한 콘텐츠 영역 =====
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
         ) {
             // 작성자 정보
             AuthorHeader(
@@ -143,16 +151,15 @@ fun IdeaDetailScreen(
                 isLiked = isPostLiked,
                 onLikeClick = {
                     if (isPostLiked) {
-                        // 좋아요 취소
                         isPostLiked = false
-                        postLikeCount = postLikeCount - 1
+                        postLikeCount -= 1
                     } else {
-                        // 좋아요 추가
                         isPostLiked = true
-                        postLikeCount = postLikeCount + 1
+                        postLikeCount += 1
                     }
                 },
-                onShareClick = { /* 공유 */ }
+                onShareClick = { /* 공유 */ },
+                likeClickable = false
             )
 
             Divider(
@@ -168,27 +175,20 @@ fun IdeaDetailScreen(
                 CommentItem(
                     comment = comment,
                     onReplyAdded = { replyContent ->
-                        // 새 대댓글 생성
                         val newReply = Comment(
                             id = System.currentTimeMillis().toLong(),
-                            author = Author(
-                                id = 0,
-                                name = "나",
-                                profileImage = ""
-                            ),
+                            author = Author(id = 0, name = "나", profileImage = ""),
                             content = replyContent,
                             createdAt = "방금 전",
                             likeCount = 0,
                             isLiked = false,
                             replies = emptyList()
                         )
-                        // 대댓글 추가
                         commentsWithReplies = commentsWithReplies.toMutableList().apply {
                             this[index] = comment to (replies + newReply).toMutableList()
                         }
                     },
                     onCommentDeleted = {
-                        // 댓글과 모든 대댓글 삭제
                         commentsWithReplies = commentsWithReplies.toMutableList().apply {
                             removeAt(index)
                         }
@@ -200,9 +200,8 @@ fun IdeaDetailScreen(
                     CommentItem(
                         comment = reply,
                         isReply = true,
-                        onReplyAdded = {}, // 대댓글의 대댓글은 처리하지 않음
+                        onReplyAdded = {},
                         onCommentDeleted = {
-                            // 대댓글만 삭제
                             commentsWithReplies = commentsWithReplies.toMutableList().apply {
                                 this[index] = comment to replies.toMutableList().apply {
                                     removeAt(replyIndex)
@@ -211,15 +210,24 @@ fun IdeaDetailScreen(
                         }
                     )
                 }
+
                 Divider(
                     color = LLightGray,
                     thickness = 1.dp,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                 )
             }
-        }
 
-        // 댓글 입력 영역
+            // ⬇️⬇️⬇️ 스크롤 ‘끝’에 위치한 앵커 (여기에 requester 연결)
+            Spacer(
+                modifier = Modifier
+                    .height(1.dp)
+                    .bringIntoViewRequester(bottomBringRequester)
+            )
+        }
+        // ===== 스크롤 가능한 콘텐츠 영역 끝 =====
+
+        // ===== 댓글 입력 영역 =====
         Box(modifier = Modifier.fillMaxWidth()) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
@@ -237,19 +245,9 @@ fun IdeaDetailScreen(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .shadow(
-                                elevation = 2.dp,
-                                shape = RoundedCornerShape(20.dp)
-                            )
-                            .background(
-                                color = White,
-                                shape = RoundedCornerShape(20.dp)
-                            )
-                            .border(
-                                width = 1.dp,
-                                color = LLightGray,
-                                shape = RoundedCornerShape(20.dp)
-                            )
+                            .shadow(elevation = 2.dp, shape = RoundedCornerShape(20.dp))
+                            .background(color = White, shape = RoundedCornerShape(20.dp))
+                            .border(width = 1.dp, color = LLightGray, shape = RoundedCornerShape(20.dp))
                             .padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 8.dp)
                     ) {
                         Row(
@@ -265,10 +263,27 @@ fun IdeaDetailScreen(
                                         fontSize = 14.sp
                                     )
                                 }
+
                                 BasicTextField(
                                     value = commentText,
                                     onValueChange = { commentText = it },
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .onFocusChanged { fs ->
+                                            if (fs.isFocused) {
+                                                coroutineScope.launch {
+                                                    // 키보드 애니메이션과 맞추기 위해 약간 대기
+                                                    delay(200)
+                                                    // 스크롤 최하단 앵커로 bringIntoView
+                                                    bottomBringRequester.bringIntoView()
+                                                    // 기기/상황에 따라 보정용으로 최하단까지 추가 스크롤
+                                                    delay(50)
+                                                    runCatching {
+                                                        scrollState.animateScrollTo(scrollState.maxValue)
+                                                    }
+                                                }
+                                            }
+                                        },
                                     textStyle = LocalTextStyle.current.copy(
                                         fontSize = 16.sp,
                                         color = Black
@@ -277,14 +292,19 @@ fun IdeaDetailScreen(
                             }
 
                             // TextField 안의 전송 버튼
-                            IconButton(
-                                onClick = {
-                                    if (commentText.isNotBlank()) {
-                                        // TODO: 댓글 전송 로직
-                                        commentText = ""
-                                    }
-                                },
-                                modifier = Modifier.size(36.dp)
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null
+                                    ) {
+                                        if (commentText.isNotBlank()) {
+                                            // TODO: 댓글 전송 로직
+                                            commentText = ""
+                                        }
+                                    },
+                                contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     painter = painterResource(R.drawable.ic_send),
@@ -298,43 +318,45 @@ fun IdeaDetailScreen(
 
                     Spacer(modifier = Modifier.width(12.dp))
 
-                    // 좋아요 버튼 (게시글 좋아요 상태와 연동)
-                    IconButton(
-                        onClick = {
-                            if (isPostLiked) {
-                                // 좋아요 취소
-                                isPostLiked = false
-                                postLikeCount = postLikeCount - 1
-                            } else {
-                                // 좋아요 추가
-                                isPostLiked = true
-                                postLikeCount = postLikeCount + 1
-
-                                // 하트 애니메이션 생성 (8~12개)
-                                val newHearts = List(Random.nextInt(8, 13)) { index ->
-                                    FloatingHeart(
-                                        id = heartIdCounter++,
-                                        offsetX = Random.nextFloat() * 80f - 40f,
-                                        duration = Random.nextInt(800, 1200)
-                                    )
-                                }
-                                floatingHearts = floatingHearts + newHearts
-
-                                // 애니메이션 후 제거
-                                coroutineScope.launch {
-                                    delay(1200)
-                                    floatingHearts = floatingHearts.filterNot {
-                                        newHearts.any { new -> new.id == it.id }
-                                    }
-                                }
-                            }
-                        },
+                    Box(
                         modifier = Modifier
                             .size(40.dp)
+                            .clip(CircleShape)
                             .background(
                                 color = if (isPostLiked) Yellow_02 else Main_Navy,
                                 shape = CircleShape
                             )
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) {
+                                if (isPostLiked) {
+                                    isPostLiked = false
+                                    postLikeCount -= 1
+                                } else {
+                                    isPostLiked = true
+                                    postLikeCount += 1
+
+                                    // 하트 애니메이션 생성 (8~12개)
+                                    val newHearts = List(Random.nextInt(8, 13)) {
+                                        FloatingHeart(
+                                            id = heartIdCounter++,
+                                            offsetX = Random.nextFloat() * 80f - 40f,
+                                            duration = Random.nextInt(800, 1200)
+                                        )
+                                    }
+                                    floatingHearts = floatingHearts + newHearts
+
+                                    // 애니메이션 후 제거
+                                    coroutineScope.launch {
+                                        delay(1200)
+                                        floatingHearts = floatingHearts.filterNot { old ->
+                                            newHearts.any { it.id == old.id }
+                                        }
+                                    }
+                                }
+                            },
+                        contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             Icons.Default.Favorite,
@@ -358,6 +380,7 @@ fun IdeaDetailScreen(
                 }
             }
         }
+        // ===== 댓글 입력 영역 끝 =====
     }
 }
 
@@ -369,10 +392,7 @@ fun FloatingHeartAnimation(heart: FloatingHeart) {
         initialValue = 0f,
         targetValue = -100f,
         animationSpec = infiniteRepeatable(
-            animation = tween(
-                durationMillis = heart.duration,
-                easing = FastOutSlowInEasing
-            ),
+            animation = tween(heart.duration, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "offsetY_${heart.id}"
@@ -382,10 +402,7 @@ fun FloatingHeartAnimation(heart: FloatingHeart) {
         initialValue = 1f,
         targetValue = 0f,
         animationSpec = infiniteRepeatable(
-            animation = tween(
-                durationMillis = heart.duration,
-                easing = LinearEasing
-            ),
+            animation = tween(heart.duration, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "alpha_${heart.id}"
@@ -395,10 +412,7 @@ fun FloatingHeartAnimation(heart: FloatingHeart) {
         initialValue = 0.3f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(
-                durationMillis = heart.duration / 2,
-                easing = FastOutSlowInEasing
-            ),
+            animation = tween(heart.duration / 2, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "scale_${heart.id}"
@@ -411,11 +425,7 @@ fun FloatingHeartAnimation(heart: FloatingHeart) {
         modifier = Modifier
             .size(16.dp)
             .offset(x = heart.offsetX.dp, y = offsetY.dp)
-            .graphicsLayer(
-                alpha = alpha,
-                scaleX = scale,
-                scaleY = scale
-            )
+            .graphicsLayer(alpha = alpha, scaleX = scale, scaleY = scale)
     )
 }
 
@@ -473,16 +483,20 @@ fun AuthorHeader(
             )
         }
 
-        // 더보기 아이콘 및 드롭다운 메뉴
+        // 더보기 아이콘 및 드롭다운 메뉴 (리플 제거 적용)
         ExposedDropdownMenuBox(
             expanded = expandedMenu,
             onExpandedChange = { expandedMenu = it }
         ) {
-            IconButton(
-                onClick = { expandedMenu = true },
+            Box(
                 modifier = Modifier
                     .size(28.dp)
                     .menuAnchor()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) { expandedMenu = true },
+                contentAlignment = Alignment.Center
             ) {
                 Icon(
                     Icons.Default.MoreVert,
@@ -499,7 +513,6 @@ fun AuthorHeader(
                     .background(White, RoundedCornerShape(8.dp))
                     .border(1.dp, Dark_Navy_01, RoundedCornerShape(8.dp))
             ) {
-                // 수정 메뉴
                 val editInteractionSource = remember { MutableInteractionSource() }
                 val isEditPressed by editInteractionSource.collectIsPressedAsState()
 
@@ -511,7 +524,6 @@ fun AuthorHeader(
                         .clickable(
                             onClick = {
                                 expandedMenu = false
-                                // TODO: 수정 로직
                                 onNavigateToIdeaEdit()
                             },
                             interactionSource = editInteractionSource,
@@ -527,12 +539,8 @@ fun AuthorHeader(
                     )
                 }
 
-                Divider(
-                    color = Dark_Navy_01,
-                    thickness = 1.dp
-                )
+                Divider(color = Dark_Navy_01, thickness = 1.dp)
 
-                // 삭제 메뉴
                 val deleteInteractionSource = remember { MutableInteractionSource() }
                 val isDeletePressed by deleteInteractionSource.collectIsPressedAsState()
 
@@ -569,7 +577,8 @@ fun InteractionBar(
     likeCount: Int,
     isLiked: Boolean,
     onLikeClick: () -> Unit,
-    onShareClick: () -> Unit
+    onShareClick: () -> Unit,
+    likeClickable: Boolean = true,
 ) {
     Row(
         modifier = Modifier
@@ -577,7 +586,6 @@ fun InteractionBar(
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // 댓글 수
         Icon(
             painter = painterResource(R.drawable.ic_comment),
             contentDescription = "댓글",
@@ -594,10 +602,18 @@ fun InteractionBar(
 
         Spacer(modifier = Modifier.width(12.dp))
 
-        // 좋아요 수
-        IconButton(
-            onClick = onLikeClick,
-            modifier = Modifier.size(24.dp)
+        val likeInteraction = remember { MutableInteractionSource() }
+        Box(
+            modifier = Modifier
+                .size(24.dp)
+                .clip(CircleShape)
+                .clickable(
+                    interactionSource = likeInteraction,
+                    indication = null,
+                    enabled = likeClickable,
+                    onClick = onLikeClick
+                ),
+            contentAlignment = Alignment.Center
         ) {
             Icon(
                 painter = painterResource(R.drawable.ic_heart_filled),
@@ -606,6 +622,7 @@ fun InteractionBar(
                 tint = if (isLiked) Yellow_02 else Main_Navy
             )
         }
+
         Spacer(modifier = Modifier.width(6.dp))
         Text(
             text = likeCount.toString(),
@@ -616,8 +633,18 @@ fun InteractionBar(
 
         Spacer(modifier = Modifier.weight(1f))
 
-        // 공유 버튼
-        IconButton(onClick = onShareClick) {
+        val shareInteraction = remember { MutableInteractionSource() }
+        Box(
+            modifier = Modifier
+                .size(32.dp)
+                .clip(CircleShape)
+                .clickable(
+                    interactionSource = shareInteraction,
+                    indication = null,
+                    onClick = onShareClick
+                ),
+            contentAlignment = Alignment.Center
+        ) {
             Icon(
                 painter = painterResource(R.drawable.ic_share_btn),
                 contentDescription = "공유",
@@ -638,16 +665,13 @@ fun CommentItem(
 ) {
     var expandedMenu by remember { mutableStateOf(false) }
 
-    // 댓글 좋아요 상태 관리
     var isCommentLiked by remember { mutableStateOf(comment.isLiked) }
     var commentLikeCount by remember { mutableStateOf(comment.likeCount) }
 
-    // 댓글 수정 상태 관리
     var isEditing by remember { mutableStateOf(false) }
     var editedContent by remember { mutableStateOf(comment.content) }
     var displayContent by remember { mutableStateOf(comment.content) }
 
-    // 대댓글 작성 상태 관리
     var isReplying by remember { mutableStateOf(false) }
     var replyContent by remember { mutableStateOf("") }
 
@@ -674,7 +698,6 @@ fun CommentItem(
                 Spacer(modifier = Modifier.width(8.dp))
             }
 
-            // 프로필 아이콘
             Surface(
                 modifier = Modifier
                     .size(44.dp)
@@ -711,10 +734,7 @@ fun CommentItem(
                         color = Dark_Navy_01
                     )
 
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        // 좋아요 수 표시 (상태값 사용)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         if (commentLikeCount > 0 || isCommentLiked) {
                             Icon(
                                 painter = painterResource(R.drawable.ic_heart_filled),
@@ -731,16 +751,19 @@ fun CommentItem(
                             Spacer(modifier = Modifier.width(8.dp))
                         }
 
-                        // 더보기 아이콘 및 드롭다운 메뉴
                         ExposedDropdownMenuBox(
                             expanded = expandedMenu,
                             onExpandedChange = { expandedMenu = it }
                         ) {
-                            IconButton(
-                                onClick = { expandedMenu = true },
+                            Box(
                                 modifier = Modifier
                                     .size(28.dp)
                                     .menuAnchor()
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null
+                                    ) { expandedMenu = true },
+                                contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     Icons.Default.MoreVert,
@@ -757,7 +780,6 @@ fun CommentItem(
                                     .background(White, RoundedCornerShape(8.dp))
                                     .border(1.dp, Dark_Navy_01, RoundedCornerShape(8.dp))
                             ) {
-                                // 대댓글 메뉴 (대댓글이 아닐 때만 표시)
                                 if (!isReply) {
                                     val replyInteractionSource = remember { MutableInteractionSource() }
                                     val isReplyPressed by replyInteractionSource.collectIsPressedAsState()
@@ -786,13 +808,9 @@ fun CommentItem(
                                         )
                                     }
 
-                                    Divider(
-                                        color = Dark_Navy_01,
-                                        thickness = 1.dp
-                                    )
+                                    Divider(color = Dark_Navy_01, thickness = 1.dp)
                                 }
 
-                                // 좋아요/좋아요 취소 메뉴
                                 val likeInteractionSource = remember { MutableInteractionSource() }
                                 val isLikePressed by likeInteractionSource.collectIsPressedAsState()
 
@@ -805,13 +823,11 @@ fun CommentItem(
                                             onClick = {
                                                 expandedMenu = false
                                                 if (isCommentLiked) {
-                                                    // 좋아요 취소
                                                     isCommentLiked = false
-                                                    commentLikeCount = commentLikeCount - 1
+                                                    commentLikeCount -= 1
                                                 } else {
-                                                    // 좋아요 추가
                                                     isCommentLiked = true
-                                                    commentLikeCount = commentLikeCount + 1
+                                                    commentLikeCount += 1
                                                 }
                                             },
                                             interactionSource = likeInteractionSource,
@@ -827,12 +843,8 @@ fun CommentItem(
                                     )
                                 }
 
-                                Divider(
-                                    color = Dark_Navy_01,
-                                    thickness = 1.dp
-                                )
+                                Divider(color = Dark_Navy_01, thickness = 1.dp)
 
-                                // 수정 메뉴
                                 val editInteractionSource = remember { MutableInteractionSource() }
                                 val isEditPressed by editInteractionSource.collectIsPressedAsState()
 
@@ -860,12 +872,8 @@ fun CommentItem(
                                     )
                                 }
 
-                                Divider(
-                                    color = Dark_Navy_01,
-                                    thickness = 1.dp
-                                )
+                                Divider(color = Dark_Navy_01, thickness = 1.dp)
 
-                                // 삭제 메뉴
                                 val deleteInteractionSource = remember { MutableInteractionSource() }
                                 val isDeletePressed by deleteInteractionSource.collectIsPressedAsState()
 
@@ -898,27 +906,17 @@ fun CommentItem(
 
                 Spacer(modifier = Modifier.height(2.dp))
 
-                // 댓글 내용과 작성시간 (수정 모드에 따라 다르게 표시)
                 if (isEditing) {
-                    // 수정 모드: TextField와 확인/취소 버튼을 같은 라인에
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        // TextField
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .background(
-                                    color = White,
-                                    shape = RoundedCornerShape(8.dp)
-                                )
-                                .border(
-                                    width = 1.dp,
-                                    color = Main_Navy,
-                                    shape = RoundedCornerShape(8.dp)
-                                )
+                                .background(color = White, shape = RoundedCornerShape(8.dp))
+                                .border(1.dp, Main_Navy, RoundedCornerShape(8.dp))
                                 .padding(8.dp)
                         ) {
                             if (editedContent.isEmpty()) {
@@ -943,11 +941,7 @@ fun CommentItem(
 
                         Spacer(modifier = Modifier.width(4.dp))
 
-                        // 확인/취소 버튼
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            // 확인 버튼
+                        Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 text = "확인",
                                 fontSize = 14.sp,
@@ -958,13 +952,11 @@ fun CommentItem(
                                         if (editedContent.isNotBlank()) {
                                             displayContent = editedContent
                                             isEditing = false
-                                            // TODO: 서버에 수정 요청
                                         }
                                     }
                                     .padding(horizontal = 8.dp, vertical = 4.dp)
                             )
 
-                            // 취소 버튼
                             Text(
                                 text = "취소",
                                 fontSize = 14.sp,
@@ -981,7 +973,7 @@ fun CommentItem(
                     }
                 } else {
                     val fontScale = LocalDensity.current.fontScale
-                    val stackTime = fontScale >= 1.3f  // 필요시 임계값 조절
+                    val stackTime = fontScale >= 1.3f
 
                     if (!stackTime) {
                         Row(
@@ -1025,15 +1017,13 @@ fun CommentItem(
                             }
                         }
                     }
-
                 }
             }
         }
 
-        // 대댓글 작성 UI (댓글 아래에 들여쓰기되어 표시)
         if (isReplying && !isReply) {
             val fontScale = LocalDensity.current.fontScale
-            val stackActions = fontScale >= 1.3f   // 글꼴이 클 때는 버튼을 아래로
+            val stackActions = fontScale >= 1.3f
 
             Row(
                 modifier = Modifier
@@ -1041,7 +1031,6 @@ fun CommentItem(
                     .padding(start = 36.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // 대댓글 아이콘
                 Icon(
                     painter = painterResource(R.drawable.ic_reply),
                     contentDescription = "대댓글",
@@ -1051,7 +1040,6 @@ fun CommentItem(
 
                 Spacer(modifier = Modifier.width(8.dp))
 
-                // 프로필 아이콘
                 Surface(
                     modifier = Modifier
                         .size(44.dp)
@@ -1075,15 +1063,12 @@ fun CommentItem(
 
                 Spacer(modifier = Modifier.width(12.dp))
 
-                // ==== 여기부터 기존 Row -> 조건부 Column/Row ====
                 if (!stackActions) {
-                    // 평소: 한 줄에 TextField와 확인/취소
                     Row(
                         modifier = Modifier.weight(1f),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        // TextField
                         Box(
                             modifier = Modifier
                                 .weight(1f)
@@ -1135,7 +1120,6 @@ fun CommentItem(
                         }
                     }
                 } else {
-                    // 글꼴 큼: TextField 위, 확인/취소는 아래 줄 우측 정렬
                     Column(modifier = Modifier.weight(1f)) {
                         Box(
                             modifier = Modifier
@@ -1192,9 +1176,7 @@ fun CommentItem(
                         }
                     }
                 }
-                // ==== 조건부 레이아웃 끝 ====
             }
         }
-
     }
 }
