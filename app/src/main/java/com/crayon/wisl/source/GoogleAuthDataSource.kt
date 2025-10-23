@@ -1,5 +1,6 @@
 package com.crayon.wisl.source
 
+import android.app.Activity
 import android.content.Context
 import androidx.credentials.CredentialManager
 import androidx.credentials.GetCredentialRequest
@@ -16,7 +17,10 @@ class GoogleAuthDataSource @Inject constructor(
 ) {
     private val credentialManager = CredentialManager.Companion.create(context)
 
-    suspend fun getGoogleIdToken(clientId: String): Result<String> = withContext(Dispatchers.IO) {
+    suspend fun getGoogleIdToken(
+        clientId: String,
+        activityContext: Activity
+    ): Result<String> = withContext(Dispatchers.Main) {
         try {
             val googleIdOption = GetGoogleIdOption.Builder()
                 .setFilterByAuthorizedAccounts(false)
@@ -30,7 +34,7 @@ class GoogleAuthDataSource @Inject constructor(
 
             val result = credentialManager.getCredential(
                 request = request,
-                context = context,
+                context = activityContext,
             )
 
             val credential = GoogleIdTokenCredential.Companion.createFrom(result.credential.data)

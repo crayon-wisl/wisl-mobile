@@ -1,5 +1,7 @@
 package com.crayon.wisl.viewmodel
 
+import android.app.Activity
+import android.util.Log
 import com.crayon.wisl.repository.AuthRepository
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -32,19 +34,26 @@ class LoginViewModel @Inject constructor(
     /**
      * Google 로그인 전체 플로우 실행
      */
-    fun signInWithGoogle() {
+    fun signInWithGoogle(activity: Activity) {  // ← Activity 파라미터 추가
         viewModelScope.launch {
             _loginState.value = LoginState.Loading
+            Log.d("LoginViewModel", "Google 로그인 시작")
+            Log.d("LoginViewModel", "Client ID: ${BuildConfig.GOOGLE_CLIENT_ID}")
 
             // 1. Google ID Token 가져오기
-            val tokenResult = authRepository.getGoogleIdToken(BuildConfig.GOOGLE_CLIENT_ID)
+            val tokenResult = authRepository.getGoogleIdToken(
+                BuildConfig.GOOGLE_CLIENT_ID,
+                activity  // ← Activity 전달
+            )
 
             tokenResult.fold(
                 onSuccess = { idToken ->
+                    Log.d("LoginViewModel", "ID Token 획득 성공")
                     // 2. 백엔드 서버로 ID Token 전송
                     loginWithGoogleToken(idToken)
                 },
                 onFailure = { exception ->
+                    Log.e("LoginViewModel", "Google 로그인 실패", exception)
                     _loginState.value = LoginState.Error(
                         exception.message ?: "Google 로그인에 실패했습니다."
                     )
@@ -61,7 +70,6 @@ class LoginViewModel @Inject constructor(
 
         result.fold(
             onSuccess = { loginResponse ->
-                // 액세스 토큰 저장은 UseCase나 Repository에서 처리
                 _loginState.value = LoginState.Success(
                     accessToken = loginResponse.accessToken,
                     userName = loginResponse.name

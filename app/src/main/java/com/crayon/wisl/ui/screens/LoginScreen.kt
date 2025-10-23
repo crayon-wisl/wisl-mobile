@@ -1,5 +1,6 @@
 package com.crayon.wisl.ui.screens
 
+import android.app.Activity
 import androidx.compose.runtime.Composable
 import com.crayon.wisl.R
 import androidx.compose.foundation.Image
@@ -48,6 +49,12 @@ fun LoginScreen(
     val scrollState = rememberScrollState()
     val loginState by viewModel.loginState.collectAsState()
 
+    val context = LocalContext.current
+    val activity = context as? Activity
+
+    // 로그인 중일 때는 버튼 비활성화
+    val isLoading = loginState is LoginState.Loading
+
     // 로그인 상태 처리
     LaunchedEffect(loginState) {
         when (val state = loginState) {
@@ -56,10 +63,12 @@ fun LoginScreen(
                 onLoginSuccess()
                 viewModel.resetState()
             }
+
             is LoginState.Error -> {
                 // 에러 메시지 표시 (Toast나 SnackBar 사용 권장)
                 // Toast.makeText(context, state.message, Toast.LENGTH_SHORT).show()
             }
+
             else -> {}
         }
     }
@@ -116,7 +125,8 @@ fun LoginScreen(
         Button(
             onClick = {
                 // 이메일과 비밀번호 형식 검증
-                val emailValid = email.isNotEmpty() && email.matches(Regex("[a-zA-Z0-9._-]+@[a-z]+\\.+[a-z]+"))
+                val emailValid =
+                    email.isNotEmpty() && email.matches(Regex("[a-zA-Z0-9._-]+@[a-z]+\\.+[a-z]+"))
                 val passwordValid = password.length >= 8
 
                 showEmailError = !emailValid
@@ -201,7 +211,12 @@ fun LoginScreen(
         ) {
             // Google 로그인
             IconButton(
-                onClick = { viewModel.signInWithGoogle() },
+                onClick = {
+                    if (!isLoading) {  // 로딩 중이 아닐 때만 실행
+                        activity?.let { viewModel.signInWithGoogle(it) }
+                    }
+                },
+                enabled = !isLoading,
                 modifier = Modifier.size(56.dp)
             ) {
                 Image(
