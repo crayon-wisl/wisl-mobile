@@ -1,5 +1,6 @@
 package com.crayon.wisl.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -31,6 +32,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import coil.compose.AsyncImage
 import com.crayon.wisl.R
 import com.crayon.wisl.data.model.Author
@@ -88,6 +90,8 @@ fun IdeaDetailScreen(
             comment to comment.replies.toMutableList()
         }.toMutableList())
     }
+
+    var inlineInputFocused by remember { mutableStateOf(false) }
 
     // 전체 댓글 수 계산 (댓글 + 대댓글)
     val totalCommentCount = remember(commentsWithReplies) {
@@ -215,7 +219,8 @@ fun IdeaDetailScreen(
                         commentsWithReplies = commentsWithReplies.toMutableList().apply {
                             removeAt(index)
                         }
-                    }
+                    },
+                    onInlineFocusChange = { focused -> inlineInputFocused = focused }
                 )
 
                 // 대댓글
@@ -230,7 +235,8 @@ fun IdeaDetailScreen(
                                     removeAt(replyIndex)
                                 }
                             }
-                        }
+                        },
+                        onInlineFocusChange = { focused -> inlineInputFocused = focused }
                     )
                 }
 
@@ -251,6 +257,7 @@ fun IdeaDetailScreen(
         // ===== 스크롤 가능한 콘텐츠 영역 끝 =====
 
         // ===== 댓글 입력 영역 =====
+        AnimatedVisibility(visible = !inlineInputFocused) {
         Box(modifier = Modifier.fillMaxWidth()) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
@@ -264,13 +271,88 @@ fun IdeaDetailScreen(
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    // 기존 Row 안의 좋아요 버튼 자리에 교체
+                    Box( // ← 앵커 컨테이너 (clip 없음!)
+                        modifier = Modifier
+                            .wrapContentSize()
+                            .padding(end = 0.dp) // 필요시 조정
+                    ) {
+                        // 하트 레이어 (버튼의 아래중앙을 기준점으로)
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .zIndex(1f)
+                        ) {
+                            Box(modifier = Modifier.align(Alignment.BottomCenter)) {
+                                floatingHearts.forEach { heart ->
+                                    FloatingHeartAnimation(heart = heart)
+                                }
+                            }
+                        }
+
+                        // 실제 동그란 좋아요 버튼 (clip은 여기에만!)
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    color = if (isPostLiked) Yellow_02 else Main_Navy,
+                                    shape = CircleShape
+                                )
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) {
+                                    if (isPostLiked) {
+                                        isPostLiked = false
+                                        postLikeCount -= 1
+                                    } else {
+                                        isPostLiked = true
+                                        postLikeCount += 1
+
+                                        // 하트 생성
+                                        val newHearts = List(Random.nextInt(8, 13)) {
+                                            FloatingHeart(
+                                                id = heartIdCounter++,
+                                                offsetX = Random.nextFloat() * 80f - 40f, // 좌우 흔들림
+                                                duration = Random.nextInt(800, 1200)
+                                            )
+                                        }
+                                        floatingHearts = floatingHearts + newHearts
+
+                                        coroutineScope.launch {
+                                            delay(1200)
+                                            floatingHearts = floatingHearts.filterNot { old ->
+                                                newHearts.any { it.id == old.id }
+                                            }
+                                        }
+                                    }
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Default.Favorite,
+                                contentDescription = "좋아요",
+                                tint = White,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                    }
+
+
+                    Spacer(modifier = Modifier.width(12.dp))
+
                     // 커스텀 TextField with 전송 버튼
                     Box(
                         modifier = Modifier
                             .weight(1f)
                             .shadow(elevation = 2.dp, shape = RoundedCornerShape(20.dp))
                             .background(color = White, shape = RoundedCornerShape(20.dp))
-                            .border(width = 1.dp, color = LLightGray, shape = RoundedCornerShape(20.dp))
+                            .border(
+                                width = 1.dp,
+                                color = LLightGray,
+                                shape = RoundedCornerShape(20.dp)
+                            )
                             .padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 8.dp)
                     ) {
                         Row(
@@ -327,63 +409,13 @@ fun IdeaDetailScreen(
                             }
                         }
                     }
-
-                    Spacer(modifier = Modifier.width(12.dp))
-
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(
-                                color = if (isPostLiked) Yellow_02 else Main_Navy,
-                                shape = CircleShape
-                            )
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null
-                            ) {
-                                if (isPostLiked) {
-                                    isPostLiked = false
-                                    postLikeCount -= 1
-                                } else {
-                                    isPostLiked = true
-                                    postLikeCount += 1
-
-                                    // 하트 애니메이션 생성 (8~12개)
-                                    val newHearts = List(Random.nextInt(8, 13)) {
-                                        FloatingHeart(
-                                            id = heartIdCounter++,
-                                            offsetX = Random.nextFloat() * 80f - 40f,
-                                            duration = Random.nextInt(800, 1200)
-                                        )
-                                    }
-                                    floatingHearts = floatingHearts + newHearts
-
-                                    // 애니메이션 후 제거
-                                    coroutineScope.launch {
-                                        delay(1200)
-                                        floatingHearts = floatingHearts.filterNot { old ->
-                                            newHearts.any { it.id == old.id }
-                                        }
-                                    }
-                                }
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            Icons.Default.Favorite,
-                            contentDescription = "좋아요",
-                            tint = White,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
                 }
             }
 
             // 떠오르는 하트들 (Surface 밖에 배치)
             Box(
                 modifier = Modifier
-                    .align(Alignment.BottomEnd)
+                    .align(Alignment.BottomStart)
                     .padding(end = 16.dp, bottom = 12.dp)
                     .size(40.dp)
             ) {
@@ -391,7 +423,9 @@ fun IdeaDetailScreen(
                     FloatingHeartAnimation(heart = heart)
                 }
             }
+
         }
+    }
         // ===== 댓글 입력 영역 끝 =====
     }
 }
@@ -673,7 +707,8 @@ fun CommentItem(
     comment: Comment,
     isReply: Boolean = false,
     onReplyAdded: (String) -> Unit = {},
-    onCommentDeleted: () -> Unit = {}
+    onCommentDeleted: () -> Unit = {},
+    onInlineFocusChange: (Boolean) -> Unit = {}
 ) {
     var expandedMenu by remember { mutableStateOf(false) }
 
@@ -942,7 +977,7 @@ fun CommentItem(
                             BasicTextField(
                                 value = editedContent,
                                 onValueChange = { editedContent = it },
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.fillMaxWidth().onFocusChanged { fs -> onInlineFocusChange(fs.isFocused) },
                                 textStyle = LocalTextStyle.current.copy(
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Medium,
@@ -1094,7 +1129,7 @@ fun CommentItem(
                             BasicTextField(
                                 value = replyContent,
                                 onValueChange = { replyContent = it },
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.fillMaxWidth().onFocusChanged { fs -> onInlineFocusChange(fs.isFocused) },
                                 textStyle = LocalTextStyle.current.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Black)
                             )
                         }
@@ -1113,6 +1148,7 @@ fun CommentItem(
                                             onReplyAdded(replyContent)
                                             isReplying = false
                                             replyContent = ""
+                                            onInlineFocusChange(false)
                                         }
                                     }
                                     .padding(horizontal = 8.dp, vertical = 4.dp)
@@ -1126,6 +1162,7 @@ fun CommentItem(
                                     .clickable {
                                         isReplying = false
                                         replyContent = ""
+                                        onInlineFocusChange(false)
                                     }
                                     .padding(horizontal = 8.dp, vertical = 4.dp)
                             )
