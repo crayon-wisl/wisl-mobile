@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
@@ -23,8 +24,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -608,6 +611,9 @@ fun PopularPostCard(
     onClick: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val fontScale = LocalDensity.current.fontScale
+    val scrollContent = fontScale >= 1.2f  // 글씨 크게 설정 시 스크롤로 전환
+
     Card(
         modifier = modifier
             .height(240.dp)
@@ -625,6 +631,7 @@ fun PopularPostCard(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth()
             ) {
+                // 프로필 영역 그대로
                 Box(
                     modifier = Modifier
                         .size(44.dp)
@@ -652,24 +659,34 @@ fun PopularPostCard(
                 }
             }
 
+            // ↓ 글 영역 (제목+본문)과 썸네일
             Row(
                 modifier = Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = if (scrollContent) Alignment.Top else Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
+                val textAreaModifier =
+                    if (scrollContent) Modifier
+                        .weight(1f)
+                        .fillMaxHeight()                    // Row 높이만큼 채우고
+                        .verticalScroll(rememberScrollState()) // 내부 스크롤
+                    else Modifier.weight(1f)
+
+                Column(modifier = textAreaModifier) {
                     Text(
                         text = post.title,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = Dark_Navy_01,
-                        maxLines = 1
+                        maxLines = if (scrollContent) Int.MAX_VALUE else 1,
+                        overflow = if (scrollContent) TextOverflow.Visible else TextOverflow.Ellipsis
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = post.content,
                         fontSize = 14.sp,
                         color = Gray_01,
-                        maxLines = 3
+                        maxLines = if (scrollContent) Int.MAX_VALUE else 3,
+                        overflow = if (scrollContent) TextOverflow.Visible else TextOverflow.Ellipsis
                     )
                 }
 
@@ -695,6 +712,7 @@ fun PopularPostCard(
             )
             Spacer(modifier = Modifier.height(4.dp))
 
+            // 하단 행(좋아요/댓글/버튼)은 그대로
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -719,11 +737,9 @@ fun PopularPostCard(
                                 )
                             }
                         }
-
                         if (post.likes != null && post.comments != null) {
                             Spacer(modifier = Modifier.width(12.dp))
                         }
-
                         post.comments?.let { comments ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
@@ -764,6 +780,7 @@ fun PopularPostCard(
         }
     }
 }
+
 
 @Composable
 fun IdeaPostCard(
