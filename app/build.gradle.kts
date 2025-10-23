@@ -1,11 +1,3 @@
-import java.util.Properties
-
-val localProperties = Properties().apply {
-    load(File(rootDir, "local.properties").inputStream())
-}
-
-val googleClientId = localProperties.getProperty("GOOGLE_CLIENT_ID")
-
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -20,6 +12,37 @@ android {
     namespace = "com.crayon.wisl"
     compileSdk = 36
 
+    // Play Store 출시할 때 필요함 지우면 안됨
+//    signingConfigs {
+//        create("release") {
+//            // local.properties에서 먼저 읽고, 없으면 gradle.properties에서 읽기
+//            val storeFilePath = providers.gradleProperty("MYAPP_STORE_FILE")
+//                .orElse(project.findProperty("MYAPP_STORE_FILE")?.toString() ?: "")
+//                .get()
+//
+//            // 키스토어 파일이 실제로 존재하는 경우에만 설정
+//            if (storeFilePath.isNotEmpty()) {
+//                val keyFile = file(storeFilePath)
+//                if (keyFile.exists()) {
+//                    storeFile = keyFile
+//                    storePassword = providers.gradleProperty("MYAPP_STORE_PASSWORD").get()
+//                    keyAlias = providers.gradleProperty("MYAPP_KEY_ALIAS").get()
+//                    keyPassword = providers.gradleProperty("MYAPP_KEY_PASSWORD").get()
+//
+//                    enableV1Signing = true
+//                    enableV2Signing = true
+//                    enableV3Signing = true
+//                } else {
+//                    logger.warn("Keystore file not found: $storeFilePath")
+//                    logger.warn("Release build will use debug signing")
+//                }
+//            } else {
+//                logger.warn("MYAPP_STORE_FILE not configured in local.properties")
+//                logger.warn("Release build will use debug signing")
+//            }
+//        }
+//    }
+
     defaultConfig {
         applicationId = "com.crayon.wisl"
         minSdk = 24
@@ -32,13 +55,25 @@ android {
             useSupportLibrary = true
         }
 
-        // BuildConfig에 GOOGLE_CLIENT_ID 추가
+        // GOOGLE_CLIENT_ID 설정
+        val googleClientId = providers.gradleProperty("GOOGLE_CLIENT_ID")
+            .orElse(System.getenv("GOOGLE_CLIENT_ID") ?: "")
+            .get()
+
+        if (googleClientId.isBlank()) {
+            throw GradleException(
+                "GOOGLE_CLIENT_ID가 설정되어 있지 않습니다.\n" +
+                        "local.properties 또는 gradle.properties에 추가하세요."
+            )
+        }
         buildConfigField("String", "GOOGLE_CLIENT_ID", "\"$googleClientId\"")
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            // Release도 Debug 키 사용 (개발/테스트용)
+            signingConfig = signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

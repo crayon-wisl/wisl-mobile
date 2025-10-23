@@ -1,5 +1,6 @@
 package com.crayon.wisl.repository
 
+import android.app.Activity
 import com.crayon.wisl.data.request.EmailLoginRequest
 import com.crayon.wisl.data.request.GoogleLoginRequest
 import com.crayon.wisl.data.response.LoginResponse
@@ -50,7 +51,10 @@ class AuthRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun getGoogleIdToken(clientId: String): Result<String> {
-        return googleAuthDataSource.getGoogleIdToken(clientId)
+    override suspend fun getGoogleIdToken(
+        clientId: String,
+        activityContext: Activity
+    ): Result<String> {
+        return googleAuthDataSource.getGoogleIdToken(clientId, activityContext)
     }
 }

@@ -16,6 +16,7 @@ import com.crayon.wisl.ui.screens.AlarmScreen
 import com.crayon.wisl.ui.screens.ChatScreen
 import com.crayon.wisl.ui.screens.CompanySignUpScreen
 import com.crayon.wisl.ui.screens.ForgotPasswordScreen
+import com.crayon.wisl.ui.screens.FundingDetailScreen
 import com.crayon.wisl.ui.screens.FundingScreen
 import com.crayon.wisl.ui.screens.HomeScreen
 import com.crayon.wisl.ui.screens.IdeaDetailScreen
@@ -38,6 +39,7 @@ import com.crayon.wisl.ui.screens.ProposalScreen
 import com.crayon.wisl.ui.screens.SignUpScreen
 import com.crayon.wisl.ui.screens.UpdatePasswordScreen
 import com.crayon.wisl.ui.screens.UserTypeSelectionScreen
+import com.crayon.wisl.ui.screens.sampleFundingDetail
 import com.crayon.wisl.ui.screens.sampleProposals
 import com.crayon.wisl.viewmodel.HomeViewModel
 
@@ -192,7 +194,38 @@ fun AppNavHost(
 
 
         composable<Funding> {
-            FundingScreen()
+            FundingScreen(
+                onClickItem = { item ->
+                    // navigation 라우트로 타입-세이프 이동
+                    navController.navigate(
+                        FundingDetail(
+                            id = item.id,
+                            title = item.title,
+                        )
+                    )
+                }
+            )
+        }
+
+
+        composable<FundingDetail> { backStackEntry ->
+            // ① 라우트 인자 파싱
+            val args = backStackEntry.toRoute<FundingDetail>()
+
+            // ② 실제 상세 데이터 로드 (여기선 샘플로 대체)
+            //    주의: ui.screens 쪽의 모델과 navigation 라우트명이 같으니 풀 패키지로 구분
+            val detail = remember(args.id) {
+                sampleFundingDetail().copy(
+                    id = args.id,
+                    title = args.title
+                )
+            }
+
+            FundingDetailScreen(
+                detail = detail,
+                onBack = { navController.popBackStack() },
+                onSupportClick = { /* TODO: 후원 플로우 */ }
+            )
         }
 
         composable<Chat> {
