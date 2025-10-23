@@ -1,5 +1,8 @@
 package com.crayon.wisl.navigation
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -8,6 +11,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
@@ -26,11 +30,8 @@ fun BottomNavigationBar(navController: NavHostController) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
 
-    NavigationBar(
-        containerColor = White
-    ) {
+    NavigationBar(containerColor = White) {
         topLevelRoutes.forEach { topLevelRoute ->
-            // ProfileEdit 화면일 때 Profile 탭이 선택되도록
             val isProfileEdit = currentDestination?.hasRoute(ProfileEdit::class) == true
             val isPoint = currentDestination?.hasRoute(Point::class) == true
             val isMyPost = currentDestination?.hasRoute(MyPost::class) == true
@@ -39,7 +40,6 @@ fun BottomNavigationBar(navController: NavHostController) {
             val isMyCommentsTab = currentDestination?.hasRoute(MyComments::class) == true
             val isMyFundingTab = currentDestination?.hasRoute(MyFunding::class) == true
             val isMyConstractsTab = currentDestination?.hasRoute(MyContracts::class) == true
-
 
             val selected = if ((isProfileEdit || isPoint || isMyPost || isMyLikesTab || isMyCommentsTab || isMyFundingTab || isMyConstractsTab) && isProfileTab) {
                 true
@@ -51,51 +51,44 @@ fun BottomNavigationBar(navController: NavHostController) {
                     } == true
             }
 
-            NavigationBarItem(
-                selected = selected,
-                onClick = {
-                    if (isProfileEdit || isPoint || isMyPost || isMyLikesTab || isMyCommentsTab || isMyFundingTab || isMyConstractsTab) {
-                        navController.popBackStack()
-                    }
-
-                    navController.navigate(topLevelRoute.route) {
-                        popUpTo(navController.graph.findStartDestination().id) {
-                            saveState = true
+            // ripple 제거한 커스텀 아이템
+            androidx.compose.foundation.layout.Column(
+                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable(
+                        indication = null, // 👈 ripple 제거
+                        interactionSource = remember { MutableInteractionSource() }
+                    ) {
+                        if (isProfileEdit || isPoint || isMyPost || isMyLikesTab || isMyCommentsTab || isMyFundingTab || isMyConstractsTab) {
+                            navController.popBackStack()
                         }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
-                },
-                icon = {
-                    Icon(
-                        painter = painterResource(id = topLevelRoute.icon),
-                        contentDescription = topLevelRoute.name,
-                        modifier = Modifier.then(
-                            if (selected) {
-                                Modifier.size(40.dp)
-                            } else {
-                                Modifier.size(35.dp)
+                        navController.navigate(topLevelRoute.route) {
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = true
                             }
-                        )
-                    )
-                },
-                label = {
-                    Text(
-                        topLevelRoute.name,
-                        fontSize = if (selected) 8.sp else 10.sp
-                    )
-                },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = Dark_Navy_01,
-                    selectedTextColor = Dark_Navy_01,
-                    unselectedIconColor = Navy_02,
-                    unselectedTextColor = Navy_02,
-                    indicatorColor = White
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    }
+                    .padding(vertical = 6.dp)
+            ) {
+                Icon(
+                    painter = painterResource(id = topLevelRoute.icon),
+                    contentDescription = topLevelRoute.name,
+                    tint = if (selected) Dark_Navy_01 else Navy_02,
+                    modifier = Modifier.size(if (selected) 40.dp else 35.dp)
                 )
-            )
+                Text(
+                    text = topLevelRoute.name,
+                    fontSize = if (selected) 8.sp else 10.sp,
+                    color = if (selected) Dark_Navy_01 else Navy_02
+                )
+            }
         }
     }
 }
+
 
 @Composable
 fun shouldShowBottomBar(navController: NavHostController): Boolean {

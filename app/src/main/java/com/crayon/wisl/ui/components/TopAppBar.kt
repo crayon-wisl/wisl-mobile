@@ -3,27 +3,17 @@ package com.crayon.wisl.ui.components
 import android.annotation.SuppressLint
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -37,6 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -45,40 +36,84 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.toRoute
 import com.crayon.wisl.R
-import com.crayon.wisl.navigation.Alarm
-import com.crayon.wisl.navigation.CompanySignUp
-import com.crayon.wisl.navigation.ForgotPassword
-import com.crayon.wisl.navigation.Funding
-import com.crayon.wisl.navigation.Home
-import com.crayon.wisl.navigation.IdeaDetail
-import com.crayon.wisl.navigation.IdeaEdit
-import com.crayon.wisl.navigation.IdeaRegister
-import com.crayon.wisl.navigation.IdeaSearch
-import com.crayon.wisl.navigation.Login
-import com.crayon.wisl.navigation.MyComments
-import com.crayon.wisl.navigation.MyContracts
-import com.crayon.wisl.navigation.MyFunding
-import com.crayon.wisl.navigation.MyLikes
-import com.crayon.wisl.navigation.MyPost
-import com.crayon.wisl.navigation.Onboarding
-import com.crayon.wisl.navigation.Point
-import com.crayon.wisl.navigation.Profile
-import com.crayon.wisl.navigation.ProfileEdit
-import com.crayon.wisl.navigation.Proposal
-import com.crayon.wisl.navigation.ProposalDetail
-import com.crayon.wisl.navigation.ProposalOffer
-import com.crayon.wisl.navigation.ProposalRegister
-import com.crayon.wisl.navigation.SignUp
-import com.crayon.wisl.navigation.UpdatePassword
-import com.crayon.wisl.ui.screens.FundingScreen
+import com.crayon.wisl.navigation.*
+
 import com.crayon.wisl.ui.theme.Black
-import com.crayon.wisl.ui.theme.Dark_Navy_01
 import com.crayon.wisl.ui.theme.Gray_01
-import com.crayon.wisl.ui.theme.Light_Gray
 import com.crayon.wisl.ui.theme.Main_Navy
 import com.crayon.wisl.ui.theme.White
 
-// com.crayon.wisl.ui.components.CustomTopAppBar.kt
+/* ---------- 공용: Ripple 제거 컴포저블 ---------- */
+
+@Composable
+private fun NoRippleIconButton(
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    content: @Composable () -> Unit
+) {
+    val interaction = remember { MutableInteractionSource() }
+    Box(
+        modifier = Modifier
+            .size(40.dp) // IconButton 기본 사이즈 유사
+            .clip(RoundedCornerShape(999.dp))
+            .then(
+                if (enabled) {
+                    Modifier.clickable(
+                        interactionSource = interaction,
+                        indication = null,
+                        onClick = onClick
+                    )
+                } else {
+                    Modifier
+                }
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        content()
+    }
+}
+
+@Composable
+private fun NoRippleTextButton(
+    text: String,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+    fontSize: Int = 16,
+    enabledColor: Color = Main_Navy,
+    disabledColor: Color = Gray_01,
+    fontWeight: FontWeight = FontWeight.SemiBold,
+    horizontalPadding: Dp = 12.dp,
+    verticalPadding: Dp = 8.dp
+) {
+    val interaction = remember { MutableInteractionSource() }
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .then(
+                if (enabled) {
+                    Modifier.clickable(
+                        interactionSource = interaction,
+                        indication = null,
+                        onClick = onClick
+                    )
+                } else {
+                    Modifier
+                }
+            )
+            .padding(horizontal = horizontalPadding, vertical = verticalPadding),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            fontSize = fontSize.sp,
+            fontWeight = fontWeight,
+            color = if (enabled) enabledColor else disabledColor
+        )
+    }
+}
+
+/* ---------- TopAppBar ---------- */
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CustomTopAppBar(
@@ -98,7 +133,7 @@ fun CustomTopAppBar(
         },
         navigationIcon = {
             if (onBackClick != null) {
-                IconButton(onClick = onBackClick) {
+                NoRippleIconButton(onClick = onBackClick) {
                     Icon(
                         painter = painterResource(R.drawable.ic_back_btn),
                         contentDescription = "뒤로가기"
@@ -106,19 +141,20 @@ fun CustomTopAppBar(
                 }
             }
         },
-        actions = actions,
+        actions = actions, // 아래 TopBarActions에서 이미 ripple 제거 버전 사용
         colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
             containerColor = Color.White
         )
     )
 }
 
+/* ---------- TopBar 표시 여부 ---------- */
+
 @SuppressLint("RestrictedApi")
 @Composable
 fun shouldShowTopBar(navController: NavHostController): Boolean {
     val entry = navController.currentBackStackEntryAsState().value
     val dest = entry?.destination
-
     val hideRoutes = listOf(Login::class)
 
     val inHidden = dest?.hierarchy?.any { d ->
@@ -127,6 +163,8 @@ fun shouldShowTopBar(navController: NavHostController): Boolean {
 
     return !inHidden
 }
+
+/* ---------- TopBar 타이틀 ---------- */
 
 @SuppressLint("RestrictedApi")
 @Composable
@@ -137,9 +175,7 @@ fun getTopBarTitle(navController: NavHostController): String {
     return when {
         dest.hasRoute(Home::class) -> "홈"
         dest.hasRoute(Proposal::class) -> "기획안"
-        dest.hasRoute(ProposalDetail::class) -> {
-            backStackEntry?.toRoute<ProposalDetail>()?.title ?: "기획안 글"
-        }
+        dest.hasRoute(ProposalDetail::class) -> backStackEntry?.toRoute<ProposalDetail>()?.title ?: "기획안 글"
         dest.hasRoute(ProposalRegister::class) -> "기획안 등록"
         dest.hasRoute(ProposalOffer::class) -> {
             val r = backStackEntry?.toRoute<ProposalOffer>()
@@ -153,9 +189,7 @@ fun getTopBarTitle(navController: NavHostController): String {
         dest.hasRoute(IdeaSearch::class) -> "검색"
         dest.hasRoute(IdeaRegister::class) -> "아이디어 등록"
         dest.hasRoute(IdeaEdit::class) -> "아이디어 수정"
-        dest.hasRoute(IdeaDetail::class) -> {
-            backStackEntry?.toRoute<IdeaDetail>()?.title ?: "아이디어 글"
-        }
+        dest.hasRoute(IdeaDetail::class) -> backStackEntry?.toRoute<IdeaDetail>()?.title ?: "아이디어 글"
         dest.hasRoute(Alarm::class) -> "알림센터"
         dest.hasRoute(ProfileEdit::class) -> "프로필 수정"
         dest.hasRoute(Point::class) -> "포인트"
@@ -170,6 +204,8 @@ fun getTopBarTitle(navController: NavHostController): String {
     }
 }
 
+/* ---------- TopBar 액션 (ripple 제거 적용) ---------- */
+
 @Composable
 fun TopBarActions(
     navController: NavHostController,
@@ -182,65 +218,59 @@ fun TopBarActions(
     var showMenu by remember { mutableStateOf(false) }
 
     when {
+        // 등록 버튼 (아이디어 등록)
         dest?.hasRoute(IdeaRegister::class) == true -> {
-            // 등록 버튼
-            TextButton(
+            NoRippleTextButton(
+                text = "등록",
+                enabled = isRegisterEnabled,
                 onClick = onRegisterClick,
-                enabled = isRegisterEnabled
-            ) {
-                Text(
-                    text = "등록",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (isRegisterEnabled) Main_Navy else Gray_01
-                )
-            }
+                fontSize = 16
+            )
         }
 
+        // 수정 버튼 (아이디어 수정)
         dest?.hasRoute(IdeaEdit::class) == true -> {
-            TextButton(onClick = onEditClick, enabled = isEditEnabled) {
-                Text(
-                    text = "수정", fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
-                    color = if (isEditEnabled) Main_Navy else Gray_01
-                )
-            }
+            NoRippleTextButton(
+                text = "수정",
+                enabled = isEditEnabled,
+                onClick = onEditClick,
+                fontSize = 16
+            )
         }
 
+        // 홈: 검색/알림
         dest?.hasRoute(Home::class) == true -> {
-            IconButton(onClick = { navController.navigate(IdeaSearch) }) {
+            NoRippleIconButton(onClick = { navController.navigate(IdeaSearch) }) {
                 Icon(painterResource(R.drawable.ic_search), contentDescription = "검색")
             }
-            IconButton(onClick = { navController.navigate(Alarm) }) {
+            NoRippleIconButton(onClick = { navController.navigate(Alarm) }) {
                 Icon(painterResource(R.drawable.ic_alarm), contentDescription = "알림")
             }
         }
 
+        // 기획안 목록: 알림
         dest?.hasRoute(Proposal::class) == true -> {
-            IconButton(onClick = { navController.navigate(Alarm) }) {
+            NoRippleIconButton(onClick = { navController.navigate(Alarm) }) {
                 Icon(painterResource(R.drawable.ic_alarm), contentDescription = "알림")
             }
         }
 
+        // 기획안 등록: 등록 버튼 (사이즈만 다르게)
         dest?.hasRoute(ProposalRegister::class) == true -> {
-            // 등록 버튼
-            TextButton(
+            NoRippleTextButton(
+                text = "등록",
+                enabled = isRegisterEnabled,
                 onClick = onRegisterClick,
-                enabled = isRegisterEnabled
-            ) {
-                Text(
-                    text = "등록",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (isRegisterEnabled) Main_Navy else Gray_01
-                )
-            }
+                fontSize = 13
+            )
         }
 
+        // 프로필: 설정(메뉴) + 스위치(스위치는 원래 ripple 없음)
         dest?.hasRoute(Profile::class) == true -> {
             var isAlarmEnabled by remember { mutableStateOf(true) }
 
             Box {
-                IconButton(onClick = { showMenu = true }) {
+                NoRippleIconButton(onClick = { showMenu = true }) {
                     Icon(painterResource(R.drawable.ic_setting), contentDescription = "설정")
                 }
 
@@ -284,7 +314,6 @@ fun TopBarActions(
             }
         }
 
-        else -> { /* 다른 화면은 비움 */
-        }
+        else -> { /* no-op */ }
     }
 }

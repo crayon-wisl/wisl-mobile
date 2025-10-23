@@ -289,9 +289,18 @@ fun HomeScreen(
                                 )
                             }
 
-                            IconButton(
-                                onClick = onNavigateToIdeaRegister,
-                                modifier = Modifier.size(32.dp)
+                            val noRipple = remember { MutableInteractionSource() }
+
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .clickable(
+                                        interactionSource = noRipple,
+                                        indication = null,
+                                        onClick = onNavigateToIdeaRegister
+                                    ),
+                                contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     painter = painterResource(com.crayon.wisl.R.drawable.ic_plus),
