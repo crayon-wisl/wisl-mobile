@@ -47,8 +47,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -125,6 +129,16 @@ fun SignUpScreen(
     // 코루틴 스코프
     val coroutineScope = rememberCoroutineScope()
 
+    // 키보드 컨트롤러와 포커스 매니저
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+
+    // FocusRequester들
+    val verificationFocusRequester = remember { FocusRequester() }
+    val nicknameFocusRequester = remember { FocusRequester() }
+    val passwordFocusRequester = remember { FocusRequester() }
+    val passwordConfirmFocusRequester = remember { FocusRequester() }
+
     // 텍스트 선택 색상 커스터마이징
     val customTextSelectionColors = TextSelectionColors(
         handleColor = Main_Navy,
@@ -190,6 +204,55 @@ fun SignUpScreen(
             shakeOffset.animateTo(targetValue = 0f, animationSpec = tween(50))
         } else {
             showPasswordConfirmError = false
+        }
+    }
+
+    // 이메일 유효성 체크 후 키보드 내리기
+    LaunchedEffect(showRequestButton) {
+        if (showRequestButton && currentStep == 1) {
+            keyboardController?.hide()
+            focusManager.clearFocus()
+        }
+    }
+
+    // 인증번호 필드 포커스
+    LaunchedEffect(showVerificationField) {
+        if (showVerificationField) {
+            delay(100)
+            verificationFocusRequester.requestFocus()
+        }
+    }
+
+    // 닉네임 필드 포커스
+    LaunchedEffect(currentStep) {
+        if (currentStep == 2) {
+            delay(100)
+            nicknameFocusRequester.requestFocus()
+        }
+    }
+
+    // 비밀번호 필드 포커스
+    LaunchedEffect(showPasswordField) {
+        if (showPasswordField) {
+            delay(100)
+            passwordFocusRequester.requestFocus()
+        }
+    }
+
+    // 비밀번호 확인 필드 포커스
+    LaunchedEffect(showPasswordConfirmField) {
+        if (showPasswordConfirmField) {
+            delay(100)
+            passwordConfirmFocusRequester.requestFocus()
+        }
+    }
+
+    // 비밀번호 확인 완료 시 키보드 내리기
+    LaunchedEffect(isPasswordConfirmValid, showPasswordConfirmField) {
+        if (showPasswordConfirmField && isPasswordConfirmValid) {
+            delay(300) // 사용자가 입력을 완료할 시간을 줌
+            keyboardController?.hide()
+            focusManager.clearFocus()
         }
     }
 
@@ -272,17 +335,26 @@ fun SignUpScreen(
                         ) {
                             Column {
                                 Spacer(modifier = Modifier.height(16.dp))
-                                Button(
-                                    onClick = { showVerificationField = true },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(14.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = Main_Navy)
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(
+                                            color = Main_Navy,
+                                            shape = RoundedCornerShape(14.dp)
+                                        )
+                                        .clickable(
+                                            onClick = { showVerificationField = true },
+                                            indication = null,
+                                            interactionSource = remember { MutableInteractionSource() }
+                                        )
+                                        .padding(vertical = 16.dp),
+                                    contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         text = "인증번호 요청",
                                         fontSize = 16.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        modifier = Modifier.padding(vertical = 8.dp)
+                                        color = White
                                     )
                                 }
                             }
@@ -345,7 +417,9 @@ fun SignUpScreen(
                                                         color = Main_Navy,
                                                         fontSize = 18.sp
                                                     ),
-                                                    modifier = Modifier.fillMaxWidth(),
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .focusRequester(verificationFocusRequester),
                                                     enabled = !showNextButton,
                                                     cursorBrush = SolidColor(Main_Navy)
                                                 )
@@ -354,47 +428,52 @@ fun SignUpScreen(
                                             Spacer(modifier = Modifier.width(8.dp))
 
                                             if (!showNextButton) {
-                                                Button(
-                                                    onClick = {
-                                                        if (verificationCode == "12345") {
-                                                            showVerificationError = false
-                                                            showNextButton = true
-                                                        } else {
-                                                            showVerificationError = true
-                                                            coroutineScope.launch {
-                                                                shakeOffset.animateTo(
-                                                                    15f,
-                                                                    tween(50)
-                                                                )
-                                                                shakeOffset.animateTo(
-                                                                    -15f,
-                                                                    tween(50)
-                                                                )
-                                                                shakeOffset.animateTo(
-                                                                    10f,
-                                                                    tween(50)
-                                                                )
-                                                                shakeOffset.animateTo(
-                                                                    -10f,
-                                                                    tween(50)
-                                                                )
-                                                                shakeOffset.animateTo(0f, tween(50))
-                                                            }
-                                                        }
-                                                    },
-                                                    shape = RoundedCornerShape(6.dp),
-                                                    colors = ButtonDefaults.buttonColors(
-                                                        containerColor = Main_Navy
-                                                    ),
-                                                    contentPadding = PaddingValues(0.dp),
+                                                Box(
                                                     modifier = Modifier
                                                         .width(60.dp)
                                                         .height(40.dp)
+                                                        .background(
+                                                            color = Main_Navy,
+                                                            shape = RoundedCornerShape(6.dp)
+                                                        )
+                                                        .clickable(
+                                                            onClick = {
+                                                                if (verificationCode == "12345") {
+                                                                    showVerificationError = false
+                                                                    currentStep = 2
+                                                                } else {
+                                                                    showVerificationError = true
+                                                                    coroutineScope.launch {
+                                                                        shakeOffset.animateTo(
+                                                                            15f,
+                                                                            tween(50)
+                                                                        )
+                                                                        shakeOffset.animateTo(
+                                                                            -15f,
+                                                                            tween(50)
+                                                                        )
+                                                                        shakeOffset.animateTo(
+                                                                            10f,
+                                                                            tween(50)
+                                                                        )
+                                                                        shakeOffset.animateTo(
+                                                                            -10f,
+                                                                            tween(50)
+                                                                        )
+                                                                        shakeOffset.animateTo(0f, tween(50))
+                                                                    }
+                                                                }
+                                                            },
+                                                            indication = null,
+                                                            interactionSource = remember { MutableInteractionSource() }
+                                                        ),
+                                                    contentAlignment = Alignment.Center
                                                 ) {
                                                     Text(
                                                         text = "확인",
                                                         fontSize = 16.sp,
-                                                        fontWeight = FontWeight.Medium
+                                                        fontWeight = FontWeight.Medium,
+                                                        color = White
                                                     )
                                                 }
                                             }
@@ -405,18 +484,24 @@ fun SignUpScreen(
                                 Spacer(modifier = Modifier.height(8.dp))
 
                                 if (!showNextButton) {
-                                    Button(
-                                        onClick = {
-                                            verificationCode = ""
-                                            showVerificationError = false
-                                        },
-                                        shape = RoundedCornerShape(8.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = Main_Navy),
-                                        contentPadding = PaddingValues(0.dp),
+                                    Box(
                                         modifier = Modifier
                                             .width(112.dp)
                                             .height(36.dp)
                                             .align(Alignment.End)
+                                            .background(
+                                                color = Main_Navy,
+                                                shape = RoundedCornerShape(8.dp)
+                                            )
+                                            .clickable(
+                                                onClick = {
+                                                    verificationCode = ""
+                                                    showVerificationError = false
+                                                },
+                                                indication = null,
+                                                interactionSource = remember { MutableInteractionSource() }
+                                            ),
+                                        contentAlignment = Alignment.Center
                                     ) {
                                         Text(
                                             text = "인증번호 재요청",
@@ -481,11 +566,66 @@ fun SignUpScreen(
                                             color = Main_Navy,
                                             fontSize = 18.sp
                                         ),
-                                        modifier = Modifier.fillMaxWidth(),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .focusRequester(nicknameFocusRequester),
                                         enabled = !showPasswordField,
                                         cursorBrush = SolidColor(Main_Navy)
                                     )
                                 }
+                            }
+                        }
+
+                        // 닉네임 입력 후 다음 버튼
+                        if (!showPasswordField) {
+                            Spacer(modifier = Modifier.height(16.dp))
+
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(
+                                        color = Main_Navy,
+                                        shape = RoundedCornerShape(14.dp)
+                                    )
+                                    .clickable(
+                                        onClick = {
+                                            // 닉네임 유효성 검사
+                                            if (nickname.isEmpty() || !isNicknameValid) {
+                                                showNicknameError = true
+                                                coroutineScope.launch {
+                                                    shakeOffset.animateTo(15f, tween(50))
+                                                    shakeOffset.animateTo(-15f, tween(50))
+                                                    shakeOffset.animateTo(10f, tween(50))
+                                                    shakeOffset.animateTo(-10f, tween(50))
+                                                    shakeOffset.animateTo(0f, tween(50))
+                                                }
+                                            } else if (nickname == "ssafy") {
+                                                // 닉네임 중복 체크 (임시로 "ssafy" 체크)
+                                                showNicknameError = true
+                                                coroutineScope.launch {
+                                                    shakeOffset.animateTo(15f, tween(50))
+                                                    shakeOffset.animateTo(-15f, tween(50))
+                                                    shakeOffset.animateTo(10f, tween(50))
+                                                    shakeOffset.animateTo(-10f, tween(50))
+                                                    shakeOffset.animateTo(0f, tween(50))
+                                                }
+                                            } else {
+                                                showNicknameError = false
+                                                showPasswordField = true
+                                            }
+                                        },
+                                        indication = null,
+                                        interactionSource = remember { MutableInteractionSource() }
+                                    )
+                                    .padding(vertical = 16.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "다음",
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = White
+                                )
                             }
                         }
 
@@ -540,7 +680,9 @@ fun SignUpScreen(
                                                     color = Main_Navy,
                                                     fontSize = 18.sp
                                                 ),
-                                                modifier = Modifier.fillMaxWidth(),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .focusRequester(passwordFocusRequester),
                                                 visualTransformation = PasswordVisualTransformation(),
                                                 cursorBrush = SolidColor(Main_Navy)
                                             )
@@ -597,7 +739,9 @@ fun SignUpScreen(
                                                     color = Main_Navy,
                                                     fontSize = 18.sp
                                                 ),
-                                                modifier = Modifier.fillMaxWidth(),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .focusRequester(passwordConfirmFocusRequester),
                                                 visualTransformation = PasswordVisualTransformation(),
                                                 cursorBrush = SolidColor(Main_Navy)
                                             )
@@ -731,68 +875,32 @@ fun SignUpScreen(
                     }
                 }
 
-                // 하단 고정 버튼 영역
-                if ((currentStep == 1 && showNextButton) ||
-                    (currentStep == 2 && !showPasswordField)
-                ) {
-                    Button(
-                        onClick = {
-                            if (currentStep == 1) {
-                                currentStep = 2
-                            } else if (currentStep == 2) {
-                                coroutineScope.launch {
-                                    if (nickname.isEmpty() || !isNicknameValid) {
-                                        showNicknameError = true
-                                        shakeOffset.animateTo(15f, tween(50))
-                                        shakeOffset.animateTo(-15f, tween(50))
-                                        shakeOffset.animateTo(10f, tween(50))
-                                        shakeOffset.animateTo(-10f, tween(50))
-                                        shakeOffset.animateTo(0f, tween(50))
-                                    } else if (nickname == "ssafy") {
-                                        showNicknameError = true
-                                        shakeOffset.animateTo(15f, tween(50))
-                                        shakeOffset.animateTo(-15f, tween(50))
-                                        shakeOffset.animateTo(10f, tween(50))
-                                        shakeOffset.animateTo(-10f, tween(50))
-                                        shakeOffset.animateTo(0f, tween(50))
-                                    } else {
-                                        showNicknameError = false
-                                        showPasswordField = true
-                                    }
-                                }
-                            }
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 24.dp, vertical = 24.dp),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Main_Navy)
-                    ) {
-                        Text(
-                            text = "다음",
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.padding(vertical = 8.dp)
-                        )
-                    }
-                }
+                // 회원가입 버튼
                 if (showSignupButton && selectedAge != null) {
-                    Button(
-                        onClick = {
-                            // TODO: 회원가입 API 호출
-                            onNavigateToMain()
-                        },
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 24.dp, vertical = 24.dp),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Main_Navy)
+                            .padding(horizontal = 24.dp, vertical = 24.dp)
+                            .background(
+                                color = Main_Navy,
+                                shape = RoundedCornerShape(14.dp)
+                            )
+                            .clickable(
+                                onClick = {
+                                    // TODO: 회원가입 API 호출
+                                    onNavigateToMain()
+                                },
+                                indication = null,
+                                interactionSource = remember { MutableInteractionSource() }
+                            )
+                            .padding(vertical = 16.dp),
+                        contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = "회원가입",
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Medium,
-                            modifier = Modifier.padding(vertical = 8.dp)
+                            color = White
                         )
                     }
                 }

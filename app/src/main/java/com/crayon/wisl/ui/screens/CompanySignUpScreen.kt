@@ -9,6 +9,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,8 +45,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -70,6 +76,7 @@ fun CompanySignUpScreen(
     var companyName by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordConfirm by remember { mutableStateOf("") }
+    var businessNumber by remember { mutableStateOf("") }
 
     // 단계 관리 (1: 이메일 인증, 2: 기업명 및 비밀번호 입력)
     var currentStep by remember { mutableStateOf(1) }
@@ -85,6 +92,8 @@ fun CompanySignUpScreen(
     var showPasswordError by remember { mutableStateOf(false) }
     var showPasswordConfirmField by remember { mutableStateOf(false) }
     var showPasswordConfirmError by remember { mutableStateOf(false) }
+    var showBusinessNumberField by remember { mutableStateOf(false) }
+    var showBusinessNumberError by remember { mutableStateOf(false) }
     var showSignupButton by remember { mutableStateOf(false) }
 
     // 이메일 형식 검증
@@ -107,11 +116,27 @@ fun CompanySignUpScreen(
         passwordConfirm.isNotEmpty() && password == passwordConfirm
     }
 
+    // 사업자등록번호 유효성 검증 (000-00-00000 형식)
+    val isBusinessNumberValid = remember(businessNumber) {
+        businessNumber.matches(Regex("\\d{3}-\\d{2}-\\d{5}"))
+    }
+
     // 흔들림 애니메이션
     val shakeOffset = remember { Animatable(0f) }
 
     // 코루틴 스코프
     val coroutineScope = rememberCoroutineScope()
+
+    // 키보드 컨트롤러와 포커스 매니저
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+
+    // FocusRequester들
+    val verificationFocusRequester = remember { FocusRequester() }
+    val companyNameFocusRequester = remember { FocusRequester() }
+    val passwordFocusRequester = remember { FocusRequester() }
+    val passwordConfirmFocusRequester = remember { FocusRequester() }
+    val businessNumberFocusRequester = remember { FocusRequester() }
 
     // 텍스트 선택 색상 커스터마이징
     val customTextSelectionColors = TextSelectionColors(
@@ -178,7 +203,86 @@ fun CompanySignUpScreen(
             shakeOffset.animateTo(targetValue = 0f, animationSpec = tween(50))
         } else {
             showPasswordConfirmError = false
+            showBusinessNumberField = true
+        }
+    }
+
+    // 사업자등록번호가 변경될 때 에러 체크
+    LaunchedEffect(businessNumber) {
+        if (!showBusinessNumberField) return@LaunchedEffect
+
+        delay(500)
+        if (businessNumber.isNotEmpty() && !isBusinessNumberValid) {
+            showBusinessNumberError = true
+            showSignupButton = false
+            shakeOffset.animateTo(targetValue = 15f, animationSpec = tween(50))
+            shakeOffset.animateTo(targetValue = -15f, animationSpec = tween(50))
+            shakeOffset.animateTo(targetValue = 10f, animationSpec = tween(50))
+            shakeOffset.animateTo(targetValue = -10f, animationSpec = tween(50))
+            shakeOffset.animateTo(targetValue = 0f, animationSpec = tween(50))
+        } else if (isBusinessNumberValid) {
+            showBusinessNumberError = false
             showSignupButton = true
+        } else {
+            showBusinessNumberError = false
+            showSignupButton = false
+        }
+    }
+
+    // 이메일 유효성 체크 후 키보드 내리기
+    LaunchedEffect(showRequestButton) {
+        if (showRequestButton && currentStep == 1) {
+            keyboardController?.hide()
+            focusManager.clearFocus()
+        }
+    }
+
+    // 인증번호 필드 포커스
+    LaunchedEffect(showVerificationField) {
+        if (showVerificationField) {
+            delay(100)
+            verificationFocusRequester.requestFocus()
+        }
+    }
+
+    // 기업명 필드 포커스
+    LaunchedEffect(currentStep) {
+        if (currentStep == 2) {
+            delay(100)
+            companyNameFocusRequester.requestFocus()
+        }
+    }
+
+    // 비밀번호 필드 포커스
+    LaunchedEffect(showPasswordField) {
+        if (showPasswordField) {
+            delay(100)
+            passwordFocusRequester.requestFocus()
+        }
+    }
+
+    // 비밀번호 확인 필드 포커스
+    LaunchedEffect(showPasswordConfirmField) {
+        if (showPasswordConfirmField) {
+            delay(100)
+            passwordConfirmFocusRequester.requestFocus()
+        }
+    }
+
+    // 사업자등록번호 필드 포커스
+    LaunchedEffect(showBusinessNumberField) {
+        if (showBusinessNumberField) {
+            delay(100)
+            businessNumberFocusRequester.requestFocus()
+        }
+    }
+
+    // 사업자등록번호 유효성 체크 후 키보드 내리기
+    LaunchedEffect(isBusinessNumberValid, showBusinessNumberField) {
+        if (showBusinessNumberField && isBusinessNumberValid) {
+            delay(300)
+            keyboardController?.hide()
+            focusManager.clearFocus()
         }
     }
 
@@ -261,17 +365,26 @@ fun CompanySignUpScreen(
                         ) {
                             Column {
                                 Spacer(modifier = Modifier.height(16.dp))
-                                Button(
-                                    onClick = { showVerificationField = true },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(14.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = Main_Navy)
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(
+                                            color = Main_Navy,
+                                            shape = RoundedCornerShape(14.dp)
+                                        )
+                                        .clickable(
+                                            onClick = { showVerificationField = true },
+                                            indication = null,
+                                            interactionSource = remember { MutableInteractionSource() }
+                                        )
+                                        .padding(vertical = 16.dp),
+                                    contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         text = "인증번호 요청",
                                         fontSize = 16.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        modifier = Modifier.padding(vertical = 8.dp)
+                                        color = White
                                     )
                                 }
                             }
@@ -334,7 +447,9 @@ fun CompanySignUpScreen(
                                                         color = Main_Navy,
                                                         fontSize = 18.sp
                                                     ),
-                                                    modifier = Modifier.fillMaxWidth(),
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .focusRequester(verificationFocusRequester),
                                                     enabled = !showNextButton,
                                                     cursorBrush = SolidColor(Main_Navy)
                                                 )
@@ -343,35 +458,40 @@ fun CompanySignUpScreen(
                                             Spacer(modifier = Modifier.width(8.dp))
 
                                             if (!showNextButton) {
-                                                Button(
-                                                    onClick = {
-                                                        if (verificationCode == "12345") {
-                                                            showVerificationError = false
-                                                            showNextButton = true
-                                                        } else {
-                                                            showVerificationError = true
-                                                            coroutineScope.launch {
-                                                                shakeOffset.animateTo(15f, tween(50))
-                                                                shakeOffset.animateTo(-15f, tween(50))
-                                                                shakeOffset.animateTo(10f, tween(50))
-                                                                shakeOffset.animateTo(-10f, tween(50))
-                                                                shakeOffset.animateTo(0f, tween(50))
-                                                            }
-                                                        }
-                                                    },
-                                                    shape = RoundedCornerShape(6.dp),
-                                                    colors = ButtonDefaults.buttonColors(
-                                                        containerColor = Main_Navy
-                                                    ),
-                                                    contentPadding = PaddingValues(0.dp),
+                                                Box(
                                                     modifier = Modifier
                                                         .width(60.dp)
                                                         .height(40.dp)
+                                                        .background(
+                                                            color = Main_Navy,
+                                                            shape = RoundedCornerShape(6.dp)
+                                                        )
+                                                        .clickable(
+                                                            onClick = {
+                                                                if (verificationCode == "12345") {
+                                                                    showVerificationError = false
+                                                                    currentStep = 2
+                                                                } else {
+                                                                    showVerificationError = true
+                                                                    coroutineScope.launch {
+                                                                        shakeOffset.animateTo(15f, tween(50))
+                                                                        shakeOffset.animateTo(-15f, tween(50))
+                                                                        shakeOffset.animateTo(10f, tween(50))
+                                                                        shakeOffset.animateTo(-10f, tween(50))
+                                                                        shakeOffset.animateTo(0f, tween(50))
+                                                                    }
+                                                                }
+                                                            },
+                                                            indication = null,
+                                                            interactionSource = remember { MutableInteractionSource() }
+                                                        ),
+                                                    contentAlignment = Alignment.Center
                                                 ) {
                                                     Text(
                                                         text = "확인",
                                                         fontSize = 16.sp,
-                                                        fontWeight = FontWeight.Medium
+                                                        fontWeight = FontWeight.Medium,
+                                                        color = White
                                                     )
                                                 }
                                             }
@@ -382,18 +502,24 @@ fun CompanySignUpScreen(
                                 Spacer(modifier = Modifier.height(8.dp))
 
                                 if (!showNextButton) {
-                                    Button(
-                                        onClick = {
-                                            verificationCode = ""
-                                            showVerificationError = false
-                                        },
-                                        shape = RoundedCornerShape(8.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = Main_Navy),
-                                        contentPadding = PaddingValues(0.dp),
+                                    Box(
                                         modifier = Modifier
                                             .width(112.dp)
                                             .height(36.dp)
                                             .align(Alignment.End)
+                                            .background(
+                                                color = Main_Navy,
+                                                shape = RoundedCornerShape(8.dp)
+                                            )
+                                            .clickable(
+                                                onClick = {
+                                                    verificationCode = ""
+                                                    showVerificationError = false
+                                                },
+                                                indication = null,
+                                                interactionSource = remember { MutableInteractionSource() }
+                                            ),
+                                        contentAlignment = Alignment.Center
                                     ) {
                                         Text(
                                             text = "인증번호 재요청",
@@ -457,11 +583,56 @@ fun CompanySignUpScreen(
                                             color = Main_Navy,
                                             fontSize = 18.sp
                                         ),
-                                        modifier = Modifier.fillMaxWidth(),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .focusRequester(companyNameFocusRequester),
                                         enabled = !showPasswordField,
                                         cursorBrush = SolidColor(Main_Navy)
                                     )
                                 }
+                            }
+                        }
+
+                        // 기업명 입력 후 다음 버튼
+                        if (!showPasswordField) {
+                            Spacer(modifier = Modifier.height(16.dp))
+
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(
+                                        color = Main_Navy,
+                                        shape = RoundedCornerShape(14.dp)
+                                    )
+                                    .clickable(
+                                        onClick = {
+                                            // 기업명 유효성 검사
+                                            if (companyName.isEmpty() || !isCompanyNameValid) {
+                                                showCompanyNameError = true
+                                                coroutineScope.launch {
+                                                    shakeOffset.animateTo(15f, tween(50))
+                                                    shakeOffset.animateTo(-15f, tween(50))
+                                                    shakeOffset.animateTo(10f, tween(50))
+                                                    shakeOffset.animateTo(-10f, tween(50))
+                                                    shakeOffset.animateTo(0f, tween(50))
+                                                }
+                                            } else {
+                                                showCompanyNameError = false
+                                                showPasswordField = true
+                                            }
+                                        },
+                                        indication = null,
+                                        interactionSource = remember { MutableInteractionSource() }
+                                    )
+                                    .padding(vertical = 16.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "다음",
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = White
+                                )
                             }
                         }
 
@@ -516,7 +687,9 @@ fun CompanySignUpScreen(
                                                     color = Main_Navy,
                                                     fontSize = 18.sp
                                                 ),
-                                                modifier = Modifier.fillMaxWidth(),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .focusRequester(passwordFocusRequester),
                                                 visualTransformation = PasswordVisualTransformation(),
                                                 cursorBrush = SolidColor(Main_Navy)
                                             )
@@ -573,8 +746,78 @@ fun CompanySignUpScreen(
                                                     color = Main_Navy,
                                                     fontSize = 18.sp
                                                 ),
-                                                modifier = Modifier.fillMaxWidth(),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .focusRequester(passwordConfirmFocusRequester),
                                                 visualTransformation = PasswordVisualTransformation(),
+                                                cursorBrush = SolidColor(Main_Navy)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // 사업자등록번호 입력
+                        AnimatedVisibility(
+                            visible = showBusinessNumberField,
+                            enter = fadeIn() + expandVertically(),
+                            exit = fadeOut() + shrinkVertically()
+                        ) {
+                            Column {
+                                Spacer(modifier = Modifier.height(16.dp))
+
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .offset { IntOffset(shakeOffset.value.roundToInt(), 0) }
+                                        .shadow(
+                                            elevation = 8.dp,
+                                            shape = RoundedCornerShape(14.dp),
+                                            clip = false
+                                        )
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(64.dp)
+                                            .background(
+                                                color = Color.White,
+                                                shape = RoundedCornerShape(14.dp)
+                                            )
+                                            .border(
+                                                width = 1.5.dp,
+                                                color = if (showBusinessNumberError) Red else Main_Navy,
+                                                shape = RoundedCornerShape(14.dp)
+                                            )
+                                            .padding(horizontal = 16.dp, vertical = 6.dp)
+                                    ) {
+                                        Column {
+                                            Text(
+                                                text = if (showBusinessNumberError) "000-00-00000 형식으로 입력해주세요." else "사업자등록번호를 입력해주세요.",
+                                                color = if (showBusinessNumberError) Red else Gray_01,
+                                                fontWeight = FontWeight.Medium,
+                                                fontSize = 13.sp
+                                            )
+                                            BasicTextField(
+                                                value = businessNumber,
+                                                onValueChange = { newValue ->
+                                                    // 숫자와 하이픈만 허용, 자동 포맷팅
+                                                    val digits = newValue.filter { it.isDigit() }
+                                                    businessNumber = when {
+                                                        digits.length <= 3 -> digits
+                                                        digits.length <= 5 -> "${digits.substring(0, 3)}-${digits.substring(3)}"
+                                                        digits.length <= 10 -> "${digits.substring(0, 3)}-${digits.substring(3, 5)}-${digits.substring(5)}"
+                                                        else -> "${digits.substring(0, 3)}-${digits.substring(3, 5)}-${digits.substring(5, 10)}"
+                                                    }
+                                                },
+                                                textStyle = TextStyle(
+                                                    color = Main_Navy,
+                                                    fontSize = 18.sp
+                                                ),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .focusRequester(businessNumberFocusRequester),
                                                 cursorBrush = SolidColor(Main_Navy)
                                             )
                                         }
@@ -585,62 +828,32 @@ fun CompanySignUpScreen(
                     }
                 }
 
-                // 하단 고정 버튼 영역
-                if ((currentStep == 1 && showNextButton) ||
-                    (currentStep == 2 && !showPasswordField)
-                ) {
-                    Button(
-                        onClick = {
-                            if (currentStep == 1) {
-                                currentStep = 2
-                            } else if (currentStep == 2) {
-                                coroutineScope.launch {
-                                    if (companyName.isEmpty() || !isCompanyNameValid) {
-                                        showCompanyNameError = true
-                                        shakeOffset.animateTo(15f, tween(50))
-                                        shakeOffset.animateTo(-15f, tween(50))
-                                        shakeOffset.animateTo(10f, tween(50))
-                                        shakeOffset.animateTo(-10f, tween(50))
-                                        shakeOffset.animateTo(0f, tween(50))
-                                    } else {
-                                        showCompanyNameError = false
-                                        showPasswordField = true
-                                    }
-                                }
-                            }
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 24.dp, vertical = 24.dp),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Main_Navy)
-                    ) {
-                        Text(
-                            text = "다음",
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.padding(vertical = 8.dp)
-                        )
-                    }
-                }
-
+                // 회원가입 버튼
                 if (showSignupButton) {
-                    Button(
-                        onClick = {
-                            // TODO: 기업 회원가입 API 호출
-                            onNavigateToMain()
-                        },
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 24.dp, vertical = 24.dp),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Main_Navy)
+                            .padding(horizontal = 24.dp, vertical = 24.dp)
+                            .background(
+                                color = Main_Navy,
+                                shape = RoundedCornerShape(14.dp)
+                            )
+                            .clickable(
+                                onClick = {
+                                    // TODO: 기업 회원가입 API 호출
+                                    onNavigateToMain()
+                                },
+                                indication = null,
+                                interactionSource = remember { MutableInteractionSource() }
+                            )
+                            .padding(vertical = 16.dp),
+                        contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = "회원가입",
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Medium,
-                            modifier = Modifier.padding(vertical = 8.dp)
+                            color = White
                         )
                     }
                 }

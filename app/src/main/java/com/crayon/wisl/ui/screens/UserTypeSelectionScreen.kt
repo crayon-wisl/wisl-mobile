@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,14 +25,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.crayon.wisl.R
-import com.crayon.wisl.ui.components.CustomTopAppBar
-import com.crayon.wisl.ui.theme.Gray_01
 import com.crayon.wisl.ui.theme.Main_Navy
 import com.crayon.wisl.ui.theme.White
 
@@ -98,11 +93,10 @@ fun UserTypeSelectionScreen(
                                     shape = RoundedCornerShape(20.dp)
                                 )
                                 .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null
-                                ) {
-                                    selectedType = true
-                                },
+                                    onClick = { selectedType = true },
+                                    indication = null,
+                                    interactionSource = remember { MutableInteractionSource() }
+                                ),
                             contentAlignment = Alignment.Center
                         ) {
                             Column(
@@ -161,11 +155,10 @@ fun UserTypeSelectionScreen(
                                     shape = RoundedCornerShape(20.dp)
                                 )
                                 .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null
-                                ) {
-                                    selectedType = false
-                                },
+                                    onClick = { selectedType = false },
+                                    indication = null,
+                                    interactionSource = remember { MutableInteractionSource() }
+                                ),
                             contentAlignment = Alignment.Center
                         ) {
                             Column(
@@ -208,26 +201,34 @@ fun UserTypeSelectionScreen(
 
             // 다음 버튼
             if (selectedType != null) {
-                Button(
-                    onClick = {
-                        if (selectedType == true) {
-                            onGeneralUserSignUpClick()
-                        } else {
-                            onCompanyUserSignUpClick()
-                        }
-                    },
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .align(Alignment.BottomCenter)
-                        .padding(bottom = 24.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Main_Navy)
+                        .padding(bottom = 24.dp)
+                        .background(
+                            color = Main_Navy,
+                            shape = RoundedCornerShape(14.dp)
+                        )
+                        .clickable(
+                            onClick = {
+                                if (selectedType == true) {
+                                    onGeneralUserSignUpClick()
+                                } else {
+                                    onCompanyUserSignUpClick()
+                                }
+                            },
+                            indication = null,
+                            interactionSource = remember { MutableInteractionSource() }
+                        )
+                        .padding(vertical = 16.dp),
+                    contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = "다음",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Medium,
-                        modifier = Modifier.padding(vertical = 8.dp)
+                        color = White
                     )
                 }
             }
