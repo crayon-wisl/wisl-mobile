@@ -22,12 +22,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -290,27 +292,6 @@ fun HomeScreen(
                                     color = Dark_Navy_01
                                 )
                             }
-
-                            val noRipple = remember { MutableInteractionSource() }
-
-                            Box(
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .clickable(
-                                        interactionSource = noRipple,
-                                        indication = null,
-                                        onClick = onNavigateToIdeaRegister
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    painter = painterResource(com.crayon.wisl.R.drawable.ic_plus),
-                                    contentDescription = "추가",
-                                    tint = Color.Unspecified,
-                                    modifier = Modifier.size(28.dp)
-                                )
-                            }
                         }
 
                         Row(
@@ -470,8 +451,46 @@ fun HomeScreen(
                 Spacer(Modifier.height(24.dp))
             }
         }
+
+        FloatingAddButton(
+            onClick = onNavigateToIdeaRegister,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(16.dp)  // 화면 여백
+        )
     }
 }
+
+@Composable
+fun FloatingAddButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    size: Dp = 56.dp,       // 필요하면 48~60 사이로 조절
+    elevation: Dp = 8.dp    // 동일한 느낌의 그림자
+) {
+    val noRipple = remember { MutableInteractionSource() }
+
+    Box(
+        modifier = modifier
+            .size(size)
+            .shadow(elevation, CircleShape, clip = false)
+            .clip(CircleShape)
+            .background(Main_Navy)
+            .clickable(
+                interactionSource = noRipple,
+                indication = null
+            ) { onClick() },
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            painter = painterResource(com.crayon.wisl.R.drawable.ic_plus),
+            contentDescription = "추가",
+            tint = Color.White,
+            modifier = Modifier.size(28.dp) // 기존 헤더 버튼과 같은 아이콘 크기
+        )
+    }
+}
+
 
 @Composable
 private fun ChipPill(

@@ -1,7 +1,10 @@
 package com.crayon.wisl.ui.screens
 
+import android.os.Build
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -34,6 +37,7 @@ import com.crayon.wisl.viewmodel.DeleteAllAlarmsState
 import com.crayon.wisl.viewmodel.GetAlarmsState
 import com.crayon.wisl.viewmodel.MarkAsReadState
 
+@RequiresApi(Build.VERSION_CODES.O)
 @Composable
 fun AlarmScreen(
     viewModel: AlarmViewModel = hiltViewModel()
@@ -287,6 +291,7 @@ fun AlarmScreen(
     }
 }
 
+@RequiresApi(Build.VERSION_CODES.O)
 @Composable
 fun AlarmCard(
     item: AlarmItem,
@@ -405,12 +410,17 @@ fun AlarmCard(
             }
 
             Column {
+                val noRipple = remember { MutableInteractionSource() }
                 // X 버튼
-                IconButton(
-                    onClick = onDelete,
+                Box(
                     modifier = Modifier
                         .size(24.dp)
                         .align(Alignment.End)
+                        .clickable(
+                            interactionSource = noRipple,
+                            indication = null
+                        ) { onDelete() },
+                    contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
