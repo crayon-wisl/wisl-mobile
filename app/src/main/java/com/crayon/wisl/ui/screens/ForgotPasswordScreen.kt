@@ -9,6 +9,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,8 +46,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -100,6 +107,15 @@ fun ForgotPasswordScreen(
 
     // 코루틴 스코프
     val coroutineScope = rememberCoroutineScope()
+
+    // 키보드 컨트롤러
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+
+    // FocusRequester들
+    val verificationFocusRequester = remember { FocusRequester() }
+    val passwordFocusRequester = remember { FocusRequester() }
+    val passwordConfirmFocusRequester = remember { FocusRequester() }
 
     // 텍스트 선택 색상 커스터마이징
     val customTextSelectionColors = TextSelectionColors(
@@ -166,6 +182,46 @@ fun ForgotPasswordScreen(
         } else {
             showPasswordConfirmError = false
             showCompleteButton = true
+        }
+    }
+
+    // 인증번호 요청 버튼이 보일 때 키보드 내리기
+    LaunchedEffect(showRequestButton) {
+        if (showRequestButton) {
+            keyboardController?.hide()
+            focusManager.clearFocus()
+        }
+    }
+
+    // 인증번호 필드가 보일 때 포커스 주기
+    LaunchedEffect(showVerificationField) {
+        if (showVerificationField) {
+            delay(100) // 애니메이션 대기
+            verificationFocusRequester.requestFocus()
+        }
+    }
+
+    // 비밀번호 필드가 보일 때 포커스 주기
+    LaunchedEffect(showPasswordFields) {
+        if (showPasswordFields) {
+            delay(100) // 애니메이션 대기
+            passwordFocusRequester.requestFocus()
+        }
+    }
+
+    // 비밀번호 확인 필드가 보일 때 포커스 주기
+    LaunchedEffect(showPasswordConfirmField) {
+        if (showPasswordConfirmField) {
+            delay(100) // 애니메이션 대기
+            passwordConfirmFocusRequester.requestFocus()
+        }
+    }
+
+    // 완료 버튼이 보일 때 키보드 내리기
+    LaunchedEffect(showCompleteButton) {
+        if (showCompleteButton) {
+            keyboardController?.hide()
+            focusManager.clearFocus()
         }
     }
 
@@ -247,17 +303,26 @@ fun ForgotPasswordScreen(
                     ) {
                         Column {
                             Spacer(modifier = Modifier.height(16.dp))
-                            Button(
-                                onClick = { showVerificationField = true },
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(14.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Main_Navy)
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(
+                                        color = Main_Navy,
+                                        shape = RoundedCornerShape(14.dp)
+                                    )
+                                    .clickable(
+                                        onClick = { showVerificationField = true },
+                                        indication = null,
+                                        interactionSource = remember { MutableInteractionSource() }
+                                    )
+                                    .padding(vertical = 16.dp),
+                                contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     text = "인증번호 요청",
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.padding(vertical = 8.dp)
+                                    color = White
                                 )
                             }
                         }
@@ -320,7 +385,9 @@ fun ForgotPasswordScreen(
                                                     color = Main_Navy,
                                                     fontSize = 18.sp
                                                 ),
-                                                modifier = Modifier.fillMaxWidth(),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .focusRequester(verificationFocusRequester),
                                                 enabled = !showPasswordFields,
                                                 cursorBrush = SolidColor(Main_Navy)
                                             )
@@ -329,35 +396,40 @@ fun ForgotPasswordScreen(
                                         Spacer(modifier = Modifier.width(8.dp))
 
                                         if (!showPasswordFields) {
-                                            Button(
-                                                onClick = {
-                                                    if (verificationCode == "12345") {
-                                                        showVerificationError = false
-                                                        showPasswordFields = true
-                                                    } else {
-                                                        showVerificationError = true
-                                                        coroutineScope.launch {
-                                                            shakeOffset.animateTo(15f, tween(50))
-                                                            shakeOffset.animateTo(-15f, tween(50))
-                                                            shakeOffset.animateTo(10f, tween(50))
-                                                            shakeOffset.animateTo(-10f, tween(50))
-                                                            shakeOffset.animateTo(0f, tween(50))
-                                                        }
-                                                    }
-                                                },
-                                                shape = RoundedCornerShape(6.dp),
-                                                colors = ButtonDefaults.buttonColors(
-                                                    containerColor = Main_Navy
-                                                ),
-                                                contentPadding = PaddingValues(0.dp),
+                                            Box(
                                                 modifier = Modifier
                                                     .width(60.dp)
                                                     .height(40.dp)
+                                                    .background(
+                                                        color = Main_Navy,
+                                                        shape = RoundedCornerShape(6.dp)
+                                                    )
+                                                    .clickable(
+                                                        onClick = {
+                                                            if (verificationCode == "12345") {
+                                                                showVerificationError = false
+                                                                showPasswordFields = true
+                                                            } else {
+                                                                showVerificationError = true
+                                                                coroutineScope.launch {
+                                                                    shakeOffset.animateTo(15f, tween(50))
+                                                                    shakeOffset.animateTo(-15f, tween(50))
+                                                                    shakeOffset.animateTo(10f, tween(50))
+                                                                    shakeOffset.animateTo(-10f, tween(50))
+                                                                    shakeOffset.animateTo(0f, tween(50))
+                                                                }
+                                                            }
+                                                        },
+                                                        indication = null,
+                                                        interactionSource = remember { MutableInteractionSource() }
+                                                    ),
+                                                contentAlignment = Alignment.Center
                                             ) {
                                                 Text(
                                                     text = "확인",
                                                     fontSize = 16.sp,
-                                                    fontWeight = FontWeight.Medium
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = White
                                                 )
                                             }
                                         }
@@ -368,18 +440,24 @@ fun ForgotPasswordScreen(
                             Spacer(modifier = Modifier.height(8.dp))
 
                             if (!showPasswordFields) {
-                                Button(
-                                    onClick = {
-                                        verificationCode = ""
-                                        showVerificationError = false
-                                    },
-                                    shape = RoundedCornerShape(8.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = Main_Navy),
-                                    contentPadding = PaddingValues(0.dp),
+                                Box(
                                     modifier = Modifier
                                         .width(112.dp)
                                         .height(36.dp)
                                         .align(Alignment.End)
+                                        .background(
+                                            color = Main_Navy,
+                                            shape = RoundedCornerShape(8.dp)
+                                        )
+                                        .clickable(
+                                            onClick = {
+                                                verificationCode = ""
+                                                showVerificationError = false
+                                            },
+                                            indication = null,
+                                            interactionSource = remember { MutableInteractionSource() }
+                                        ),
+                                    contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         text = "인증번호 재요청",
@@ -444,7 +522,9 @@ fun ForgotPasswordScreen(
                                                 color = Main_Navy,
                                                 fontSize = 18.sp
                                             ),
-                                            modifier = Modifier.fillMaxWidth(),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .focusRequester(passwordFocusRequester),
                                             visualTransformation = PasswordVisualTransformation(),
                                             cursorBrush = SolidColor(Main_Navy)
                                         )
@@ -502,7 +582,9 @@ fun ForgotPasswordScreen(
                                                 color = Main_Navy,
                                                 fontSize = 18.sp
                                             ),
-                                            modifier = Modifier.fillMaxWidth(),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .focusRequester(passwordConfirmFocusRequester),
                                             visualTransformation = PasswordVisualTransformation(),
                                             cursorBrush = SolidColor(Main_Navy)
                                         )
@@ -515,22 +597,30 @@ fun ForgotPasswordScreen(
 
                 // 하단 완료 버튼
                 if (showCompleteButton) {
-                    Button(
-                        onClick = {
-                            // TODO: 비밀번호 재설정 API 호출
-                            onBackPressedCallback()
-                        },
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 24.dp, vertical = 24.dp),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Main_Navy)
+                            .padding(horizontal = 24.dp, vertical = 24.dp)
+                            .background(
+                                color = Main_Navy,
+                                shape = RoundedCornerShape(14.dp)
+                            )
+                            .clickable(
+                                onClick = {
+                                    // TODO: 비밀번호 재설정 API 호출
+                                    onBackPressedCallback()
+                                },
+                                indication = null,
+                                interactionSource = remember { MutableInteractionSource() }
+                            )
+                            .padding(vertical = 16.dp),
+                        contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = "완료",
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Medium,
-                            modifier = Modifier.padding(vertical = 8.dp)
+                            color = White
                         )
                     }
                 }

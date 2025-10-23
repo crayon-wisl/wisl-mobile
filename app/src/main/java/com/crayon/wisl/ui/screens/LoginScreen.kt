@@ -6,6 +6,8 @@ import com.crayon.wisl.R
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -122,29 +124,33 @@ fun LoginScreen(
         Spacer(modifier = Modifier.height(32.dp))
 
         // 로그인 버튼
-        Button(
-            onClick = {
-                // 이메일과 비밀번호 형식 검증
-                val emailValid =
-                    email.isNotEmpty() && email.matches(Regex("[a-zA-Z0-9._-]+@[a-z]+\\.+[a-z]+"))
-                val passwordValid = password.length >= 8
-
-                showEmailError = !emailValid
-                showPasswordError = !passwordValid
-
-                // 둘 다 유효할 때만 로그인 진행
-                if (emailValid && passwordValid) {
-                    viewModel.signInWithEmail(email, password)
-                    onLoginSuccess()
-                }
-            },
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp),
-            shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Main_Navy
-            )
+                .height(56.dp)
+                .background(
+                    color = Main_Navy,
+                    shape = RoundedCornerShape(14.dp)
+                )
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null
+                ) {
+                    // 이메일과 비밀번호 형식 검증
+                    val emailValid =
+                        email.isNotEmpty() && email.matches(Regex("[a-zA-Z0-9._-]+@[a-z]+\\.+[a-z]+"))
+                    val passwordValid = password.length >= 8
+
+                    showEmailError = !emailValid
+                    showPasswordError = !passwordValid
+
+                    // 둘 다 유효할 때만 로그인 진행
+                    if (emailValid && passwordValid) {
+                        viewModel.signInWithEmail(email, password)
+                        onLoginSuccess()
+                    }
+                },
+            contentAlignment = Alignment.Center
         ) {
             Text(
                 text = "로그인",
@@ -161,21 +167,35 @@ fun LoginScreen(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            TextButton(onClick = onNavigateToForgotPassword) {
-                Text(
-                    text = "비밀번호 찾기",
-                    color = Gray_01,
-                    fontSize = 14.sp
-                )
-            }
+            // 비밀번호 찾기 - clickable로 변경
+            Text(
+                text = "비밀번호 찾기",
+                color = Gray_01,
+                fontSize = 14.sp,
+                modifier = Modifier
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) {
+                        onNavigateToForgotPassword()
+                    }
+                    .padding(8.dp)
+            )
 
-            TextButton(onClick = onNavigateToSignUp) {
-                Text(
-                    text = "회원가입",
-                    color = Gray_01,
-                    fontSize = 14.sp
-                )
-            }
+            // 회원가입 - clickable로 변경
+            Text(
+                text = "회원가입",
+                color = Gray_01,
+                fontSize = 14.sp,
+                modifier = Modifier
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) {
+                        onNavigateToSignUp()
+                    }
+                    .padding(8.dp)
+            )
         }
 
         Spacer(modifier = Modifier.height(40.dp))
@@ -210,49 +230,53 @@ fun LoginScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             // Google 로그인
-            IconButton(
-                onClick = {
-                    if (!isLoading) {  // 로딩 중이 아닐 때만 실행
-                        activity?.let { viewModel.signInWithGoogle(it) }
+            Image(
+                painter = painterResource(id = R.drawable.ic_google_logo),
+                contentDescription = "Google Login",
+                modifier = Modifier
+                    .size(48.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        enabled = !isLoading
+                    ) {
+                        if (!isLoading) {
+                            activity?.let { viewModel.signInWithGoogle(it) }
+                        }
                     }
-                },
-                enabled = !isLoading,
-                modifier = Modifier.size(56.dp)
-            ) {
-                Image(
-                    painter = painterResource(id = R.drawable.ic_google_logo),
-                    contentDescription = "Google Login",
-                    modifier = Modifier.size(48.dp)
-                )
-            }
+            )
 
             Spacer(modifier = Modifier.width(32.dp))
 
             // Kakao 로그인
-            IconButton(
-                onClick = { /* Kakao 로그인 */ },
-                modifier = Modifier.size(56.dp)
-            ) {
-                Image(
-                    painter = painterResource(id = R.drawable.ic_kakao_logo),
-                    contentDescription = "Kakao Login",
-                    modifier = Modifier.size(48.dp)
-                )
-            }
+            Image(
+                painter = painterResource(id = R.drawable.ic_kakao_logo),
+                contentDescription = "Kakao Login",
+                modifier = Modifier
+                    .size(48.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) {
+                        /* Kakao 로그인 */
+                    }
+            )
 
             Spacer(modifier = Modifier.width(32.dp))
 
             // Naver 로그인
-            IconButton(
-                onClick = { /* Naver 로그인 */ },
-                modifier = Modifier.size(56.dp)
-            ) {
-                Image(
-                    painter = painterResource(id = R.drawable.ic_naver_logo),
-                    contentDescription = "Naver Login",
-                    modifier = Modifier.size(48.dp)
-                )
-            }
+            Image(
+                painter = painterResource(id = R.drawable.ic_naver_logo),
+                contentDescription = "Naver Login",
+                modifier = Modifier
+                    .size(48.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) {
+                        /* Naver 로그인 */
+                    }
+            )
         }
 
         Spacer(modifier = Modifier.height(40.dp))
