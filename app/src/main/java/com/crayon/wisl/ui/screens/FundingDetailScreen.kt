@@ -3,7 +3,9 @@ package com.crayon.wisl.ui.screens
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -34,6 +36,7 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
@@ -118,11 +121,12 @@ fun sampleFundingDetail() = FundingDetail(
 fun FundingDetailScreen(
     detail: FundingDetail,
     onBack: () -> Unit = {},
-    onSupportClick: () -> Unit = {}
+    onSupportClick: (RewardSelection) -> Unit = {}
 ) {
     var tabIndex by remember { mutableStateOf(0) }
     var showSheet by remember { mutableStateOf(false) }
-
+    var selectedRewardId by remember { mutableStateOf<String?>(null) }
+    var selectedQty by remember { mutableStateOf(1) }
     // 문의 입력창(오버레이) 상태
     var composerOpen by remember { mutableStateOf(false) }
     var composerText by remember { mutableStateOf("") }
@@ -132,6 +136,26 @@ fun FundingDetailScreen(
     val keyboardOpen = rememberKeyboardOpenState()
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    val rewardOptions = remember {
+        listOf(
+            RewardOption(
+                id = "donation",
+                title = "1,000원 +",
+                subtitle = "선물 없이 후원하기",
+                items = emptyList(),
+                price = 1_000,
+                selectedCount = 2
+            ),
+            RewardOption(
+                id = "set1",
+                title = "26,500원 +",
+                subtitle = "첫 번째 꾸러미",
+                items = listOf("둥근 티셔츠 (x1)", "둥근 스티커 (x1)"),
+                price = 26_500,
+                selectedCount = 332
+            ))
+    }
 
     LaunchedEffect(composerOpen) {
         if (!composerOpen) {
@@ -148,7 +172,10 @@ fun FundingDetailScreen(
         bottomBar = {
             DetailBottomBar(
                 buttonText = "후원하기",
-                onButtonClick = onSupportClick
+                onButtonClick =
+                {
+                    showSheet = true
+                }
             )
         }
     ) { inner ->
@@ -324,15 +351,26 @@ fun FundingDetailScreen(
 
     // 필요시 모달
     if (showSheet) {
-        ModalBottomSheet(
-            onDismissRequest = { showSheet = false },
-            sheetState = sheetState,
-            containerColor = White,
-            dragHandle = null,
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-        ) {
-            Spacer(Modifier.height(16.dp))
-        }
+        RewardSelectSheet(
+            options = rewardOptions,
+            selectedId = selectedRewardId,
+            qty = selectedQty,
+            onSelect = { id ->
+                if (selectedRewardId != id) selectedQty = 1
+                selectedRewardId = id
+            },
+            onQtyChange = { selectedQty = maxOf(1, it) },
+            onConfirm = {
+                val chosen = rewardOptions.first { it.id == selectedRewardId }
+                showSheet = false
+                onSupportClick(RewardSelection(chosen, selectedQty))
+            },
+            onClose = { showSheet = false },
+            onResetSelection = {
+                selectedRewardId = null
+                selectedQty = 1
+            }
+        )
     }
 }
 
@@ -1163,3 +1201,272 @@ private fun BottomAction(icon: Int, label: String) {
 private fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     Text(text = text, color = Color(0xFF474242), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = modifier)
 }
+
+/* ──────────────────────────────────────────────────────────────── */
+/*  바텀시트 탭 (재활용)                                                  */
+/* ──────────────────────────────────────────────────────────────── */
+
+// 리워드(선물) 옵션 모델
+data class RewardOption(
+    val id: String,
+    val title: String,
+    val subtitle: String?,
+    val items: List<String>,
+    val price: Int,
+    val selectedCount: Int = 0   // ← 이 줄 추가
+)
+
+
+// 바텀시트에서 선택한 결과
+data class RewardSelection(
+    val option: RewardOption,
+    val quantity: Int
+)
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun RewardSelectSheet(
+    options: List<RewardOption>,
+    selectedId: String?,
+    qty: Int,
+    onSelect: (String) -> Unit,
+    onQtyChange: (Int) -> Unit,
+    onConfirm: () -> Unit,
+    onClose: () -> Unit,
+    onResetSelection: () -> Unit,     // ← 닫힐 때 선택 초기화 콜백(부모에서 selected=null, qty=1)
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    // 열리면 항상 Expanded
+    LaunchedEffect(Unit) { sheetState.expand() }
+
+    // 드래그로 내려가 Hidden되면도 초기화 보장
+    LaunchedEffect(sheetState) {
+        snapshotFlow { sheetState.currentValue }.collect { value ->
+            if (value == SheetValue.Hidden) onResetSelection()
+        }
+    }
+
+    // 상태바 높이(dp)만큼 상단에서 멈추도록
+    val density = LocalDensity.current
+    val statusBarDp = with(density) {
+        WindowInsets.statusBarsIgnoringVisibility.getTop(this).toDp()
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = {
+            onResetSelection()   // 닫힐 때 선택 초기화
+            onClose()
+        },
+        sheetState = sheetState,
+        containerColor = Color.White,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        dragHandle = null      // 기본 일자 바 제거
+    ) {
+        // 전체 시트 높이를 "화면 - 상태바"로 제한
+        BoxWithConstraints(
+            Modifier
+                .fillMaxWidth()
+                .imePadding()
+        ) {
+            val allowedMax = (maxHeight - statusBarDp).coerceAtLeast(0.dp)
+
+            Column(
+                Modifier
+                    .heightIn(max = allowedMax)
+                    .fillMaxWidth()
+            ) {
+                // 상단 V자 핸들(아이콘 탭 시 닫기+초기화)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp).padding(bottom = 4.dp),
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_down_arrow),
+                        contentDescription = "접기",
+                        tint = Main_Navy,
+                        modifier = Modifier
+                            .size(46.dp)
+                            .offset(y = (-10).dp)
+                            .clickable {
+                                onResetSelection()
+                                onClose()
+                            }
+                    )
+                }
+
+                // 옵션 리스트(아이템이 적어도 스크롤 영역은 유지)
+                LazyColumn(
+                    modifier = Modifier
+                        .weight(1f, fill = true)
+                        .fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(bottom = 16.dp)
+                ) {
+                    items(options, key = { it.id }) { opt ->
+                        RewardOptionCard(          // ← 너가 가진 카드/스테퍼 컴포넌트
+                            option = opt,
+                            selected = (opt.id == selectedId),
+                            qty = qty,
+                            onSelect = {
+                                if (selectedId != opt.id) onQtyChange(1) // 다른 옵션 선택 시 수량 1로
+                                onSelect(opt.id)
+                            },
+                            onQtyChange = { onQtyChange(it.coerceAtLeast(1)) }
+                        )
+                        HorizontalDivider(Modifier.fillMaxWidth(), thickness = 1.dp)
+                    }
+                }
+
+                // 선택했을 때만 하단 CTA 노출
+                AnimatedVisibility(visible = selectedId != null) {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .background(Color.White)
+                            .navigationBarsPadding()
+                    ) {
+                        Button(
+                            onClick = onConfirm,
+                            modifier = Modifier
+                                .padding(horizontal = 16.dp, vertical = 12.dp)
+                                .fillMaxWidth(),
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Main_Navy,
+                                contentColor = White
+                            )
+                        ) {
+                            Text("후원하기", fontSize = 18.sp, fontWeight = FontWeight.Medium)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+
+
+
+@Composable
+private fun RewardOptionCard(
+    option: RewardOption,
+    selected: Boolean,
+    qty: Int,
+    onSelect: () -> Unit,
+    onQtyChange: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier
+            .fillMaxWidth()
+            .background(Color.White)
+            .clickable { onSelect() }
+            .padding(16.dp)
+    ) {
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Canvas(Modifier.size(18.dp).border(width = 1.dp, color = Main_Navy)) {
+                    drawCircle(
+                        color = if (selected) Main_Navy else White,
+                        radius = size.minDimension / 2
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        // ▼ 드롭다운 화살표
+                        Icon(
+                            painter = painterResource(R.drawable.ic_down_arrow_category),
+                            contentDescription = null,
+                            tint = Main_Navy,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+
+                        // 선택 개수
+                        Text(
+                            "${option.selectedCount}개 선택",
+                            color = Dark_Navy_01,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                    Text(option.title, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = Black)
+                    option.subtitle?.let {
+                        Spacer(Modifier.height(1.dp))
+                        Text(it, fontSize = 10.sp, color = Black)
+                    }
+                }
+            }
+            if (option.items.isNotEmpty()) {
+                Column(Modifier.padding(start = 28.dp)) {
+                    option.items.forEach {
+                        Text("• $it", fontSize = 13.sp, color = Color(0xFF666666))
+                    }
+                }
+            }
+        }
+
+        if (selected) {
+            QuantityStepperPill( // 아래 컴포넌트
+                value = qty,
+                onChange = onQtyChange,
+                modifier = Modifier.align(Alignment.BottomEnd)
+            )
+        }
+    }
+}
+
+@Composable
+private fun QuantityStepperPill(
+    value: Int,
+    onChange: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    min: Int = 1
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(22.dp),
+        tonalElevation = 2.dp,
+        shadowElevation = 6.dp,
+        color = Color(0xFFF6F7F9)       // 스샷과 유사한 연회색
+    ) {
+        Row(
+            Modifier
+                .defaultMinSize(minWidth = 112.dp, minHeight = 42.dp)
+                .padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                "−",
+                fontSize = 20.sp,
+                color = Color(0xFF6B6B6B),
+                modifier = Modifier
+                    .clickable { if (value > min) onChange(value - 1) }
+                    .padding(6.dp)
+            )
+            Text(
+                "$value",
+                fontSize = 18.sp,
+                color = Color(0xFF333333),
+                textAlign = TextAlign.Center,
+                modifier = Modifier.widthIn(min = 28.dp)
+            )
+            Text(
+                "+",
+                fontSize = 20.sp,
+                color = Main_Navy,
+                modifier = Modifier
+                    .clickable { onChange(value + 1) }
+                    .padding(6.dp)
+            )
+        }
+    }
+}
+
