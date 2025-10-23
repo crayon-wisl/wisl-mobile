@@ -206,14 +206,12 @@ fun HomeScreen(
                 item {
                     val lazyListState = rememberLazyListState()
 
-                    LaunchedEffect(
-                        lazyListState.firstVisibleItemIndex,
-                        lazyListState.firstVisibleItemScrollOffset
-                    ) {
-                        val itemWidth = 350f + 16f
+                    LaunchedEffect(lazyListState.firstVisibleItemIndex, lazyListState.firstVisibleItemScrollOffset) {
+                        val info = lazyListState.layoutInfo
+                        val viewportWidth = (info.viewportEndOffset - info.viewportStartOffset).toFloat()
                         val offset = lazyListState.firstVisibleItemScrollOffset.toFloat()
                         val visibleIndex = lazyListState.firstVisibleItemIndex
-                        currentPage = if (offset > itemWidth / 2) {
+                        currentPage = if (offset > viewportWidth / 2f) {
                             (visibleIndex + 1).coerceAtMost(popularPosts.size - 1)
                         } else {
                             visibleIndex
@@ -228,7 +226,8 @@ fun HomeScreen(
                         items(popularPosts) { post ->
                             PopularPostCard(
                                 post,
-                                onClick = { title -> onNavigateToIdeaDetail(title) }
+                                onClick = { title -> onNavigateToIdeaDetail(title) },
+                                modifier = Modifier.fillParentMaxWidth()
                             )
                         }
                     }
@@ -429,10 +428,14 @@ fun HomeScreen(
                                 label = option,
                                 selected = isSelected,
                                 onClick = {
-                                    selectedSortOrder = if (isSelected) null else option
+                                    if (!isSelected) {
+                                        selectedSortOrder = option   // 다른 항목만 선택 전환
+                                    }
+                                    // 이미 선택된 항목을 눌렀다면 아무 것도 하지 않음 → 해제 불가
                                 }
                             )
                         }
+
                     }
 
                     Spacer(modifier = Modifier.height(12.dp))
@@ -495,14 +498,14 @@ private fun ChipPill(
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Text(text, color = fg, style = MaterialTheme.typography.labelLarge)
-            if (icon) {
-                Icon(
-                    painter = painterResource(id = com.crayon.wisl.R.drawable.ic_filter),
-                    contentDescription = "필터",
-                    tint = fg,
-                    modifier = Modifier.size(14.dp)
-                )
-            }
+//            if (icon) {
+//                Icon(
+//                    painter = painterResource(id = com.crayon.wisl.R.drawable.ic_filter),
+//                    contentDescription = "필터",
+//                    tint = fg,
+//                    modifier = Modifier.size(14.dp)
+//                )
+//            }
         }
     }
 }
@@ -602,11 +605,11 @@ private fun SelectableMultiChip(
 @Composable
 fun PopularPostCard(
     post: PopularPost,
-    onClick: (String) -> Unit = {}
+    onClick: (String) -> Unit = {},
+    modifier: Modifier = Modifier
 ) {
     Card(
-        modifier = Modifier
-            .width(350.dp)
+        modifier = modifier
             .height(240.dp)
             .clickable { onClick(post.title) },
         shape = RoundedCornerShape(16.dp),
@@ -747,7 +750,8 @@ fun PopularPostCard(
                     onClick = { /* 홈·리뷰 */ },
                     colors = ButtonDefaults.buttonColors(containerColor = Main_Navy),
                     contentPadding = PaddingValues(horizontal = 16.dp),
-                    shape = RoundedCornerShape(20.dp)
+                    shape = RoundedCornerShape(20.dp),
+                    modifier = Modifier.height(36.dp)
                 ) {
                     Text(
                         text = post.category,
