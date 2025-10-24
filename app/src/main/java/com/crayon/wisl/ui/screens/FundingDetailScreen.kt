@@ -59,6 +59,7 @@ import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -121,12 +122,10 @@ fun sampleFundingDetail() = FundingDetail(
 fun FundingDetailScreen(
     detail: FundingDetail,
     onBack: () -> Unit = {},
-    onSupportClick: (RewardSelection) -> Unit = {}
+    onSupportClick: (List<RewardSelection>) -> Unit = {}
 ) {
     var tabIndex by remember { mutableStateOf(0) }
     var showSheet by remember { mutableStateOf(false) }
-    var selectedRewardId by remember { mutableStateOf<String?>(null) }
-    var selectedQty by remember { mutableStateOf(1) }
     // 문의 입력창(오버레이) 상태
     var composerOpen by remember { mutableStateOf(false) }
     var composerText by remember { mutableStateOf("") }
@@ -134,8 +133,8 @@ fun FundingDetailScreen(
     var composerPw by remember { mutableStateOf<String?>(null) }
     var showComposerPwDialog by remember { mutableStateOf(false) }
     val keyboardOpen = rememberKeyboardOpenState()
+    var selectedMap by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
 
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     val rewardOptions = remember {
         listOf(
@@ -353,23 +352,23 @@ fun FundingDetailScreen(
     if (showSheet) {
         RewardSelectSheet(
             options = rewardOptions,
-            selectedId = selectedRewardId,
-            qty = selectedQty,
-            onSelect = { id ->
-                if (selectedRewardId != id) selectedQty = 1
-                selectedRewardId = id
+            selectedMap = selectedMap,
+            onToggleSelect = { id ->
+                selectedMap = if (selectedMap.containsKey(id)) {
+                    selectedMap - id // 선택 해제
+                } else {
+                    selectedMap + (id to 1) // 새 선택
+                }
             },
-            onQtyChange = { selectedQty = maxOf(1, it) },
-            onConfirm = {
-                val chosen = rewardOptions.first { it.id == selectedRewardId }
+            onQtyChange = { id, qty ->
+                selectedMap = selectedMap.toMutableMap().apply { put(id, qty) }
+            },
+            onConfirm = { selections ->
                 showSheet = false
-                onSupportClick(RewardSelection(chosen, selectedQty))
+                onSupportClick(selections)
             },
             onClose = { showSheet = false },
-            onResetSelection = {
-                selectedRewardId = null
-                selectedQty = 1
-            }
+            onResetSelection = { selectedMap = emptyMap() }
         )
     }
 }
@@ -717,115 +716,6 @@ private fun UpdateItem(up: UpdatePost) {
 /* ──────────────────────────────────────────────────────────────── */
 
 @Composable
-private fun InquirySection(
-    list: List<Inquiry>,
-    onReplyClick: (Inquiry) -> Unit = {},
-    onMenuClick: (Inquiry) -> Unit = {},
-    onSend: (text: String, isSecret: Boolean, password4: String?) -> Unit = { _,_,_ -> },
-    drawOverlayInside: Boolean = true,
-    onRequestOpenComposer: () -> Unit = {},
-    onRequestCloseComposer: () -> Unit = {}
-) {
-    var composerOpen by remember { mutableStateOf(false) }
-    var text by remember { mutableStateOf("") }
-    var composerSecret by remember { mutableStateOf(false) }
-    var composerPw by remember { mutableStateOf<String?>(null) }
-    var showComposerPwDialog by remember { mutableStateOf(false) }
-    var needPwFor by remember { mutableStateOf<Inquiry?>(null) }
-    val unlocked = remember { mutableStateMapOf<String, Boolean>() }
-
-    val composerBottomSpace = if (composerOpen) 88.dp else 16.dp
-
-    Box(Modifier.fillMaxSize()) {
-
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = 12.dp, bottom = composerBottomSpace)
-        ) {
-            items(list, key = { it.id }) { q ->
-                val canRead = !q.isSecret || unlocked[q.id] == true
-                InquiryItem(
-                    item = q,
-                    canRead = canRead,
-                    onSecretClick = { if (q.isSecret && !canRead) needPwFor = q },
-                    onMenuClick = { onMenuClick(q) },
-                    onReplyClick = { onReplyClick(q) }
-                )
-                Spacer(Modifier.height(8.dp))
-                HorizontalDivider(color = Color(0xFFF4F4F4), modifier = Modifier.height(1.dp).fillMaxWidth())
-                Spacer(Modifier.height(20.dp))
-            }
-        }
-
-        if (drawOverlayInside) {
-            if (composerOpen) {
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .clickable(
-                            indication = null,
-                            interactionSource = remember { MutableInteractionSource() }
-                        ) { composerOpen = false }
-                )
-            }
-            if (composerOpen) {
-                InquiryComposerBar(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
-                        .imePadding(),
-                    text = text,
-                    onTextChange = { text = it },
-                    secret = composerSecret,
-                    onLockClick = {
-                        if (composerSecret) { composerSecret = false; composerPw = null }
-                        else { showComposerPwDialog = true }
-                    },
-                    onSend = {
-                        if (text.isNotBlank()) {
-                            onSend(text.trim(), composerSecret, composerPw)
-                            text = ""; composerSecret = false; composerPw = null; composerOpen = false
-                        }
-                    }
-                )
-            }
-            if (!composerOpen) {
-                androidx.compose.material3.FloatingActionButton(
-                    onClick = { composerOpen = true },
-                    containerColor = Main_Navy,
-                    contentColor = White,
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp, 20.dp)
-                ) {
-                    Icon(painterResource(R.drawable.ic_send), contentDescription = "문의 작성")
-                }
-            }
-        }
-    }
-
-    if (needPwFor != null) {
-        PasswordDialog(
-            onDismiss = { needPwFor = null },
-            onConfirm = { typed ->
-                val target = needPwFor!!
-                if (target.password4 != null && typed == target.password4) {
-                    unlocked[target.id] = true
-                    needPwFor = null
-                }
-            }
-        )
-    }
-    if (showComposerPwDialog) {
-        SetPasswordDialog(
-            onDismiss = { showComposerPwDialog = false },
-            onConfirm = { typed ->
-                composerPw = typed; composerSecret = true; showComposerPwDialog = false
-            }
-        )
-    }
-}
-
-@Composable
 private fun InquiryItem(
     item: Inquiry,
     canRead: Boolean,
@@ -1092,36 +982,6 @@ private fun InquiryComposerBar(
 }
 
 @Composable
-private fun PasswordDialog(
-    onDismiss: () -> Unit,
-    onConfirm: (String) -> Unit
-) {
-    var typed by remember { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(onClick = { if (typed.length == 4) onConfirm(typed) }) { Text("확인", color = Main_Navy) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("취소") } },
-        title = { Text("비밀글 보기") },
-        text = {
-            Column {
-                Text("비밀번호 4자리를 입력하세요.")
-                Spacer(Modifier.height(8.dp))
-                androidx.compose.material3.OutlinedTextField(
-                    value = typed,
-                    onValueChange = { if (it.length <= 4 && it.all(Char::isDigit)) typed = it },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                    trailingIcon = { Icon(painterResource(R.drawable.ic_lock_filled), null, tint = Main_Navy) }
-                )
-            }
-        }
-    )
-}
-
-@Composable
 private fun SetPasswordDialog(
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit
@@ -1207,15 +1067,15 @@ private fun SectionLabel(text: String, modifier: Modifier = Modifier) {
 /* ──────────────────────────────────────────────────────────────── */
 
 // 리워드(선물) 옵션 모델
+// 리워드(선물) 옵션 모델
 data class RewardOption(
     val id: String,
     val title: String,
     val subtitle: String?,
     val items: List<String>,
     val price: Int,
-    val selectedCount: Int = 0   // ← 이 줄 추가
+    val selectedCount: Int = 0
 )
-
 
 // 바텀시트에서 선택한 결과
 data class RewardSelection(
@@ -1227,27 +1087,23 @@ data class RewardSelection(
 @Composable
 fun RewardSelectSheet(
     options: List<RewardOption>,
-    selectedId: String?,
-    qty: Int,
-    onSelect: (String) -> Unit,
-    onQtyChange: (Int) -> Unit,
-    onConfirm: () -> Unit,
+    selectedMap: Map<String, Int>,  // ✅ 여러 개 선택
+    onToggleSelect: (String) -> Unit,
+    onQtyChange: (String, Int) -> Unit,
+    onConfirm: (List<RewardSelection>) -> Unit,
     onClose: () -> Unit,
-    onResetSelection: () -> Unit,     // ← 닫힐 때 선택 초기화 콜백(부모에서 selected=null, qty=1)
+    onResetSelection: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
-    // 열리면 항상 Expanded
     LaunchedEffect(Unit) { sheetState.expand() }
 
-    // 드래그로 내려가 Hidden되면도 초기화 보장
+    // 드래그로 닫힐 때 초기화
     LaunchedEffect(sheetState) {
         snapshotFlow { sheetState.currentValue }.collect { value ->
             if (value == SheetValue.Hidden) onResetSelection()
         }
     }
 
-    // 상태바 높이(dp)만큼 상단에서 멈추도록
     val density = LocalDensity.current
     val statusBarDp = with(density) {
         WindowInsets.statusBarsIgnoringVisibility.getTop(this).toDp()
@@ -1255,15 +1111,14 @@ fun RewardSelectSheet(
 
     ModalBottomSheet(
         onDismissRequest = {
-            onResetSelection()   // 닫힐 때 선택 초기화
+            onResetSelection()
             onClose()
         },
         sheetState = sheetState,
         containerColor = Color.White,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        dragHandle = null      // 기본 일자 바 제거
+        dragHandle = null
     ) {
-        // 전체 시트 높이를 "화면 - 상태바"로 제한
         BoxWithConstraints(
             Modifier
                 .fillMaxWidth()
@@ -1276,52 +1131,56 @@ fun RewardSelectSheet(
                     .heightIn(max = allowedMax)
                     .fillMaxWidth()
             ) {
-                // 상단 V자 핸들(아이콘 탭 시 닫기+초기화)
+                // 상단 핸들
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp).padding(bottom = 4.dp),
+                        .padding(horizontal = 20.dp)
+                        .padding(bottom = 4.dp),
                     contentAlignment = Alignment.TopCenter
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_down_arrow),
-                        contentDescription = "접기",
+                        contentDescription = "닫기",
                         tint = Main_Navy,
                         modifier = Modifier
                             .size(46.dp)
                             .offset(y = (-10).dp)
-                            .clickable {
+                            .clickable(
+                                indication = null, // 리플 제거
+                                interactionSource = remember { MutableInteractionSource() }
+                            ) {
                                 onResetSelection()
                                 onClose()
                             }
                     )
                 }
 
-                // 옵션 리스트(아이템이 적어도 스크롤 영역은 유지)
+                // 옵션 리스트
                 LazyColumn(
                     modifier = Modifier
-                        .weight(1f, fill = true)
+                        .weight(1f)
                         .fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
                     contentPadding = PaddingValues(bottom = 16.dp)
                 ) {
                     items(options, key = { it.id }) { opt ->
-                        RewardOptionCard(          // ← 너가 가진 카드/스테퍼 컴포넌트
+                        val selectedQty = selectedMap[opt.id] ?: 0
+                        val selected = selectedQty > 0
+
+                        RewardOptionCard(
                             option = opt,
-                            selected = (opt.id == selectedId),
-                            qty = qty,
-                            onSelect = {
-                                if (selectedId != opt.id) onQtyChange(1) // 다른 옵션 선택 시 수량 1로
-                                onSelect(opt.id)
-                            },
-                            onQtyChange = { onQtyChange(it.coerceAtLeast(1)) }
+                            selected = selected,
+                            qty = selectedQty.coerceAtLeast(1),
+                            onSelect = { onToggleSelect(opt.id) },
+                            onQtyChange = { onQtyChange(opt.id, it.coerceAtLeast(1)) }
                         )
+
                         HorizontalDivider(Modifier.fillMaxWidth(), thickness = 1.dp)
                     }
                 }
 
-                // 선택했을 때만 하단 CTA 노출
-                AnimatedVisibility(visible = selectedId != null) {
+                // 하단 CTA (선택 항목 있을 때만 노출)
+                AnimatedVisibility(visible = selectedMap.isNotEmpty()) {
                     Column(
                         Modifier
                             .fillMaxWidth()
@@ -1329,7 +1188,14 @@ fun RewardSelectSheet(
                             .navigationBarsPadding()
                     ) {
                         Button(
-                            onClick = onConfirm,
+                            onClick = {
+                                val selectedList = options.mapNotNull { opt ->
+                                    selectedMap[opt.id]?.let { qty ->
+                                        RewardSelection(opt, qty)
+                                    }
+                                }
+                                onConfirm(selectedList)
+                            },
                             modifier = Modifier
                                 .padding(horizontal = 16.dp, vertical = 12.dp)
                                 .fillMaxWidth(),
@@ -1352,6 +1218,8 @@ fun RewardSelectSheet(
 
 
 
+
+
 @Composable
 private fun RewardOptionCard(
     option: RewardOption,
@@ -1365,18 +1233,22 @@ private fun RewardOptionCard(
         modifier
             .fillMaxWidth()
             .background(Color.White)
-            .clickable { onSelect() }
+            .clickable(
+                indication = null, //  리플 제거
+                interactionSource = remember { MutableInteractionSource() }
+            ) { onSelect() }
             .padding(16.dp)
     ) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Canvas(Modifier.size(18.dp).border(width = 1.dp, color = Main_Navy)) {
+                Canvas(Modifier.size(18.dp).border(width = 1.dp, color = Main_Navy, CircleShape).clip(
+                    CircleShape)) {
                     drawCircle(
                         color = if (selected) Main_Navy else White,
                         radius = size.minDimension / 2
                     )
                 }
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         // ▼ 드롭다운 화살표
@@ -1393,20 +1265,52 @@ private fun RewardOptionCard(
                             "${option.selectedCount}개 선택",
                             color = Dark_Navy_01,
                             fontSize = 10.sp,
-                            fontWeight = FontWeight.Medium
+                            fontWeight = FontWeight.Medium,
+                            style = TextStyle(
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                lineHeight = 18.sp,
+                                lineHeightStyle = LineHeightStyle(
+                                    alignment = LineHeightStyle.Alignment.Center,
+                                    trim = LineHeightStyle.Trim.Both
+                                )
+                            )
                         )
                     }
-                    Text(option.title, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = Black)
+                    Text(option.title, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = Black,
+                        style = TextStyle(
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            lineHeight = 18.sp,
+                            lineHeightStyle = LineHeightStyle(
+                                alignment = LineHeightStyle.Alignment.Center,
+                                trim = LineHeightStyle.Trim.Both
+                            )
+                        ))
                     option.subtitle?.let {
                         Spacer(Modifier.height(1.dp))
-                        Text(it, fontSize = 10.sp, color = Black)
+                        Text(it, fontSize = 10.sp, color = Black, fontWeight = FontWeight.SemiBold,
+                            style = TextStyle(
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                lineHeight = 18.sp,
+                                lineHeightStyle = LineHeightStyle(
+                                    alignment = LineHeightStyle.Alignment.Center,
+                                    trim = LineHeightStyle.Trim.Both
+                                )
+                            ))
                     }
                 }
             }
             if (option.items.isNotEmpty()) {
                 Column(Modifier.padding(start = 28.dp)) {
                     option.items.forEach {
-                        Text("• $it", fontSize = 13.sp, color = Color(0xFF666666))
+                        Text("• $it", fontSize = 10.sp, color = Gray_01, fontWeight = FontWeight.SemiBold,
+                            style = TextStyle(
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                lineHeight = 15.sp,
+                                lineHeightStyle = LineHeightStyle(
+                                    alignment = LineHeightStyle.Alignment.Center,
+                                    trim = LineHeightStyle.Trim.Both
+                                )
+                            ))
                     }
                 }
             }
@@ -1431,39 +1335,48 @@ private fun QuantityStepperPill(
 ) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(9.dp),
         tonalElevation = 2.dp,
         shadowElevation = 6.dp,
-        color = Color(0xFFF6F7F9)       // 스샷과 유사한 연회색
+        color = LLightGray       // 스샷과 유사한 연회색
     ) {
         Row(
             Modifier
-                .defaultMinSize(minWidth = 112.dp, minHeight = 42.dp)
-                .padding(horizontal = 14.dp),
+                .defaultMinSize(minWidth = 71.dp, minHeight = 28.dp)
+                .padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
                 "−",
-                fontSize = 20.sp,
-                color = Color(0xFF6B6B6B),
+                fontSize = 13.sp,
+                color = Gray_01,
+                fontWeight = FontWeight.SemiBold,
                 modifier = Modifier
-                    .clickable { if (value > min) onChange(value - 1) }
+                    .clickable (
+                        indication = null, // 🔹 리플 제거
+                        interactionSource = remember { MutableInteractionSource() }
+                    ){ if (value > min) onChange(value - 1) }
                     .padding(6.dp)
             )
             Text(
                 "$value",
-                fontSize = 18.sp,
-                color = Color(0xFF333333),
+                fontSize = 13.sp,
+                color = Black,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.widthIn(min = 28.dp)
+                modifier = Modifier.widthIn(min = 28.dp),
+                fontWeight = FontWeight.SemiBold
             )
             Text(
                 "+",
-                fontSize = 20.sp,
-                color = Main_Navy,
+                fontSize = 13.sp,
+                color = Dark_Navy_01,
+                fontWeight = FontWeight.SemiBold,
                 modifier = Modifier
-                    .clickable { onChange(value + 1) }
+                    .clickable (
+                        indication = null, // 🔹 리플 제거
+                        interactionSource = remember { MutableInteractionSource() }
+                    ){ onChange(value + 1) }
                     .padding(6.dp)
             )
         }
