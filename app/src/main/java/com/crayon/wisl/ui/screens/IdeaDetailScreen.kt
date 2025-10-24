@@ -2,9 +2,11 @@ package com.crayon.wisl.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
@@ -26,10 +28,13 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -556,83 +561,61 @@ fun AuthorHeader(
             expanded = expandedMenu,
             onExpandedChange = { expandedMenu = it }
         ) {
-            Box(
+            // 앵커: 작은 회색 배경의 점3개 버튼
+            Surface(
+                shape = RoundedCornerShape(6.dp),
+                color = LLightGray,
                 modifier = Modifier
                     .size(28.dp)
                     .menuAnchor()
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) { expandedMenu = true },
-                contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    Icons.Default.MoreVert,
-                    contentDescription = "더보기",
-                    tint = Dark_Navy_01
-                )
+                IconButton(
+                    onClick = { expandedMenu = true },
+                    modifier = Modifier.size(28.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.MoreVert,
+                        contentDescription = "더보기",
+                        tint = Main_Navy
+                    )
+                }
             }
 
+            // 메뉴: 투명 컨테이너 + 안쪽에 라운드 박스
             ExposedDropdownMenu(
                 expanded = expandedMenu,
                 onDismissRequest = { expandedMenu = false },
-                modifier = Modifier
-                    .width(80.dp)
-                    .background(White, RoundedCornerShape(8.dp))
-                    .border(1.dp, Dark_Navy_01, RoundedCornerShape(8.dp))
+                modifier = Modifier.width(60.dp),                // ❗ width 고정 제거
+                containerColor = Color.Transparent, // 투명
+                shadowElevation = 0.dp,
+                tonalElevation = 0.dp
             ) {
-                val editInteractionSource = remember { MutableInteractionSource() }
-                val isEditPressed by editInteractionSource.collectIsPressedAsState()
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(36.dp)
-                        .background(if (isEditPressed) Main_Navy else White)
-                        .clickable(
-                            onClick = {
-                                expandedMenu = false
-                                onNavigateToIdeaEdit()
-                            },
-                            interactionSource = editInteractionSource,
-                            indication = null
-                        ),
-                    contentAlignment = Alignment.Center
+                Surface(
+                    shape = RoundedCornerShape(9.dp),
+                    color = White,
+                    border = BorderStroke(0.5.dp, Dark_Navy_01)
                 ) {
-                    Text(
-                        "수정",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (isEditPressed) White else Dark_Navy_01
-                    )
-                }
+                    Column {
+                        PressableMenuItem(
+                            text = "수정",
+                            topRounded = true,
+                            bottomRounded = false
+                        ) {
+                            expandedMenu = false
+                            onNavigateToIdeaEdit()
+                        }
 
-                Divider(color = Dark_Navy_01, thickness = 1.dp)
+                        HorizontalDivider(thickness = 0.5.dp, color = Dark_Navy_01)
 
-                val deleteInteractionSource = remember { MutableInteractionSource() }
-                val isDeletePressed by deleteInteractionSource.collectIsPressedAsState()
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(36.dp)
-                        .background(if (isDeletePressed) Main_Navy else White)
-                        .clickable(
-                            onClick = {
-                                expandedMenu = false
-                                // TODO: 삭제 로직
-                            },
-                            interactionSource = deleteInteractionSource,
-                            indication = null
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        "삭제",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (isDeletePressed) White else Dark_Navy_01
-                    )
+                        PressableMenuItem(
+                            text = "삭제",
+                            topRounded = false,
+                            bottomRounded = true
+                        ) {
+                            expandedMenu = false
+                            // TODO: 삭제 로직
+                        }
+                    }
                 }
             }
         }
@@ -651,6 +634,7 @@ fun InteractionBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .width(60.dp)
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -824,149 +808,83 @@ fun CommentItem(
                             expanded = expandedMenu,
                             onExpandedChange = { expandedMenu = it }
                         ) {
-                            Box(
+                            // 앵커
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = LLightGray,
                                 modifier = Modifier
                                     .size(28.dp)
                                     .menuAnchor()
-                                    .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null
-                                    ) { expandedMenu = true },
-                                contentAlignment = Alignment.Center
                             ) {
-                                Icon(
-                                    Icons.Default.MoreVert,
-                                    contentDescription = "더보기",
-                                    tint = Dark_Navy_01
-                                )
+                                IconButton(
+                                    onClick = { expandedMenu = true },
+                                    modifier = Modifier.size(28.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.MoreVert,
+                                        contentDescription = "더보기",
+                                        tint = Main_Navy
+                                    )
+                                }
                             }
 
                             ExposedDropdownMenu(
                                 expanded = expandedMenu,
                                 onDismissRequest = { expandedMenu = false },
-                                modifier = Modifier
-                                    .width(100.dp)
-                                    .background(White, RoundedCornerShape(8.dp))
-                                    .border(1.dp, Dark_Navy_01, RoundedCornerShape(8.dp))
+                                containerColor = Color.Transparent,
+                                shadowElevation = 0.dp,
+                                tonalElevation = 0.dp,
+                                modifier = Modifier.width(100.dp)
                             ) {
-                                if (!isReply) {
-                                    val replyInteractionSource = remember { MutableInteractionSource() }
-                                    val isReplyPressed by replyInteractionSource.collectIsPressedAsState()
+                                Surface(
+                                    shape = RoundedCornerShape(9.dp),
+                                    color = White,
+                                    border = BorderStroke(0.5.dp, Dark_Navy_01)
+                                ) {
+                                    Column {
+                                        // 대댓글이 가능한 "원댓글"일 때만 노출
+                                        if (!isReply) {
+                                            PressableMenuItem("대댓글", topRounded = true, bottomRounded = false) {
+                                                expandedMenu = false
+                                                isReplying = true
+                                                replyContent = ""
+                                            }
+                                            HorizontalDivider(thickness = 0.5.dp, color = Dark_Navy_01)
+                                        }
 
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(36.dp)
-                                            .background(if (isReplyPressed) Main_Navy else White)
-                                            .clickable(
-                                                onClick = {
-                                                    expandedMenu = false
-                                                    isReplying = true
-                                                    replyContent = ""
-                                                },
-                                                interactionSource = replyInteractionSource,
-                                                indication = null
-                                            ),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            "대댓글",
-                                            fontSize = 16.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = if (isReplyPressed) White else Dark_Navy_01
-                                        )
+                                        // 좋아요 / 취소
+                                        PressableMenuItem(
+                                            text = if (isCommentLiked) "좋아요 취소" else "좋아요",
+                                            topRounded = isReply,     // 위에서 대댓글을 안그렸다면 여기서 topRounded
+                                            bottomRounded = false
+                                        ) {
+                                            expandedMenu = false
+                                            if (isCommentLiked) {
+                                                isCommentLiked = false
+                                                commentLikeCount -= 1
+                                            } else {
+                                                isCommentLiked = true
+                                                commentLikeCount += 1
+                                            }
+                                        }
+
+                                        HorizontalDivider(thickness = 0.5.dp, color = Dark_Navy_01)
+
+                                        // 수정
+                                        PressableMenuItem("수정", topRounded = false, bottomRounded = false) {
+                                            expandedMenu = false
+                                            isEditing = true
+                                            editedContent = displayContent
+                                        }
+
+                                        HorizontalDivider(thickness = 0.5.dp, color = Dark_Navy_01)
+
+                                        // 삭제 (마지막)
+                                        PressableMenuItem("삭제", topRounded = false, bottomRounded = true) {
+                                            expandedMenu = false
+                                            onCommentDeleted()
+                                        }
                                     }
-
-                                    Divider(color = Dark_Navy_01, thickness = 1.dp)
-                                }
-
-                                val likeInteractionSource = remember { MutableInteractionSource() }
-                                val isLikePressed by likeInteractionSource.collectIsPressedAsState()
-
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(36.dp)
-                                        .background(if (isLikePressed) Main_Navy else White)
-                                        .clickable(
-                                            onClick = {
-                                                expandedMenu = false
-                                                if (isCommentLiked) {
-                                                    isCommentLiked = false
-                                                    commentLikeCount -= 1
-                                                } else {
-                                                    isCommentLiked = true
-                                                    commentLikeCount += 1
-                                                }
-                                            },
-                                            interactionSource = likeInteractionSource,
-                                            indication = null
-                                        ),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = if (isCommentLiked) "좋아요 취소" else "좋아요",
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = if (isLikePressed) White else Dark_Navy_01
-                                    )
-                                }
-
-                                Divider(color = Dark_Navy_01, thickness = 1.dp)
-
-                                val editInteractionSource = remember { MutableInteractionSource() }
-                                val isEditPressed by editInteractionSource.collectIsPressedAsState()
-
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(36.dp)
-                                        .background(if (isEditPressed) Main_Navy else White)
-                                        .clickable(
-                                            onClick = {
-                                                expandedMenu = false
-                                                isEditing = true
-                                                editedContent = displayContent
-                                            },
-                                            interactionSource = editInteractionSource,
-                                            indication = null
-                                        ),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        "수정",
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = if (isEditPressed) White else Dark_Navy_01
-                                    )
-                                }
-
-                                Divider(color = Dark_Navy_01, thickness = 1.dp)
-
-                                val deleteInteractionSource = remember { MutableInteractionSource() }
-                                val isDeletePressed by deleteInteractionSource.collectIsPressedAsState()
-
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(36.dp)
-                                        .background(if (isDeletePressed) Main_Navy else White)
-                                        .clickable(
-                                            onClick = {
-                                                expandedMenu = false
-                                                onCommentDeleted()
-                                            },
-                                            interactionSource = deleteInteractionSource,
-                                            indication = null
-                                        ),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        "삭제",
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = if (isDeletePressed) White else Dark_Navy_01
-                                    )
                                 }
                             }
                         }
@@ -1249,5 +1167,59 @@ fun CommentItem(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun PressableMenuItem(
+    text: String,
+    topRounded: Boolean,
+    bottomRounded: Boolean,
+    onClick: () -> Unit
+) {
+    var pressed by remember { mutableStateOf(false) }
+
+    val shape = RoundedCornerShape(
+        topStart = if (topRounded) 9.dp else 0.dp,
+        topEnd = if (topRounded) 9.dp else 0.dp,
+        bottomStart = if (bottomRounded) 9.dp else 0.dp,
+        bottomEnd = if (bottomRounded) 9.dp else 0.dp
+    )
+
+    Box(
+        modifier = Modifier
+            .clip(shape)
+            .background(if (pressed) Main_Navy else Color.White)
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onPress = {
+                        pressed = true
+                        try {
+                            tryAwaitRelease()
+                        } finally {
+                            pressed = false
+                        }
+                        onClick()
+                    }
+                )
+            }
+            .padding(horizontal = 14.dp, vertical = 8.dp)
+            .fillMaxWidth(),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = if (pressed) Color.White else Dark_Navy_01,
+            style = LocalTextStyle.current.copy(
+                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                lineHeight = 13.sp,
+                lineHeightStyle = LineHeightStyle(
+                    alignment = LineHeightStyle.Alignment.Center,
+                    trim = LineHeightStyle.Trim.Both
+                )
+            )
+        )
     }
 }
