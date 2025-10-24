@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.key // ★ key 사용
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -98,6 +99,9 @@ fun IdeaDetailScreen(
 
     var inlineInputFocused by remember { mutableStateOf(false) }
 
+    // ★ 전역 리셋 신호 (tick)
+    var uiResetTick by remember { mutableStateOf(0) }
+
     // 전체 댓글 수 계산 (댓글 + 대댓글)
     val totalCommentCount = remember(commentsWithReplies) {
         commentsWithReplies.size + commentsWithReplies.sumOf { it.second.size }
@@ -106,17 +110,10 @@ fun IdeaDetailScreen(
     // ✅ 키보드가 올라오고(TextField가 포커스된 상태) 즉시 하단으로 스크롤
     LaunchedEffect(isCommentTfFocused, imeBottom) {
         if (isCommentTfFocused && imeBottom > 0) {
-            // 프레임 한 번 양보해서 레이아웃/IME 애니메이션과 동기화
             kotlinx.coroutines.yield()
-            // 하단 앵커로 bringIntoView → 추가로 최하단까지 스크롤
-            runCatching {
-                bottomBringRequester.bringIntoView()
-            }
-            // 기기별 살짝 보정
+            runCatching { bottomBringRequester.bringIntoView() }
             delay(50)
-            runCatching {
-                scrollState.animateScrollTo(scrollState.maxValue)
-            }
+            runCatching { scrollState.animateScrollTo(scrollState.maxValue) }
         }
     }
 
@@ -125,6 +122,9 @@ fun IdeaDetailScreen(
             .fillMaxSize()
             .imePadding()
             .background(White)
+            .pointerInput(Unit) { // ★ 빈 곳 탭 → 인라인 상태 닫기
+                detectTapGestures { uiResetTick++ }
+            }
     ) {
         // ===== 스크롤 가능한 콘텐츠 영역 =====
         Column(
@@ -182,15 +182,36 @@ fun IdeaDetailScreen(
                 likeCount = postLikeCount,
                 isLiked = isPostLiked,
                 onLikeClick = {
+                    uiResetTick++ // ★ 다른 동작 전 리셋
                     if (isPostLiked) {
                         isPostLiked = false
                         postLikeCount -= 1
                     } else {
                         isPostLiked = true
                         postLikeCount += 1
+
+                        // 하트 생성
+                        val newHearts = List(Random.nextInt(8, 13)) {
+                            FloatingHeart(
+                                id = heartIdCounter++,
+                                offsetX = Random.nextFloat() * 80f - 40f, // 좌우 흔들림
+                                duration = Random.nextInt(800, 1200)
+                            )
+                        }
+                        floatingHearts = floatingHearts + newHearts
+
+                        coroutineScope.launch {
+                            delay(1200)
+                            floatingHearts = floatingHearts.filterNot { old ->
+                                newHearts.any { it.id == old.id }
+                            }
+                        }
                     }
                 },
-                onShareClick = { /* 공유 */ },
+                onShareClick = {
+                    uiResetTick++ // ★ 공유도 리셋
+                    /* 공유 */
+                },
                 likeClickable = false
             )
 
@@ -204,45 +225,53 @@ fun IdeaDetailScreen(
 
             // 댓글 목록
             commentsWithReplies.forEachIndexed { index, (comment, replies) ->
-                CommentItem(
-                    comment = comment,
-                    onReplyAdded = { replyContent ->
-                        val newReply = Comment(
-                            id = System.currentTimeMillis().toLong(),
-                            author = Author(id = 0, name = "나", profileImage = ""),
-                            content = replyContent,
-                            createdAt = "방금 전",
-                            likeCount = 0,
-                            isLiked = false,
-                            replies = emptyList()
-                        )
-                        commentsWithReplies = commentsWithReplies.toMutableList().apply {
-                            this[index] = comment to (replies + newReply).toMutableList()
-                        }
-                    },
-                    onCommentDeleted = {
-                        commentsWithReplies = commentsWithReplies.toMutableList().apply {
-                            removeAt(index)
-                        }
-                    },
-                    onInlineFocusChange = { focused -> inlineInputFocused = focused }
-                )
-
-                // 대댓글
-                replies.forEachIndexed { replyIndex, reply ->
+                key(comment.id) { // ★ 안정 키
                     CommentItem(
-                        comment = reply,
-                        isReply = true,
-                        onReplyAdded = {},
-                        onCommentDeleted = {
+                        comment = comment,
+                        resetSignal = uiResetTick, // ★ 리셋 신호 전달
+                        onReplyAdded = { replyContent ->
+                            val newReply = Comment(
+                                id = System.currentTimeMillis().toLong(),
+                                author = Author(id = 0, name = "나", profileImage = ""),
+                                content = replyContent,
+                                createdAt = "방금 전",
+                                likeCount = 0,
+                                isLiked = false,
+                                replies = emptyList()
+                            )
                             commentsWithReplies = commentsWithReplies.toMutableList().apply {
-                                this[index] = comment to replies.toMutableList().apply {
-                                    removeAt(replyIndex)
-                                }
+                                this[index] = comment to (replies + newReply).toMutableList()
+                            }
+                        },
+                        onCommentDeleted = {
+                            uiResetTick++ // ★ 리스트 변경 전 리셋
+                            commentsWithReplies = commentsWithReplies.toMutableList().apply {
+                                removeAt(index)
                             }
                         },
                         onInlineFocusChange = { focused -> inlineInputFocused = focused }
                     )
+
+                    // 대댓글
+                    replies.forEachIndexed { replyIndex, reply ->
+                        key(reply.id) { // ★ 안정 키
+                            CommentItem(
+                                comment = reply,
+                                isReply = true,
+                                resetSignal = uiResetTick, // ★ 리셋 신호 전달
+                                onReplyAdded = {},
+                                onCommentDeleted = {
+                                    uiResetTick++ // ★ 리스트 변경 전 리셋
+                                    commentsWithReplies = commentsWithReplies.toMutableList().apply {
+                                        this[index] = comment to replies.toMutableList().apply {
+                                            removeAt(replyIndex)
+                                        }
+                                    }
+                                },
+                                onInlineFocusChange = { focused -> inlineInputFocused = focused }
+                            )
+                        }
+                    }
                 }
 
                 Divider(
@@ -263,196 +292,195 @@ fun IdeaDetailScreen(
 
         // ===== 댓글 입력 영역 =====
         AnimatedVisibility(visible = !inlineInputFocused) {
-        Box(modifier = Modifier.fillMaxWidth()) {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shadowElevation = 16.dp,
-                tonalElevation = 3.dp,
-                color = White
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shadowElevation = 16.dp,
+                    tonalElevation = 3.dp,
+                    color = White
                 ) {
-                    // 기존 Row 안의 좋아요 버튼 자리에 교체
-                    Box( // ← 앵커 컨테이너 (clip 없음!)
+                    Row(
                         modifier = Modifier
-                            .wrapContentSize()
-                            .padding(end = 0.dp) // 필요시 조정
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // 하트 레이어 (버튼의 아래중앙을 기준점으로)
-                        Box(
+                        // 기존 Row 안의 좋아요 버튼 자리에 교체
+                        Box( // ← 앵커 컨테이너 (clip 없음!)
                             modifier = Modifier
-                                .matchParentSize()
-                                .zIndex(1f)
+                                .wrapContentSize()
+                                .padding(end = 0.dp) // 필요시 조정
                         ) {
-                            Box(modifier = Modifier.align(Alignment.BottomCenter)) {
-                                floatingHearts.forEach { heart ->
-                                    FloatingHeartAnimation(heart = heart)
-                                }
-                            }
-                        }
-
-                        // 실제 동그란 좋아요 버튼 (clip은 여기에만!)
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    color = if (isPostLiked) Yellow_02 else Main_Navy,
-                                    shape = CircleShape
-                                )
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null
-                                ) {
-                                    if (isPostLiked) {
-                                        isPostLiked = false
-                                        postLikeCount -= 1
-                                    } else {
-                                        isPostLiked = true
-                                        postLikeCount += 1
-
-                                        // 하트 생성
-                                        val newHearts = List(Random.nextInt(8, 13)) {
-                                            FloatingHeart(
-                                                id = heartIdCounter++,
-                                                offsetX = Random.nextFloat() * 80f - 40f, // 좌우 흔들림
-                                                duration = Random.nextInt(800, 1200)
-                                            )
-                                        }
-                                        floatingHearts = floatingHearts + newHearts
-
-                                        coroutineScope.launch {
-                                            delay(1200)
-                                            floatingHearts = floatingHearts.filterNot { old ->
-                                                newHearts.any { it.id == old.id }
-                                            }
-                                        }
-                                    }
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                Icons.Default.Favorite,
-                                contentDescription = "좋아요",
-                                tint = White,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                    }
-
-
-                    Spacer(modifier = Modifier.width(12.dp))
-
-                    // 커스텀 TextField with 전송 버튼
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .shadow(elevation = 2.dp, shape = RoundedCornerShape(20.dp))
-                            .background(color = White, shape = RoundedCornerShape(20.dp))
-                            .border(
-                                width = 1.dp,
-                                color = LLightGray,
-                                shape = RoundedCornerShape(20.dp)
-                            )
-                            .padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 8.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Box(modifier = Modifier.weight(1f)) {
-                                if (commentText.isEmpty()) {
-                                    Text(
-                                        text = "댓글을 입력하세요.",
-                                        color = Gray_01,
-                                        fontWeight = FontWeight.Medium,
-                                        fontSize = 14.sp
-                                    )
-                                }
-
-                                BasicTextField(
-                                    value = commentText,
-                                    onValueChange = { commentText = it },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .onFocusChanged { fs ->
-                                            // ✅ 포커스 상태만 기록 (실제 스크롤은 LaunchedEffect에서)
-                                            isCommentTfFocused = fs.isFocused
-                                        },
-                                    textStyle = LocalTextStyle.current.copy(
-                                        fontSize = 16.sp,
-                                        color = Black
-                                    )
-                                )
-                            }
-
-                            // TextField 안의 전송 버튼
+                            // 하트 레이어 (버튼의 아래중앙을 기준점으로)
                             Box(
                                 modifier = Modifier
-                                    .size(36.dp)
+                                    .matchParentSize()
+                                    .zIndex(1f)
+                            ) {
+                                Box(modifier = Modifier.align(Alignment.BottomCenter)) {
+                                    floatingHearts.forEach { heart ->
+                                        FloatingHeartAnimation(heart = heart)
+                                    }
+                                }
+                            }
+
+                            // 실제 동그란 좋아요 버튼 (clip은 여기에만!)
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        color = if (isPostLiked) Yellow_02 else Main_Navy,
+                                        shape = CircleShape
+                                    )
                                     .clickable(
                                         interactionSource = remember { MutableInteractionSource() },
                                         indication = null
                                     ) {
-                                        if (commentText.isNotBlank()) {
-                                            // 새 댓글 생성
-                                            val newComment = Comment(
-                                                id = System.currentTimeMillis(),
-                                                author = Author(id = 0, name = "나", profileImage = ""),
-                                                content = commentText,
-                                                createdAt = "방금 전",  // 간단하게 "방금 전"으로 표시
-                                                likeCount = 0,
-                                                isLiked = false,
-                                                replies = emptyList()
-                                            )
+                                        uiResetTick++ // ★ 다른 동작 전 리셋
+                                        if (isPostLiked) {
+                                            isPostLiked = false
+                                            postLikeCount -= 1
+                                        } else {
+                                            isPostLiked = true
+                                            postLikeCount += 1
 
-                                            // 댓글 목록에 추가
-                                            commentsWithReplies = commentsWithReplies.toMutableList().apply {
-                                                add(newComment to mutableListOf())
+                                            // 하트 생성
+                                            val newHearts = List(Random.nextInt(8, 13)) {
+                                                FloatingHeart(
+                                                    id = heartIdCounter++,
+                                                    offsetX = Random.nextFloat() * 80f - 40f,
+                                                    duration = Random.nextInt(800, 1200)
+                                                )
                                             }
+                                            floatingHearts = floatingHearts + newHearts
 
-                                            // 입력창 초기화
-                                            commentText = ""
-
-                                            // 새 댓글이 추가되면 하단으로 스크롤
                                             coroutineScope.launch {
-                                                delay(100)
-                                                scrollState.animateScrollTo(scrollState.maxValue)
+                                                delay(1200)
+                                                floatingHearts = floatingHearts.filterNot { old ->
+                                                    newHearts.any { it.id == old.id }
+                                                }
                                             }
                                         }
                                     },
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    painter = painterResource(R.drawable.ic_send),
-                                    contentDescription = "전송",
-                                    tint = Color.Unspecified,
-                                    modifier = Modifier.size(32.dp)
+                                    Icons.Default.Favorite,
+                                    contentDescription = "좋아요",
+                                    tint = White,
+                                    modifier = Modifier.size(24.dp)
                                 )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.width(12.dp))
+
+                        // 커스텀 TextField with 전송 버튼
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .shadow(elevation = 2.dp, shape = RoundedCornerShape(20.dp))
+                                .background(color = White, shape = RoundedCornerShape(20.dp))
+                                .border(
+                                    width = 1.dp,
+                                    color = LLightGray,
+                                    shape = RoundedCornerShape(20.dp)
+                                )
+                                .padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 8.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Box(modifier = Modifier.weight(1f)) {
+                                    if (commentText.isEmpty()) {
+                                        Text(
+                                            text = "댓글을 입력하세요.",
+                                            color = Gray_01,
+                                            fontWeight = FontWeight.Medium,
+                                            fontSize = 14.sp
+                                        )
+                                    }
+
+                                    BasicTextField(
+                                        value = commentText,
+                                        onValueChange = { commentText = it },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .onFocusChanged { fs ->
+                                                isCommentTfFocused = fs.isFocused
+                                            },
+                                        textStyle = LocalTextStyle.current.copy(
+                                            fontSize = 16.sp,
+                                            color = Black
+                                        )
+                                    )
+                                }
+
+                                // TextField 안의 전송 버튼
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null
+                                        ) {
+                                            if (commentText.isNotBlank()) {
+                                                uiResetTick++ // ★ 전송 전 리셋
+                                                // 새 댓글 생성
+                                                val newComment = Comment(
+                                                    id = System.currentTimeMillis(),
+                                                    author = Author(id = 0, name = "나", profileImage = ""),
+                                                    content = commentText,
+                                                    createdAt = "방금 전",
+                                                    likeCount = 0,
+                                                    isLiked = false,
+                                                    replies = emptyList()
+                                                )
+
+                                                // 댓글 목록에 추가
+                                                commentsWithReplies = commentsWithReplies.toMutableList().apply {
+                                                    add(newComment to mutableListOf())
+                                                }
+
+                                                // 입력창 초기화
+                                                commentText = ""
+
+                                                // 새 댓글이 추가되면 하단으로 스크롤
+                                                coroutineScope.launch {
+                                                    delay(100)
+                                                    scrollState.animateScrollTo(scrollState.maxValue)
+                                                }
+                                            }
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_send),
+                                        contentDescription = "전송",
+                                        tint = Color.Unspecified,
+                                        modifier = Modifier.size(32.dp)
+                                    )
+                                }
                             }
                         }
                     }
                 }
-            }
 
-            // 떠오르는 하트들 (Surface 밖에 배치)
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(end = 16.dp, bottom = 12.dp)
-                    .size(40.dp)
-            ) {
-                floatingHearts.forEach { heart ->
-                    FloatingHeartAnimation(heart = heart)
+                // 떠오르는 하트들 (Surface 밖에 배치)
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(end = 16.dp, bottom = 12.dp)
+                        .size(40.dp)
+                ) {
+                    floatingHearts.forEach { heart ->
+                        FloatingHeartAnimation(heart = heart)
+                    }
                 }
             }
-
         }
-    }
         // ===== 댓글 입력 영역 끝 =====
     }
 }
@@ -585,8 +613,8 @@ fun AuthorHeader(
             ExposedDropdownMenu(
                 expanded = expandedMenu,
                 onDismissRequest = { expandedMenu = false },
-                modifier = Modifier.width(60.dp),                // ❗ width 고정 제거
-                containerColor = Color.Transparent, // 투명
+                modifier = Modifier.width(60.dp),
+                containerColor = Color.Transparent,
                 shadowElevation = 0.dp,
                 tonalElevation = 0.dp
             ) {
@@ -714,7 +742,8 @@ fun CommentItem(
     isReply: Boolean = false,
     onReplyAdded: (String) -> Unit = {},
     onCommentDeleted: () -> Unit = {},
-    onInlineFocusChange: (Boolean) -> Unit = {}
+    onInlineFocusChange: (Boolean) -> Unit = {},
+    resetSignal: Int = 0 // ★ 상위로부터 받아서 인라인 상태 리셋
 ) {
     var expandedMenu by remember { mutableStateOf(false) }
 
@@ -727,6 +756,19 @@ fun CommentItem(
 
     var isReplying by remember { mutableStateOf(false) }
     var replyContent by remember { mutableStateOf("") }
+
+    // ★ resetSignal이 바뀔 때 열려있던 인라인 상태 모두 닫기
+    LaunchedEffect(resetSignal) {
+        if (isEditing || isReplying) {
+            isEditing = false
+            isReplying = false
+            onInlineFocusChange(false)
+            // 필요 시 입력값도 초기화:
+            // editedContent = displayContent
+            // replyContent = ""
+        }
+        expandedMenu = false
+    }
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -846,8 +888,12 @@ fun CommentItem(
                                         if (!isReply) {
                                             PressableMenuItem("대댓글", topRounded = true, bottomRounded = false) {
                                                 expandedMenu = false
-                                                isReplying = true
+                                                // ★ 기존 열림들 닫고 이 아이템만 열기
+                                                onInlineFocusChange(false)
+                                                isEditing = false
+                                                isReplying = false
                                                 replyContent = ""
+                                                isReplying = true
                                             }
                                             HorizontalDivider(thickness = 0.5.dp, color = Dark_Navy_01)
                                         }
@@ -855,10 +901,14 @@ fun CommentItem(
                                         // 좋아요 / 취소
                                         PressableMenuItem(
                                             text = if (isCommentLiked) "좋아요 취소" else "좋아요",
-                                            topRounded = isReply,     // 위에서 대댓글을 안그렸다면 여기서 topRounded
+                                            topRounded = isReply,
                                             bottomRounded = false
                                         ) {
                                             expandedMenu = false
+                                            // ★ 다른 동작 → 상위에 의존하지 않고 이 아이템만 닫음
+                                            onInlineFocusChange(false)
+                                            isEditing = false
+                                            isReplying = false
                                             if (isCommentLiked) {
                                                 isCommentLiked = false
                                                 commentLikeCount -= 1
@@ -873,6 +923,9 @@ fun CommentItem(
                                         // 수정
                                         PressableMenuItem("수정", topRounded = false, bottomRounded = false) {
                                             expandedMenu = false
+                                            // ★ 다른 인라인 상태 닫고 수정만 연다
+                                            onInlineFocusChange(true)
+                                            isReplying = false
                                             isEditing = true
                                             editedContent = displayContent
                                         }
@@ -917,7 +970,9 @@ fun CommentItem(
                             BasicTextField(
                                 value = editedContent,
                                 onValueChange = { editedContent = it },
-                                modifier = Modifier.fillMaxWidth().onFocusChanged { fs -> onInlineFocusChange(fs.isFocused) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .onFocusChanged { fs -> onInlineFocusChange(fs.isFocused) },
                                 textStyle = LocalTextStyle.current.copy(
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Medium,
@@ -937,6 +992,8 @@ fun CommentItem(
                                 modifier = Modifier
                                     .clickable {
                                         if (editedContent.isNotBlank()) {
+                                            // ★ 저장 시 다른 인라인 상태도 닫히도록
+                                            onInlineFocusChange(false)
                                             displayContent = editedContent
                                             isEditing = false
                                         }
@@ -951,6 +1008,7 @@ fun CommentItem(
                                 color = Gray_01,
                                 modifier = Modifier
                                     .clickable {
+                                        onInlineFocusChange(false)
                                         isEditing = false
                                         editedContent = displayContent
                                     }
@@ -1040,7 +1098,7 @@ fun CommentItem(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            painter = painterResource(id = R.drawable.ic_profile_2),
+                            painter = painterResource(R.drawable.ic_profile_2),
                             contentDescription = "프로필",
                             modifier = Modifier.size(36.dp),
                             tint = Color.Unspecified
@@ -1069,7 +1127,9 @@ fun CommentItem(
                             BasicTextField(
                                 value = replyContent,
                                 onValueChange = { replyContent = it },
-                                modifier = Modifier.fillMaxWidth().onFocusChanged { fs -> onInlineFocusChange(fs.isFocused) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .onFocusChanged { fs -> onInlineFocusChange(fs.isFocused) },
                                 textStyle = LocalTextStyle.current.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Black)
                             )
                         }
@@ -1086,9 +1146,9 @@ fun CommentItem(
                                     .clickable {
                                         if (replyContent.isNotBlank()) {
                                             onReplyAdded(replyContent)
+                                            onInlineFocusChange(false) // ★ 포커스/인라인 닫기
                                             isReplying = false
                                             replyContent = ""
-                                            onInlineFocusChange(false)
                                         }
                                     }
                                     .padding(horizontal = 8.dp, vertical = 4.dp)
@@ -1100,9 +1160,9 @@ fun CommentItem(
                                 color = Gray_01,
                                 modifier = Modifier
                                     .clickable {
+                                        onInlineFocusChange(false)
                                         isReplying = false
                                         replyContent = ""
-                                        onInlineFocusChange(false)
                                     }
                                     .padding(horizontal = 8.dp, vertical = 4.dp)
                             )
