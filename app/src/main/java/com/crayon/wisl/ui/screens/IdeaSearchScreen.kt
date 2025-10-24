@@ -129,19 +129,19 @@ fun IdeaSearchScreen(
                 .padding(paddingValues)
                 .padding(16.dp)
         ) {
-            // Recent Search Header
-            if (recentSearches.isNotEmpty()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "최근 검색어",
-                        fontSize = 18.sp,
-                        color = Main_Navy,
-                        fontWeight = FontWeight.Bold
-                    )
+            // Recent Search Header - 항상 표시
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "최근 검색어",
+                    fontSize = 18.sp,
+                    color = Main_Navy,
+                    fontWeight = FontWeight.Bold
+                )
+                if (recentSearches.isNotEmpty()) {
                     val noRipple = remember { MutableInteractionSource() }
                     Box(
                         modifier = Modifier
@@ -150,7 +150,7 @@ fun IdeaSearchScreen(
                                 interactionSource = noRipple,
                                 indication = null
                             ) { recentSearches.clear() }
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                            .padding(horizontal = 8.dp,)
                     ) {
                         Text(
                             text = "전체삭제",
@@ -160,23 +160,32 @@ fun IdeaSearchScreen(
                         )
                     }
                 }
+            }
 
-                Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    recentSearches.forEach { search ->
-                        SearchChip(
-                            text = search,
-                            onRemove = { recentSearches.remove(search) },
-                            onClick = {
-                                searchQuery = search
-                                onSearch(search)
-                                focusManager.clearFocus()
-                            }
-                        )
+            // 검색어 칩 영역 - 최소 높이 유지
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 36.dp)
+            ) {
+                if (recentSearches.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        recentSearches.forEach { search ->
+                            SearchChip(
+                                text = search,
+                                onRemove = { recentSearches.remove(search) },
+                                onClick = {
+                                    searchQuery = search
+                                    onSearch(search)
+                                    focusManager.clearFocus()
+                                }
+                            )
+                        }
                     }
                 }
             }

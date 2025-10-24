@@ -8,6 +8,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -20,8 +22,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -44,6 +48,33 @@ fun IdeaEditScreen(
     var selectedCategory by remember { mutableStateOf(ideaEditDto.category) }
     var expandedCategory by remember { mutableStateOf(false) }
 
+    val scrollState = rememberScrollState()
+    val density = LocalDensity.current
+    val imeBottom = WindowInsets.ime.getBottom(density)
+
+    val titleRequester = remember { BringIntoViewRequester() }
+    val contentRequester = remember { BringIntoViewRequester() }
+
+    var titleFocused by remember { mutableStateOf(false) }
+    var contentFocused by remember { mutableStateOf(false) }
+
+    val scope = rememberCoroutineScope()
+
+// 키보드가 올라왔고 해당 필드가 포커스 중이면 스크롤로 가져오기
+    LaunchedEffect(imeBottom, titleFocused) {
+        if (imeBottom > 0 && titleFocused) {
+            // 레이아웃/IME 애니 동기화용 약간의 양보
+            kotlinx.coroutines.yield()
+            runCatching { titleRequester.bringIntoView() }
+        }
+    }
+    LaunchedEffect(imeBottom, contentFocused) {
+        if (imeBottom > 0 && contentFocused) {
+            kotlinx.coroutines.yield()
+            runCatching { contentRequester.bringIntoView() }
+        }
+    }
+
     val imagePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
@@ -64,7 +95,8 @@ fun IdeaEditScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(White)
-            .verticalScroll(rememberScrollState())
+            .imePadding()
+            .verticalScroll(scrollState)
             .padding(horizontal = 20.dp)
     ) {
         Spacer(modifier = Modifier.height(16.dp))
@@ -74,7 +106,7 @@ fun IdeaEditScreen(
             BasicTextField(
                 value = title,
                 onValueChange = { title = it },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().bringIntoViewRequester(titleRequester).onFocusChanged { fs -> titleFocused = fs.isFocused },
                 textStyle = androidx.compose.ui.text.TextStyle(
                     fontSize = 16.sp,
                     color = Color.Black
@@ -110,7 +142,9 @@ fun IdeaEditScreen(
             },
             modifier = Modifier
                 .fillMaxWidth()
-                .height(200.dp),
+                .height(200.dp)
+                .bringIntoViewRequester(contentRequester)
+                .onFocusChanged { fs -> contentFocused = fs.isFocused },
             colors = OutlinedTextFieldDefaults.colors(
                 unfocusedBorderColor = Light_Gray,
                 focusedBorderColor = Main_Navy,

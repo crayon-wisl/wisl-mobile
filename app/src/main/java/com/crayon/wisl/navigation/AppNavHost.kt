@@ -1,6 +1,8 @@
 package com.crayon.wisl.navigation
 
 import android.annotation.SuppressLint
+import android.os.Build
+import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -41,8 +43,10 @@ import com.crayon.wisl.ui.screens.UpdatePasswordScreen
 import com.crayon.wisl.ui.screens.UserTypeSelectionScreen
 import com.crayon.wisl.ui.screens.sampleFundingDetail
 import com.crayon.wisl.ui.screens.sampleProposals
+import com.crayon.wisl.viewmodel.AlarmViewModel
 import com.crayon.wisl.viewmodel.HomeViewModel
 
+@RequiresApi(Build.VERSION_CODES.O)
 @SuppressLint("UnrememberedGetBackStackEntry")
 @Composable
 fun AppNavHost(
@@ -53,6 +57,10 @@ fun AppNavHost(
     onEditStateChanged: (Boolean) -> Unit = {},
     onEditClickChanged: (() -> Unit) -> Unit = {}
 ) {
+    // ViewModel 초기화
+    val homeViewModel: HomeViewModel = hiltViewModel()
+    val alarmViewModel: AlarmViewModel = hiltViewModel()
+
     // AppNavHost에서 딥링크 처리 부분
     LaunchedEffect(Unit) {
         MainActivity.deepLinkIntents.collect { intent ->
@@ -131,8 +139,6 @@ fun AppNavHost(
             )
         }
         composable<Home> {
-            val homeViewModel: HomeViewModel = hiltViewModel()
-
             HomeScreen(
                 viewModel = homeViewModel,
                 onNavigateToIdeaRegister = {
@@ -312,10 +318,6 @@ fun AppNavHost(
         }
 
         composable<IdeaSearch> {
-            val homeViewModel: HomeViewModel = hiltViewModel(
-                navController.getBackStackEntry<Home>()
-            )
-
             IdeaSearchScreen(
                 onSearch = { query ->
                     homeViewModel.setSearchQuery(query)
@@ -364,10 +366,20 @@ fun AppNavHost(
                 ideaEditDto = dummy,
                 isEditEnabled = { enabled -> onEditStateChanged(enabled) }
             )
+
+            onEditClickChanged {
+                // 수정 로직 (API 호출 등)
+                // TODO: 실제 수정 처리 (API 호출, ViewModel 통해 데이터 업데이트 등)
+
+                // 이전 화면으로 이동
+                navController.popBackStack()
+            }
         }
 
         composable<Alarm> {
-            AlarmScreen()
+            AlarmScreen(
+                viewModel = alarmViewModel
+            )
         }
 
         composable<ProfileEdit> {

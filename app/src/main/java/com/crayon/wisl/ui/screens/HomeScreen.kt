@@ -4,6 +4,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -11,6 +12,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -175,8 +178,6 @@ fun HomeScreen(
         }
     }
 
-    var currentPage by remember { mutableStateOf(0) }
-
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -209,51 +210,38 @@ fun HomeScreen(
                 }
 
                 item {
-                    val lazyListState = rememberLazyListState()
+                    val pagerState = rememberPagerState(pageCount = { popularPosts.size })
 
-                    LaunchedEffect(lazyListState.firstVisibleItemIndex, lazyListState.firstVisibleItemScrollOffset) {
-                        val info = lazyListState.layoutInfo
-                        val viewportWidth = (info.viewportEndOffset - info.viewportStartOffset).toFloat()
-                        val offset = lazyListState.firstVisibleItemScrollOffset.toFloat()
-                        val visibleIndex = lazyListState.firstVisibleItemIndex
-                        currentPage = if (offset > viewportWidth / 2f) {
-                            (visibleIndex + 1).coerceAtMost(popularPosts.size - 1)
-                        } else {
-                            visibleIndex
-                        }
-                    }
-
-                    LazyRow(
-                        state = lazyListState,
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        items(popularPosts) { post ->
+                    Column {
+                        HorizontalPager(
+                            state = pagerState,
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                            pageSpacing = 16.dp,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { page ->
                             PopularPostCard(
-                                post,
-                                onClick = { title -> onNavigateToIdeaDetail(title) },
-                                modifier = Modifier.fillParentMaxWidth()
+                                post = popularPosts[page],
+                                onClick = { title -> onNavigateToIdeaDetail(title) }
                             )
                         }
-                    }
-                }
 
-                item {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 16.dp),
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        repeat(popularPosts.size) { index ->
-                            Box(
-                                modifier = Modifier
-                                    .size(8.dp)
-                                    .clip(CircleShape)
-                                    .background(if (index == currentPage) Main_Navy else Light_Gray)
-                            )
-                            if (index < popularPosts.size - 1) {
-                                Spacer(modifier = Modifier.width(8.dp))
+                        // 페이지 인디케이터
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 16.dp),
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            repeat(popularPosts.size) { index ->
+                                Box(
+                                    modifier = Modifier
+                                        .size(8.dp)
+                                        .clip(CircleShape)
+                                        .background(if (index == pagerState.currentPage) Main_Navy else Light_Gray)
+                                )
+                                if (index < popularPosts.size - 1) {
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                }
                             }
                         }
                     }
@@ -321,7 +309,8 @@ fun HomeScreen(
                                 if (!searchQuery.isNullOrEmpty()) {
                                     SelectedToken(
                                         text = searchQuery!!,
-                                        onRemove = { viewModel.clearSearchQuery() }
+                                        onRemove = { viewModel.clearSearchQuery() },
+                                        onClick = { showBottomSheet = true }
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
                                 }
@@ -331,7 +320,8 @@ fun HomeScreen(
                                         text = category,
                                         onRemove = {
                                             selectedCategories = selectedCategories - category
-                                        }
+                                        },
+                                        onClick = { showBottomSheet = true }
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
                                 }
@@ -533,13 +523,21 @@ private fun ChipPill(
 }
 
 @Composable
-private fun SelectedToken(text: String, onRemove: () -> Unit = {}) {
+private fun SelectedToken(
+    text: String,
+    onRemove: () -> Unit = {},
+    onClick: () -> Unit = {}
+) {
     val noRipple = remember { MutableInteractionSource() }
 
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(18.dp))
             .background(Main_Navy)
+            .clickable(
+                interactionSource = noRipple,
+                indication = null
+            ) { onClick() }
             .padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
         Row(

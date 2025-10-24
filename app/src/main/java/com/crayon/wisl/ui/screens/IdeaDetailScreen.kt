@@ -394,8 +394,30 @@ fun IdeaDetailScreen(
                                         indication = null
                                     ) {
                                         if (commentText.isNotBlank()) {
-                                            // TODO: 댓글 전송 로직
+                                            // 새 댓글 생성
+                                            val newComment = Comment(
+                                                id = System.currentTimeMillis(),
+                                                author = Author(id = 0, name = "나", profileImage = ""),
+                                                content = commentText,
+                                                createdAt = "방금 전",  // 간단하게 "방금 전"으로 표시
+                                                likeCount = 0,
+                                                isLiked = false,
+                                                replies = emptyList()
+                                            )
+
+                                            // 댓글 목록에 추가
+                                            commentsWithReplies = commentsWithReplies.toMutableList().apply {
+                                                add(newComment to mutableListOf())
+                                            }
+
+                                            // 입력창 초기화
                                             commentText = ""
+
+                                            // 새 댓글이 추가되면 하단으로 스크롤
+                                            coroutineScope.launch {
+                                                delay(100)
+                                                scrollState.animateScrollTo(scrollState.maxValue)
+                                            }
                                         }
                                     },
                                 contentAlignment = Alignment.Center
