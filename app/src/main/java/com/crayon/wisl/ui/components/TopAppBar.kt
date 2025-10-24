@@ -1,18 +1,19 @@
 package com.crayon.wisl.ui.components
 
 import android.annotation.SuppressLint
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -60,7 +61,7 @@ private fun NoRippleIconButton(
                 if (enabled) {
                     Modifier.clickable(
                         interactionSource = interaction,
-                        indication = null,
+                        indication = null, // ripple 제거
                         onClick = onClick
                     )
                 } else {
@@ -93,7 +94,7 @@ private fun NoRippleTextButton(
                 if (enabled) {
                     Modifier.clickable(
                         interactionSource = interaction,
-                        indication = null,
+                        indication = null, // ripple 제거
                         onClick = onClick
                     )
                 } else {
@@ -108,6 +109,71 @@ private fun NoRippleTextButton(
             fontSize = fontSize.sp,
             fontWeight = fontWeight,
             color = if (enabled) enabledColor else disabledColor
+        )
+    }
+}
+
+/* ---------- Ripple 없는 커스텀 Switch (크기 변화 애니메이션 제거) ---------- */
+/**
+ * - ripple 완전 제거 (indication = null)
+ * - thumb 크기 고정 (꺼질 때 작아지는 기본 애니 제거)
+ * - 기본 M3 느낌과 유사한 치수 유지
+ */
+@Composable
+fun NoRippleSwitch(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    enabled: Boolean = true,
+    checkedTrackColor: Color = Main_Navy,
+    uncheckedTrackColor: Color = Gray_01,
+    thumbColor: Color = White,
+) {
+    // 트랙/썸 치수 (M3 유사)
+    val trackWidth = 52.dp
+    val trackHeight = 32.dp
+    val padding = 4.dp
+    val thumbSize = 24.dp // 항상 고정 (크기 애니메이션 없음)
+
+    // 좌우 오프셋 계산 (애니메이션은 위치만)
+    val start = padding
+    val end = trackWidth - padding - thumbSize
+    val targetOffset = if (checked) end else start
+    val animatedOffset by animateDpAsState(
+        targetValue = targetOffset,
+        animationSpec = tween(durationMillis = 160), // 부드러운 위치 이동만
+        label = "switchOffset"
+    )
+
+    val interaction = remember { MutableInteractionSource() }
+
+    // 전체 클릭 영역
+    Box(
+        modifier = Modifier
+            .size(trackWidth, trackHeight)
+            .clip(RoundedCornerShape(999.dp))
+            .background(
+                color = if (checked) checkedTrackColor else uncheckedTrackColor
+            )
+            .then(
+                if (enabled) {
+                    Modifier.clickable(
+                        interactionSource = interaction,
+                        indication = null, // ripple 제거
+                        onClick = { onCheckedChange(!checked) }
+                    )
+                } else {
+                    Modifier
+                }
+            ),
+        contentAlignment = Alignment.CenterStart
+    ) {
+        // Thumb (항상 동일한 크기)
+        Box(
+            modifier = Modifier
+                .padding(start = animatedOffset)
+                .size(thumbSize)
+                .clip(CircleShape)
+                .background(thumbColor)
         )
     }
 }
@@ -141,7 +207,7 @@ fun CustomTopAppBar(
                 }
             }
         },
-        actions = actions, // 아래 TopBarActions에서 이미 ripple 제거 버전 사용
+        actions = actions, // 아래 TopBarActions에서 ripple 제거 버전 사용
         colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
             containerColor = Color.White
         )
@@ -265,7 +331,7 @@ fun TopBarActions(
             )
         }
 
-        // 프로필: 설정(메뉴) + 스위치(스위치는 원래 ripple 없음)
+        // 프로필: 설정(메뉴) + 스위치 (커스텀 NoRippleSwitch 사용)
         dest?.hasRoute(Profile::class) == true -> {
             var isAlarmEnabled by remember { mutableStateOf(true) }
 
@@ -286,7 +352,7 @@ fun TopBarActions(
                 ) {
                     Row(
                         modifier = Modifier
-                            .padding(horizontal = 8.dp),
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -299,15 +365,13 @@ fun TopBarActions(
 
                         Spacer(modifier = Modifier.width(24.dp))
 
-                        Switch(
+                        // ✅ ripple 제거 + 크기 변화 없는 스위치
+                        NoRippleSwitch(
                             checked = isAlarmEnabled,
                             onCheckedChange = { isAlarmEnabled = it },
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = White,
-                                checkedTrackColor = Main_Navy,
-                                uncheckedThumbColor = White,
-                                uncheckedTrackColor = Gray_01
-                            )
+                            checkedTrackColor = Main_Navy,
+                            uncheckedTrackColor = Gray_01,
+                            thumbColor = White
                         )
                     }
                 }

@@ -1,7 +1,12 @@
 package com.crayon.wisl.ui.screens
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -14,10 +19,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.rememberAsyncImagePainter
 import com.crayon.wisl.ui.theme.Dark_Navy_01
 import com.crayon.wisl.ui.theme.Light_Gray_03
 import com.crayon.wisl.ui.theme.Main_Navy
@@ -32,6 +40,16 @@ fun ProfileEditScreen(
     var introduction by remember { mutableStateOf("저는 샤이진우입니다.") }
     var selectedGender by remember { mutableStateOf("남") }
     var selectedAge by remember { mutableStateOf("20대") }
+
+    // ✅ 갤러리에서 선택한 이미지 URI 저장
+    var profileImageUri by remember { mutableStateOf<Uri?>(null) }
+
+    // ✅ 갤러리 런처
+    val galleryLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        profileImageUri = uri
+    }
 
     Column(
         modifier = Modifier
@@ -58,12 +76,22 @@ fun ProfileEditScreen(
                     .background(White),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    painter = painterResource(com.crayon.wisl.R.drawable.ic_profile_img_1),
-                    contentDescription = "프로필 이미지",
-                    tint = Color.Unspecified,
-                    modifier = Modifier.size(80.dp)
-                )
+                if (profileImageUri != null) {
+                    // ✅ 갤러리에서 선택한 이미지 표시
+                    Image(
+                        painter = rememberAsyncImagePainter(profileImageUri),
+                        contentDescription = "프로필 이미지",
+                        modifier = Modifier.size(100.dp)
+                    )
+                } else {
+                    // ✅ 기본 아이콘 표시
+                    Icon(
+                        painter = painterResource(com.crayon.wisl.R.drawable.ic_profile_img_1),
+                        contentDescription = "프로필 이미지",
+                        tint = Color.Unspecified,
+                        modifier = Modifier.size(80.dp)
+                    )
+                }
             }
 
             // 수정 아이콘
@@ -71,7 +99,10 @@ fun ProfileEditScreen(
                 modifier = Modifier
                     .size(32.dp)
                     .clip(CircleShape)
-                    .background(Main_Navy),
+                    .background(Main_Navy)
+                    .clickable {
+                        galleryLauncher.launch("image/*") // ✅ 갤러리 실행
+                    },
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -296,13 +327,24 @@ fun GenderButton(
             contentColor = if (isSelected) White else Main_Navy
         ),
         shape = RoundedCornerShape(8.dp),
-        border = if (!isSelected) BorderStroke(1.5.dp, Main_Navy) else null
+        border = if (!isSelected) BorderStroke(1.5.dp, Main_Navy) else null,
+        contentPadding = PaddingValues(0.dp) // ✅ 버튼 기본 패딩 제거
     ) {
         Text(
             text = text,
+            // 필요 시 여기 숫자만 바꿔도 됨
             fontSize = 18.sp,
+            lineHeight = 18.sp,                  // ✅ 줄 높이를 글자 크기와 동일하게
+            maxLines = 1,                        // ✅ 무조건 한 줄
+            softWrap = false,                    // ✅ 줄바꿈 금지
+            overflow = TextOverflow.Ellipsis,    // ✅ 너무 크면 … 처리(튐 방지)
             color = if (isSelected) White else Main_Navy,
-            fontWeight = FontWeight.Medium
+            fontWeight = FontWeight.Medium,
+            style = TextStyle(
+                platformStyle = PlatformTextStyle( // ✅ 안드로이드 폰트 기본 패딩 제거
+                    includeFontPadding = false
+                )
+            )
         )
     }
 }
@@ -322,13 +364,23 @@ fun AgeButton(
             contentColor = if (isSelected) White else Main_Navy
         ),
         shape = RoundedCornerShape(8.dp),
-        border = if (!isSelected) BorderStroke(1.5.dp, Main_Navy) else null
+        border = if (!isSelected) BorderStroke(1.5.dp, Main_Navy) else null,
+        contentPadding = PaddingValues(0.dp) // ✅ 버튼 기본 패딩 제거
     ) {
         Text(
-            text = text,
+            text = text,                         // "20대", "30대" 등
             fontSize = 16.sp,
+            lineHeight = 16.sp,                  // ✅ 줄 높이를 글자 크기와 동일하게
+            maxLines = 1,                        // ✅ 무조건 한 줄
+            softWrap = false,                    // ✅ 줄바꿈 금지
+            overflow = TextOverflow.Ellipsis,    // ✅ 너무 크면 … 처리
             color = if (isSelected) White else Main_Navy,
-            fontWeight = FontWeight.Medium
+            fontWeight = FontWeight.Medium,
+            style = TextStyle(
+                platformStyle = PlatformTextStyle(
+                    includeFontPadding = false   // ✅ 폰트 상하 여백 제거
+                )
+            )
         )
     }
 }
