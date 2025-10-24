@@ -17,8 +17,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.crayon.wisl.data.response.PointHistory
@@ -122,22 +127,32 @@ fun PointScreen() {
                             containerColor = Yellow_02
                         ),
                         shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
-                        modifier = Modifier.height(40.dp)
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), // ✅ 내부 여백 최소화
+                        modifier = Modifier.defaultMinSize(minHeight = 40.dp) // ✅ 최소 높이만 지정
                     ) {
                         Text(
                             text = "충전",
                             color = Black,
                             fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                            style = LocalTextStyle.current.copy(
+                                platformStyle = androidx.compose.ui.text.PlatformTextStyle(
+                                    includeFontPadding = false
+                                )
+                            )
                         )
+                        Spacer(modifier = Modifier.width(4.dp))
                         Icon(
                             painter = painterResource(com.crayon.wisl.R.drawable.ic_thunder),
                             contentDescription = null,
                             tint = Color.Unspecified,
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier.size(20.dp)
                         )
                     }
+
                 }
             }
         }
@@ -316,53 +331,170 @@ fun PointScreen() {
 
 @Composable
 fun PointHistoryItem(history: PointHistory) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+    val density = LocalDensity.current
+    val measurer = rememberTextMeasurer()
+
+    // 스타일(실제 그리는 Text와 동일하게)
+    val dateStyle = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Gray_01)
+    val typeStyle = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Dark_Navy_01)
+    val amountStyle = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Dark_Navy_01)
+
+    // 고정 크기 요소들 (아이콘 36dp, 아이콘-텍스트 간격 12dp)
+    val iconDp = 36.dp
+    val gapDp = 12.dp
+    val rightStartPaddingDp = 8.dp // 금액 앞 여백(작게)
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // 아이콘
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape),
-                contentAlignment = Alignment.Center
+        // 가용 폭(px)
+        val maxWidthPx = with(density) { maxWidth.toPx() }
+
+        // 왼쪽 텍스트 너비(px) — 위/아래 중 더 넓은 값 사용(컬럼이니까)
+        val dateW = measurer.measure(history.date, style = dateStyle).size.width.toFloat()
+        val typeW = measurer.measure(history.type, style = typeStyle).size.width.toFloat()
+        val leftTextW = maxOf(dateW, typeW)
+
+        // 아이콘 + 간격까지 포함한 왼쪽 총 너비(px)
+        val leftBlockW = with(density) { iconDp.toPx() + gapDp.toPx() } + leftTextW
+
+        // 오른쪽 금액 텍스트 너비(px)
+        val amountW = measurer.measure(
+            text = "${if (history.isPlus) "+" else ""}${String.format("%,d", history.amount)}원",
+            style = amountStyle
+        ).size.width.toFloat()
+
+        val rightPadPx = with(density) { rightStartPaddingDp.toPx() }
+
+        // 한 줄 배치 가능 여부 체크
+        val fitsInOneRow = leftBlockW + rightPadPx + amountW <= maxWidthPx
+
+        if (fitsInOneRow) {
+            // ✅ 기존 UI 유지(한 줄)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    painter = if (history.isPlus) painterResource(com.crayon.wisl.R.drawable.ic_point_add) else painterResource(com.crayon.wisl.R.drawable.ic_funding_point),
-                    contentDescription = null,
-                    tint = Color.Unspecified,
-                    modifier = Modifier.size(40.dp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(iconDp)
+                            .clip(CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            painter = if (history.isPlus)
+                                painterResource(com.crayon.wisl.R.drawable.ic_point_add)
+                            else
+                                painterResource(com.crayon.wisl.R.drawable.ic_funding_point),
+                            contentDescription = null,
+                            tint = Color.Unspecified,
+                            modifier = Modifier.size(32.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(gapDp))
+                    Column {
+                        Text(
+                            text = history.date,
+                            fontSize = 12.sp,
+                            color = Gray_01,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = history.type,
+                            fontSize = 16.sp,
+                            color = Dark_Navy_01,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                Text(
+                    text = "${if (history.isPlus) "+" else ""}${String.format("%,d", history.amount)}원",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Dark_Navy_01,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.padding(start = rightStartPaddingDp)
                 )
             }
+        } else {
+            // ✅ 공간이 부족하면 금액을 다음 줄로 내려서 우측 정렬
+            Column(
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(iconDp)
+                            .clip(CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            painter = if (history.isPlus)
+                                painterResource(com.crayon.wisl.R.drawable.ic_point_add)
+                            else
+                                painterResource(com.crayon.wisl.R.drawable.ic_funding_point),
+                            contentDescription = null,
+                            tint = Color.Unspecified,
+                            modifier = Modifier.size(32.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(gapDp))
+                    Column(
+                        modifier = Modifier.weight(1f) // 왼쪽이 가로 공간 확보
+                    ) {
+                        Text(
+                            text = history.date,
+                            fontSize = 12.sp,
+                            color = Gray_01,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = history.type,
+                            fontSize = 16.sp,
+                            color = Dark_Navy_01,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
 
-            Spacer(modifier = Modifier.width(12.dp))
-
-            Column {
+                // ↓ 아래줄 우측 정렬된 금액
                 Text(
-                    text = history.date,
-                    fontSize = 12.sp,
-                    color = Gray_01,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = history.type,
+                    text = "${if (history.isPlus) "+" else ""}${String.format("%,d", history.amount)}원",
                     fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
                     color = Dark_Navy_01,
-                    fontWeight = FontWeight.Bold
+                    textAlign = TextAlign.End,
+                    maxLines = 2,          // 혹시 더 커져도 2줄까지 허용
+                    softWrap = true,
+                    overflow = TextOverflow.Clip,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp)
                 )
             }
         }
-
-        // 금액
-        Text(
-            text = "${if (history.isPlus) "+" else ""}${String.format("%,d", history.amount)}원",
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Bold,
-            color = Dark_Navy_01
-        )
     }
 }
