@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -47,6 +49,7 @@ fun MyContractsScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ContractListItem(
     contract: Contract,
@@ -69,11 +72,12 @@ fun ContractListItem(
                     .fillMaxWidth()
                     .padding(16.dp)
             ) {
-                // 상단 - 회사명/작성자와 날짜
-                Row(
+                // 상단 - 회사명/작성자와 날짜 (FlowRow 사용)
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.Center,
+                    maxItemsInEachRow = 2
                 ) {
                     // 왼쪽: 회사명 또는 작성자
                     if (contract.userType == UserType.USER && contract.companyName != null) {
@@ -81,14 +85,20 @@ fun ContractListItem(
                             text = contract.companyName,
                             fontSize = 16.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = Dark_Navy_01
+                            color = Dark_Navy_01,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
                         )
                     } else {
                         Text(
                             text = "기획자 ${contract.author}",
                             fontSize = 14.sp,
                             color = Navy_02,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
                         )
                     }
 
@@ -97,7 +107,9 @@ fun ContractListItem(
                         text = contract.date,
                         fontSize = 12.sp,
                         color = Light_Gray_03,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
 
@@ -108,7 +120,9 @@ fun ContractListItem(
                         text = "대표이사 ${contract.author}",
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Navy_02
+                        color = Navy_02,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
 
@@ -180,12 +194,14 @@ fun ContractListItem(
                                     text = "${contract.matchingCount}개 기업 매칭",
                                     fontSize = 14.sp,
                                     color = Navy_02,
-                                    fontWeight = FontWeight.SemiBold
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
                     }
-                    }
+                }
             }
         }
     }

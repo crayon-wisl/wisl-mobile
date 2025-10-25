@@ -13,6 +13,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -117,15 +118,15 @@ fun FundingCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(IntrinsicSize.Min)
                 .padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.Top
         ) {
             // 이미지 영역
             Box(
                 modifier = Modifier
                     .width(80.dp)
-                    .fillMaxHeight()
+                    .height(80.dp)
             ) {
                 AsyncImage(
                     model = funding.imageUrl,
@@ -151,16 +152,18 @@ fun FundingCard(
                         fontSize = 10.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = White,
-                        modifier = Modifier.padding(horizontal = 6.dp)
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
 
             // 내용 영역
-            Box(
+            Column(
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxHeight()
+                    .heightIn(min = 80.dp)
             ) {
                 // 날짜 - 오른쪽 상단
                 Text(
@@ -168,78 +171,91 @@ fun FundingCard(
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = Light_Gray_03,
-                    modifier = Modifier.align(Alignment.TopEnd)
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
 
-                // 내용
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(top = 20.dp),
-                    verticalArrangement = Arrangement.SpaceBetween
+                Spacer(modifier = Modifier.height(4.dp))
+
+                // 제목
+                Text(
+                    text = funding.title,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Dark_Navy_01,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                Spacer(modifier = Modifier.height(2.dp))
+
+                // 부제목
+                Text(
+                    text = funding.subtitle,
+                    fontSize = 12.sp,
+                    color = Gray_01,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                Spacer(modifier = Modifier.weight(1f))
+
+                // 하단: 금액과 버튼
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Bottom
                 ) {
-                    Column {
+                    Column(
+                        modifier = Modifier.weight(1f)
+                    ) {
                         Text(
-                            text = funding.title,
-                            fontSize = 14.sp,
+                            text = funding.amount,
+                            fontSize = 16.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = Dark_Navy_01
+                            color = Dark_Navy_01,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
 
-                        // 중단: 부제목
-                        Text(
-                            text = funding.subtitle,
-                            fontSize = 12.sp,
-                            color = Gray_01,
-                            fontWeight = FontWeight.Medium
-                        )
+                        // 선물 전달 완료 (있을 경우에만)
+                        if (funding.deliveryDate != null) {
+                            Text(
+                                text = "${funding.deliveryDate} 선물 전달 완료",
+                                fontSize = 10.sp,
+                                color = Main_Navy,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
 
-                        Spacer(modifier = Modifier.weight(1f))
+                    if (showCancelButton) {
+                        Spacer(modifier = Modifier.width(8.dp))
 
-                        // 하단: 금액과 버튼
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.Bottom
+                        TextButton(
+                            onClick = { /* 취소 동작 */ },
+                            colors = ButtonDefaults.textButtonColors(
+                                contentColor = Dark_Navy_01,
+                                containerColor = Light_Gray
+                            ),
+                            contentPadding = PaddingValues(
+                                horizontal = 12.dp,
+                                vertical = 6.dp
+                            ),
+                            modifier = Modifier
+                                .wrapContentWidth()
+                                .heightIn(min = 32.dp)
                         ) {
-                            Column {
-                                Text(
-                                    text = funding.amount,
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Dark_Navy_01
-                                )
-
-                                // 선물 전달 완료 (있을 경우에만)
-                                if (funding.deliveryDate != null) {
-                                    Text(
-                                        text = "${funding.deliveryDate} 선물 전달 완료",
-                                        fontSize = 10.sp,
-                                        color = Main_Navy
-                                    )
-                                }
-                            }
-
-                            if (showCancelButton) {
-                                TextButton(
-                                    onClick = { /* 취소 동작 */ },
-                                    colors = ButtonDefaults.textButtonColors(
-                                        contentColor = Dark_Navy_01,
-                                        containerColor = Light_Gray
-                                    ),
-                                    contentPadding = PaddingValues(
-                                        horizontal = 8.dp
-                                    ),
-                                    modifier = Modifier.height(32.dp)
-                                ) {
-                                    Text(
-                                        text = "후원 취소",
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = Dark_Navy_01
-                                    )
-                                }
-                            }
+                            Text(
+                                text = "후원 취소",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Dark_Navy_01
+                            )
                         }
                     }
                 }
