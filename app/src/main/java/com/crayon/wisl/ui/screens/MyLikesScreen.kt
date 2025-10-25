@@ -31,125 +31,46 @@ import com.crayon.wisl.ui.theme.Main_Navy
 import com.crayon.wisl.ui.theme.Red
 import com.crayon.wisl.ui.theme.White
 import com.crayon.wisl.ui.theme.Yellow_02
+import com.crayon.wisl.viewmodel.LikedPlanListState
+import com.crayon.wisl.viewmodel.MyLikesViewModel
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MyLikesScreen(
-    onNavigateToIdeaDetail: (String) -> Unit = {}
+    onNavigateToIdeaDetail: (String) -> Unit = {},
+    viewModel: MyLikesViewModel = androidx.hilt.navigation.compose.hiltViewModel()
 ) {
     var selectedTab by remember { mutableStateOf(0) }
     val tabs = listOf("아이디어", "기획안", "펀딩")
 
-    // 샘플 데이터 - 아이디어
+    // 화면 진입 시 좋아요 기획안 로드
+    LaunchedEffect(Unit) { viewModel.loadLikedPlans() }
+
+    // ViewModel 상태
+    val likedPlanState by viewModel.state.collectAsState()
+
+    // 샘플(아이디어/펀딩) — 기존 유지
     val posts = listOf(
         Post(1, "블루투스 샤워기 좀 누가 만들어주세요. 제발요", "1", "10", "카테고리", "2025.09.20"),
-        Post(
-            2,
-            "블루투스 샤워기 좀 누가 만들어주세요.",
-            "1",
-            "10",
-            "카테고리",
-            "2025.09.20"
-        ),
-        Post(
-            3,
-            "뭐, 커피?",
-            "999+",
-            "999+",
-            "카테고리",
-            "2025.09.20",
-            imageUrl = "https://picsum.photos/200"
-        ),
+        Post(2, "블루투스 샤워기 좀 누가 만들어주세요.", "1", "10", "카테고리", "2025.09.20"),
+        Post(3, "뭐, 커피?", "999+", "999+", "카테고리", "2025.09.20", imageUrl = "https://picsum.photos/200"),
         Post(4, "블루투스 샤워기 좀 누가 만들어주세요.", "1", "10", "카테고리", "2025.09.20"),
         Post(5, "블루투스 샤워기 좀 누가 만들어주세요.", "1", "10", "카테고리", "2025.09.20"),
-        Post(
-            6,
-            "블루투스 샤워기 좀 누가 만들어주세요.",
-            "1",
-            "10",
-            "카테고리",
-            "2025.09.20",
-            imageUrl = "https://picsum.photos/201"
-        ),
+        Post(6, "블루투스 샤워기 좀 누가 만들어주세요.", "1", "10", "카테고리", "2025.09.20", imageUrl = "https://picsum.photos/201"),
         Post(7, "블루투스 샤워기 좀 누가 만들어주세요.", "1", "10", "카테고리", "2025.09.20")
     )
 
-    // 샘플 데이터 - 기획안
-    val plans = listOf(
-        Plan(
-            1, "블루투스 샤워기 좀 누가 만들어주세요.",
-            "야간 배달 시 안전을 위한 실시간 위치 공유 기능을 추가 해주세요..",
-            "522", MatchingStatus.BEFORE, "2025.09.20", "카테고리"
-        ),
-        Plan(
-            2, "블루투스 샤워기 좀 누가 만들어주세요.",
-            "야간 배달 시 안전을 위한 실시간 위치 공유 기능을 추가 해주세요..",
-            "522", MatchingStatus.IN_PROGRESS, "2025.09.20", "카테고리"
-        ),
-        Plan(
-            3, "블루투스 샤워기 좀 누가 만들어주세요.",
-            "야간 배달 시 안전을 위한 실시간 위치 공유 기능을 추가 해주세요..",
-            "522", MatchingStatus.COMPLETED, "2025.09.20", "카테고리"
-        ),
-        Plan(
-            4, "블루투스 샤워기 좀 누가 만들어주세요.",
-            "야간 배달 시 안전을 위한 실시간 위치 공유 기능을 추가 해주세요..",
-            "522", MatchingStatus.IN_PROGRESS, "2025.09.20", "카테고리"
-        )
-    )
-
-    // 샘플 데이터 - 펀딩
     val fundings = listOf(
-        Funding(
-            1,
-            "한동근 티셔츠 판매합니다!!!",
-            "카테고리",
-            "10,000,000",
-            "10,000,000",
-            65,
-            "44명 펀딩 중",
-            "2025.09.20"
-        ),
-        Funding(
-            2,
-            "한동근 티셔츠 판매합니다!!!",
-            "카테고리",
-            "10,000,000",
-            "10,000,000",
-            65,
-            "44명 펀딩 중",
-            "2025.09.20",
-            "https://picsum.photos/201"
-        ),
-        Funding(
-            3,
-            "한동근 티셔츠 판매합니다!!!",
-            "카테고리",
-            "10,000,000",
-            "10,000,000",
-            65,
-            "44명 펀딩 중",
-            "2025.09.20"
-        ),
-        Funding(
-            4,
-            "한동근 티셔츠 판매합니다!!!",
-            "카테고리",
-            "10,000,000",
-            "10,000,000",
-            65,
-            "44명 펀딩 중",
-            "2025.09.20",
-            "https://picsum.photos/203"
-        )
+        Funding(1, "한동근 티셔츠 판매합니다!!!", "카테고리", "10,000,000", "10,000,000", 65, "44명 펀딩 중", "2025.09.20"),
+        Funding(2, "한동근 티셔츠 판매합니다!!!", "카테고리", "10,000,000", "10,000,000", 65, "44명 펀딩 중", "2025.09.20", "https://picsum.photos/201"),
+        Funding(3, "한동근 티셔츠 판매합니다!!!", "카테고리", "10,000,000", "10,000,000", 65, "44명 펀딩 중", "2025.09.20"),
+        Funding(4, "한동근 티셔츠 판매합니다!!!", "카테고리", "10,000,000", "10,000,000", 65, "44명 펀딩 중", "2025.09.20", "https://picsum.photos/203")
     )
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(White)
+        modifier = Modifier.fillMaxSize().background(White)
     ) {
-        // 탭 영역
+        // 탭
         ScrollableTabRow(
             selectedTabIndex = selectedTab,
             modifier = Modifier.fillMaxWidth(),
@@ -182,41 +103,58 @@ fun MyLikesScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // 게시글 리스트
+        // 리스트
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             when (selectedTab) {
-                0 -> {
-                    items(posts) { post ->
-                        LikedPostItem(
-                            post = post,
-                            onClick = { onNavigateToIdeaDetail(post.content) }
-                        )
+                // 아이디어: 샘플 유지
+                0 -> items(posts) { post ->
+                    LikedPostItem(
+                        post = post,
+                        onClick = { onNavigateToIdeaDetail(post.content) }
+                    )
+                }
+
+                // ✅ 기획안: ViewModel 데이터 사용
+                1 -> when (val s = likedPlanState) {
+                    is LikedPlanListState.Loading -> {
+                        item { CircularProgressIndicator(modifier = Modifier.padding(16.dp)) }
+                    }
+                    is LikedPlanListState.Error -> {
+                        item {
+                            Text(
+                                text = s.message,
+                                color = Red,
+                                fontSize = 14.sp,
+                                modifier = Modifier.padding(16.dp)
+                            )
+                        }
+                    }
+                    is LikedPlanListState.Success -> {
+                        items(s.plans) { plan ->
+                            LikedPlanItem(
+                                plan = plan, // PlanLikeResponse
+                                onClick = { /* 상세로 이동 */ }
+                            )
+                        }
                     }
                 }
-                1 -> {
-                    items(plans) { plan ->
-                        LikedPlanItem(
-                            plan = plan,
-                            onClick = { /* 기획안 상세로 이동 */ }
-                        )
-                    }
-                }
-                2 -> {
-                    items(fundings) { funding ->
-                        LikedFundingItem(
-                            funding = funding,
-                            onClick = { /* 펀딩 상세로 이동 */ }
-                        )
-                    }
+
+                // 펀딩: 샘플 유지
+                2 -> items(fundings) { funding ->
+                    LikedFundingItem(
+                        funding = funding,
+                        onClick = { /* 상세로 이동 */ }
+                    )
                 }
             }
         }
     }
 }
+
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -371,30 +309,22 @@ fun LikedPostItem(
         }
     }
 }
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LikedPlanItem(
-    plan: Plan,
+    plan: com.crayon.wisl.data.response.PlanLikeResponse,
     onClick: () -> Unit = {}
 ) {
     Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
         shape = RoundedCornerShape(20.dp),
         color = White,
         shadowElevation = 4.dp
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp)
-        ) {
-            // 제목과 하트 아이콘
-            Row(
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+
+            // 제목 + 하트
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = plan.title,
                     fontSize = 16.sp,
@@ -404,9 +334,7 @@ fun LikedPlanItem(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
-
                 Spacer(modifier = Modifier.width(6.dp))
-
                 Icon(
                     painter = painterResource(id = com.crayon.wisl.R.drawable.ic_heart_filled),
                     contentDescription = "좋아요",
@@ -417,7 +345,7 @@ fun LikedPlanItem(
 
             Spacer(modifier = Modifier.height(4.dp))
 
-            // 내용
+            // 내용(1줄)
             Text(
                 text = plan.content,
                 fontSize = 12.sp,
@@ -428,30 +356,26 @@ fun LikedPlanItem(
 
             Spacer(modifier = Modifier.height(6.dp))
 
-            // 하단 정보 영역
+            // 하단: 제안수 + 날짜/카테고리
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalArrangement = Arrangement.Center,
                 maxItemsInEachRow = 2
             ) {
-                // 좋아요 및 제안 상태
+                // 제안 수
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Icon(
                         painter = painterResource(id = com.crayon.wisl.R.drawable.ic_heart_filled),
-                        contentDescription = "좋아요",
+                        contentDescription = "제안 수",
                         tint = Yellow_02,
                         modifier = Modifier.size(14.dp)
                     )
                     Text(
-                        text = if (plan.matchingStatus == MatchingStatus.IN_PROGRESS) {
-                            "${plan.likes}개 기업 제안 중"
-                        } else {
-                            "${plan.likes}개 기업 제안"
-                        },
+                        text = "${plan.proposalNum}개 기업 제안",
                         fontSize = 12.sp,
                         color = Yellow_02,
                         fontWeight = FontWeight.SemiBold,
@@ -460,24 +384,20 @@ fun LikedPlanItem(
                     )
                 }
 
-                // 날짜 & 카테고리
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.Center,
                     maxItemsInEachRow = 2
                 ) {
                     Text(
-                        text = plan.date,
+                        text = plan.displayDate, // "YYYY.MM.DD"
                         fontSize = 12.sp,
                         color = Gray_01,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Surface(
-                        color = Main_Navy,
-                        shape = RoundedCornerShape(20.dp)
-                    ) {
+                    Surface(color = Main_Navy, shape = RoundedCornerShape(20.dp)) {
                         Text(
                             text = plan.category,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
@@ -493,6 +413,7 @@ fun LikedPlanItem(
         }
     }
 }
+
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
