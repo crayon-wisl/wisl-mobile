@@ -3,7 +3,9 @@ package com.crayon.wisl.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.crayon.wisl.data.response.PlanListResponse
+import com.crayon.wisl.data.response.ProposalHistoryResponse
 import com.crayon.wisl.repository.PlanRepository
+import com.crayon.wisl.repository.ProposalRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -13,9 +15,13 @@ import javax.inject.Inject
 
 @HiltViewModel
 class MyPostViewModel @Inject constructor(
-    private val planRepository: PlanRepository
+    private val planRepository: PlanRepository,
+    private val proposalRepository: ProposalRepository
 ) : ViewModel() {
 
+    // ------------------------
+    // 기획안 상태
+    // ------------------------
     private val _planListState = MutableStateFlow<PlanListState>(PlanListState.Loading)
     val planListState: StateFlow<PlanListState> = _planListState.asStateFlow()
 
@@ -34,6 +40,28 @@ class MyPostViewModel @Inject constructor(
                 }
         }
     }
+
+    // ------------------------
+    // 제안서 상태
+    // ------------------------
+    private val _proposalsState = MutableStateFlow<ProposalsState>(ProposalsState.Loading)
+    val proposalsState: StateFlow<ProposalsState> = _proposalsState.asStateFlow()
+
+    /** 제안서 목록 로드 (/proposals/history) */
+    fun loadProposals() {
+        viewModelScope.launch {
+            _proposalsState.value = ProposalsState.Loading
+            proposalRepository.getProposalsHistory()
+                .onSuccess { items ->
+                    _proposalsState.value = ProposalsState.Success(items)
+                }
+                .onFailure { e ->
+                    _proposalsState.value = ProposalsState.Error(
+                        e.message ?: "제안서 목록을 불러오지 못했습니다."
+                    )
+                }
+        }
+    }
 }
 
 /** 기획안 목록 상태 */
@@ -41,4 +69,11 @@ sealed class PlanListState {
     object Loading : PlanListState()
     data class Success(val plans: List<PlanListResponse>) : PlanListState()
     data class Error(val message: String) : PlanListState()
+}
+
+/** 제안서 목록 상태 */
+sealed class ProposalsState {
+    object Loading : ProposalsState()
+    data class Success(val items: List<ProposalHistoryResponse>) : ProposalsState()
+    data class Error(val message: String) : ProposalsState()
 }

@@ -476,7 +476,6 @@ fun FloatingAddButton(
             painter = painterResource(com.crayon.wisl.R.drawable.ic_plus),
             contentDescription = "추가",
             tint = Color.White,
-            modifier = Modifier.size(28.dp) // 기존 헤더 버튼과 같은 아이콘 크기
         )
     }
 }

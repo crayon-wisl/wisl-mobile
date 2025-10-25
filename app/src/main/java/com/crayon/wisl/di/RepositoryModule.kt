@@ -8,6 +8,8 @@ import com.crayon.wisl.repository.FcmRepository
 import com.crayon.wisl.repository.FcmRepositoryImpl
 import com.crayon.wisl.repository.PlanRepository
 import com.crayon.wisl.repository.PlanRepositoryImpl
+import com.crayon.wisl.repository.ProposalRepository
+import com.crayon.wisl.repository.ProposalRepositoryImpl
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -35,9 +37,16 @@ abstract class RepositoryModule {
     abstract fun bindAlarmRepository(
         alarmRepositoryImpl: AlarmRepositoryImpl
     ): AlarmRepository
+
     @Binds
     @Singleton
     abstract fun bindPlanRepository(
         planRepositoryImpl: PlanRepositoryImpl
     ): PlanRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindProposalRepository(
+        proposalRepository: ProposalRepositoryImpl
+    ): ProposalRepository
 }

@@ -38,11 +38,12 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.crayon.wisl.viewmodel.MyPostViewModel
 import com.crayon.wisl.viewmodel.PlanListState
 import androidx.compose.foundation.layout.FlowRow
+import com.crayon.wisl.viewmodel.ProposalsState
 
 @Composable
 fun MyPostScreen(
     onNavigateToIdeaDetail: (String) -> Unit = {},
-    viewModel: MyPostViewModel = hiltViewModel()
+    viewModel: MyPostViewModel = hiltViewModel(),
 ) {
     var selectedTab by remember { mutableStateOf(0) }
     val tabs = listOf("아이디어", "기획안", "제안서", "펀딩")
@@ -50,6 +51,7 @@ fun MyPostScreen(
     // 화면 최초 진입 시 기획안 목록 로드
     LaunchedEffect(Unit) {
         viewModel.loadPlanList()
+        viewModel.loadProposals()
     }
 
     // 샘플 데이터 (아이디어/제안서/펀딩은 기존 그대로)
@@ -78,6 +80,7 @@ fun MyPostScreen(
     )
 
     val planListState by viewModel.planListState.collectAsState()
+    val proposalsState by viewModel.proposalsState.collectAsState()
 
     Column(
         modifier = Modifier
@@ -165,11 +168,28 @@ fun MyPostScreen(
 
                 // 제안서: 샘플 사용
                 2 -> {
-                    items(proposals) { proposal ->
-                        ProposalPostItem(
-                            proposal = proposal,
-                            onClick = { /* 제안서 상세로 이동 */ }
-                        )
+                    when (val s = proposalsState) {
+                        is ProposalsState.Loading -> {
+                            item { CircularProgressIndicator(modifier = Modifier.padding(16.dp)) }
+                        }
+                        is ProposalsState.Error -> {
+                            item {
+                                Text(
+                                    text = s.message,
+                                    color = Red,
+                                    fontSize = 14.sp,
+                                    modifier = Modifier.padding(16.dp)
+                                )
+                            }
+                        }
+                        is ProposalsState.Success -> {
+                            items(s.items) { item ->
+                                ProposalPostItem( // 아래 새 시그니처
+                                    data = item,
+                                    onClick = { /* 제안서 상세 이동 */ }
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -432,9 +452,12 @@ fun PlanPostItem(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ProposalPostItem(
-    proposal: Proposal,
+    data: com.crayon.wisl.data.response.ProposalHistoryResponse,
     onClick: () -> Unit = {}
 ) {
+    val planning = data.planning
+    val proposal = data.proposal
+
     Surface(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
         shape = RoundedCornerShape(20.dp),
@@ -443,6 +466,7 @@ fun ProposalPostItem(
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
 
+            // 상단: 카테고리 + 상태 + 날짜
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -455,7 +479,7 @@ fun ProposalPostItem(
                 ) {
                     Surface(color = Main_Navy, shape = RoundedCornerShape(20.dp)) {
                         Text(
-                            text = proposal.category,
+                            text = planning.category,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
                             fontSize = 11.sp,
                             color = White,
@@ -464,35 +488,25 @@ fun ProposalPostItem(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Surface(
-                        color = when (proposal.matchingStatus) {
-                            ProposalState.WAITING -> Light_Gray
-                            ProposalState.ACCEPTED -> Yellow
-                            ProposalState.REJECTED -> Red
-                        },
-                        shape = RoundedCornerShape(20.dp)
-                    ) {
+                    val statusColor = when (proposal.status) {
+                        "WAITING" -> Light_Gray
+                        "ACCEPTED" -> Yellow
+                        "REJECTED" -> Red
+                        else -> Light_Gray
+                    }
+                    Surface(color = statusColor, shape = RoundedCornerShape(20.dp)) {
                         Text(
-                            text = when (proposal.matchingStatus) {
-                                ProposalState.WAITING -> "응답 대기 중"
-                                ProposalState.ACCEPTED -> "수락"
-                                ProposalState.REJECTED -> "거절"
-                            },
+                            text = proposal.displayStatusKo, // "응답 대기 중"/"수락"/"거절"
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
                             fontSize = 11.sp,
-                            color = when (proposal.matchingStatus) {
-                                ProposalState.WAITING -> Dark_Navy_01
-                                ProposalState.ACCEPTED -> White
-                                ProposalState.REJECTED -> White
-                            },
+                            color = if (proposal.status == "WAITING") Dark_Navy_01 else White,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1
                         )
                     }
                 }
-
                 Text(
-                    text = proposal.date,
+                    text = proposal.displayDate,
                     fontSize = 12.sp,
                     color = Gray_01,
                     fontWeight = FontWeight.SemiBold,
@@ -503,18 +517,19 @@ fun ProposalPostItem(
 
             Spacer(modifier = Modifier.height(12.dp))
 
+            // 제안서 제목
             Text(
                 text = proposal.title,
                 fontSize = 16.sp,
                 color = Dark_Navy_01,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
-                softWrap = true,
                 overflow = TextOverflow.Ellipsis
             )
 
             Spacer(modifier = Modifier.height(8.dp))
 
+            // 기획안 박스 (기획안 제목/제안 수/기획자)
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 color = Light_Gray_02,
@@ -522,11 +537,10 @@ fun ProposalPostItem(
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
                     Text(
-                        text = proposal.content,
+                        text = planning.title,
                         fontSize = 14.sp,
                         color = Dark_Navy_01,
                         maxLines = 1,
-                        softWrap = false,
                         fontWeight = FontWeight.SemiBold,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.fillMaxWidth()
@@ -546,12 +560,12 @@ fun ProposalPostItem(
                         ) {
                             Icon(
                                 painter = painterResource(id = com.crayon.wisl.R.drawable.ic_heart_filled),
-                                contentDescription = "좋아요",
+                                contentDescription = "제안 수",
                                 tint = Navy_02,
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
-                                text = "${proposal.proposalCount}개 기업 제안 중",
+                                text = "${planning.suggestNum}개 기업 제안",
                                 fontSize = 12.sp,
                                 color = Navy_02,
                                 fontWeight = FontWeight.SemiBold,
@@ -560,7 +574,7 @@ fun ProposalPostItem(
                             )
                         }
                         Text(
-                            text = "작성자",
+                            text = planning.plannerName, // 기획자 이름
                             fontSize = 12.sp,
                             color = Gray_01,
                             fontWeight = FontWeight.SemiBold,
@@ -573,6 +587,7 @@ fun ProposalPostItem(
         }
     }
 }
+
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

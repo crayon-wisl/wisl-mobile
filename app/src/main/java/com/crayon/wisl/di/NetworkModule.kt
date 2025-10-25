@@ -5,6 +5,7 @@ import com.crayon.wisl.api.AlarmApi
 import com.crayon.wisl.api.AuthApi
 import com.crayon.wisl.api.FcmApi
 import com.crayon.wisl.api.PlanApi
+import com.crayon.wisl.api.ProposalApi
 import com.crayon.wisl.util.AuthInterceptor
 import com.crayon.wisl.util.TokenAuthenticator
 import com.crayon.wisl.util.TokenManager
@@ -100,5 +101,11 @@ object NetworkModule {
     @Singleton
     fun providePlanApi(retrofit: Retrofit): PlanApi {
         return retrofit.create(PlanApi::class.java)
+    }
+
+    @Provides
+    @Singleton
+    fun provideProposalApi(retrofit: Retrofit): ProposalApi {
+        return retrofit.create(ProposalApi::class.java)
     }
 }
