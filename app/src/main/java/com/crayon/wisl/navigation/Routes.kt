@@ -60,3 +60,5 @@ object MyContracts
 object UpdatePassword
 @Serializable
 data class FundingDetail(val id: String, val title: String)
+@Serializable
+object FundingCheckout

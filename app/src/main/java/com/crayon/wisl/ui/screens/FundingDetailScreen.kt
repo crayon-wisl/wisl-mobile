@@ -66,7 +66,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.navigation.NavController
 import com.crayon.wisl.R
+import com.crayon.wisl.navigation.FundingCheckout
 import com.crayon.wisl.ui.theme.*
 
 /* ──────────────────────────────────────────────────────────────── */
@@ -114,7 +116,8 @@ fun sampleFundingDetail() = FundingDetail(
 fun FundingDetailScreen(
     detail: FundingDetail,
     onBack: () -> Unit = {},
-    onSupportClick: (List<RewardSelection>) -> Unit = {}
+    onSupportClick: (List<RewardSelection>) -> Unit = {},
+    navController: NavController
 ) {
     var tabIndex by remember { mutableStateOf(0) }
     var showSheet by remember { mutableStateOf(false) }
@@ -314,6 +317,7 @@ fun FundingDetailScreen(
             onConfirm = { selections ->
                 showSheet = false
                 onSupportClick(selections)
+                navController.navigate(FundingCheckout)
             },
             onClose = { showSheet = false },
             onResetSelection = { selectedMap = emptyMap() }

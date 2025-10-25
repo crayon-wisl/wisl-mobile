@@ -16,6 +16,7 @@ import com.crayon.wisl.ui.screens.AlarmScreen
 import com.crayon.wisl.ui.screens.ChatScreen
 import com.crayon.wisl.ui.screens.CompanySignUpScreen
 import com.crayon.wisl.ui.screens.ForgotPasswordScreen
+import com.crayon.wisl.ui.screens.FundingCheckoutScreen
 import com.crayon.wisl.ui.screens.FundingDetailScreen
 import com.crayon.wisl.ui.screens.FundingScreen
 import com.crayon.wisl.ui.screens.HomeScreen
@@ -208,7 +209,7 @@ fun AppNavHost(
         }
 
 
-        composable<FundingDetail> { backStackEntry ->
+        composable<FundingDetail> {  backStackEntry ->
             // ① 라우트 인자 파싱
             val args = backStackEntry.toRoute<FundingDetail>()
 
@@ -224,9 +225,12 @@ fun AppNavHost(
             FundingDetailScreen(
                 detail = detail,
                 onBack = { navController.popBackStack() },
-                onSupportClick = { /* TODO: 후원 플로우 */ }
+                onSupportClick = { /* TODO: 후원 플로우 */ },
+                navController = navController
             )
         }
+
+        composable<FundingCheckout> { FundingCheckoutScreen(navController) }
 
         composable<Chat> {
             ChatScreen()
@@ -413,5 +417,7 @@ fun AppNavHost(
                 }
             )
         }
+
+
     }
 }
