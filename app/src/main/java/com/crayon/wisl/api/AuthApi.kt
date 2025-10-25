@@ -8,7 +8,7 @@ import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.POST
 
-interface AuthApiService {
+interface AuthApi {
 
     @POST("/api/auth/google")
     suspend fun googleLogin(

@@ -2,8 +2,9 @@ package com.crayon.wisl.di
 
 import com.crayon.wisl.BuildConfig
 import com.crayon.wisl.api.AlarmApi
-import com.crayon.wisl.api.AuthApiService
+import com.crayon.wisl.api.AuthApi
 import com.crayon.wisl.api.FcmApi
+import com.crayon.wisl.api.PlanApi
 import com.crayon.wisl.util.AuthInterceptor
 import com.crayon.wisl.util.TokenAuthenticator
 import com.crayon.wisl.util.TokenManager
@@ -36,7 +37,7 @@ object NetworkModule {
     @Singleton
     fun provideTokenAuthenticator(
         tokenManager: TokenManager,
-        authApiProvider: Provider<AuthApiService>
+        authApiProvider: Provider<AuthApi>
     ): TokenAuthenticator = TokenAuthenticator(tokenManager, authApiProvider)
 
     @Provides
@@ -79,8 +80,8 @@ object NetworkModule {
      * */
     @Provides
     @Singleton
-    fun provideAuthApiService(retrofit: Retrofit): AuthApiService {
-        return retrofit.create(AuthApiService::class.java)
+    fun provideAuthApi(retrofit: Retrofit): AuthApi {
+        return retrofit.create(AuthApi::class.java)
     }
 
     @Provides
@@ -93,5 +94,11 @@ object NetworkModule {
     @Singleton
     fun provideAlarmApi(retrofit: Retrofit): AlarmApi {
         return retrofit.create(AlarmApi::class.java)
+    }
+
+    @Provides
+    @Singleton
+    fun providePlanApi(retrofit: Retrofit): PlanApi {
+        return retrofit.create(PlanApi::class.java)
     }
 }
