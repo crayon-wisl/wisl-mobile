@@ -259,7 +259,7 @@ fun FilterBar(
 ) {
     Row(
         modifier = Modifier
-            .fillMaxWidth(),
+            .fillMaxWidth().padding(start = 5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         // 선택 토큰들 (가로 스크롤). 토큰 탭 시 바텀시트 오픈

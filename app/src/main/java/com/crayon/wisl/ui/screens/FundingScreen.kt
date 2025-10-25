@@ -41,6 +41,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.draw.shadow
 import com.crayon.wisl.ui.theme.Black
+import com.crayon.wisl.ui.theme.Dark_Navy_03
 import com.crayon.wisl.ui.theme.Gray_01
 import com.crayon.wisl.ui.theme.Light_Gray_03
 
@@ -241,7 +242,7 @@ private fun FundingCard(
         Text(
             text = item.author,
             color = Gray_01,
-            fontSize = 9.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Medium,
             style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
         )
@@ -251,7 +252,7 @@ private fun FundingCard(
         Text(
             text = item.title,
             color = Black,
-            fontSize = 12.sp,
+            fontSize = 15.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
@@ -305,29 +306,36 @@ private fun FundingFilterSheet(
             "캐릭터 · 굿즈", "홈 · 리빙"
         )
 
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        // 카테고리(복수 선택)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            maxItemsInEachRow = 4,
+            modifier = Modifier.fillMaxWidth()
         ) {
-            items(cats) { c ->
+            val cats = listOf(
+                "애플리케이션", "도서", "웹툰 · 만화", "디자인 · 문구",
+                "캐릭터 · 굿즈", "홈 · 리빙"
+            )
+            cats.forEach { c ->
                 val sel = c in categories
                 Box(
                     modifier = Modifier
                         .defaultMinSize(minHeight = 32.dp)
                         .clip(RoundedCornerShape(20.dp))
-                        .background(if (sel) Main_Navy else Light_Gray)
+                        .background(if (sel) Dark_Navy_03 else Light_Gray)
                         .clickable(
                             interactionSource = noRipple,
                             indication = null
                         ) { onToggleCategory(c) }
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                        .padding(horizontal = 12.dp, vertical = 5.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         c,
                         color = if (sel) White else Dark_Navy_01,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
                     )
                 }
             }

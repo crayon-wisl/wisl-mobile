@@ -37,6 +37,34 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.toRoute
 import com.crayon.wisl.R
+import com.crayon.wisl.navigation.Alarm
+import com.crayon.wisl.navigation.CompanySignUp
+import com.crayon.wisl.navigation.ForgotPassword
+import com.crayon.wisl.navigation.Funding
+import com.crayon.wisl.navigation.FundingCheckout
+import com.crayon.wisl.navigation.FundingDetail
+import com.crayon.wisl.navigation.Home
+import com.crayon.wisl.navigation.IdeaDetail
+import com.crayon.wisl.navigation.IdeaEdit
+import com.crayon.wisl.navigation.IdeaRegister
+import com.crayon.wisl.navigation.IdeaSearch
+import com.crayon.wisl.navigation.Login
+import com.crayon.wisl.navigation.MyComments
+import com.crayon.wisl.navigation.MyContracts
+import com.crayon.wisl.navigation.MyFunding
+import com.crayon.wisl.navigation.MyLikes
+import com.crayon.wisl.navigation.MyPost
+import com.crayon.wisl.navigation.Onboarding
+import com.crayon.wisl.navigation.Point
+import com.crayon.wisl.navigation.Profile
+import com.crayon.wisl.navigation.ProfileEdit
+import com.crayon.wisl.navigation.Proposal
+import com.crayon.wisl.navigation.ProposalDetail
+import com.crayon.wisl.navigation.ProposalOffer
+import com.crayon.wisl.navigation.ProposalRegister
+import com.crayon.wisl.navigation.SignUp
+import com.crayon.wisl.navigation.UpdatePassword
+import com.crayon.wisl.ui.screens.FundingScreen
 import com.crayon.wisl.navigation.*
 
 import com.crayon.wisl.ui.theme.Black
@@ -266,6 +294,10 @@ fun getTopBarTitle(navController: NavHostController): String {
         dest.hasRoute(Funding::class) -> "펀딩"
         dest.hasRoute(MyContracts::class) -> "계약서 목록"
         dest.hasRoute(UpdatePassword::class) -> "비밀번호 변경"
+        dest.hasRoute(FundingCheckout::class) -> "프로젝트 후원하기"
+        dest.hasRoute(FundingDetail::class) -> {
+            backStackEntry?.toRoute<FundingDetail>()?.title ?: "펀딩 글"
+        }
         else -> ""
     }
 }
