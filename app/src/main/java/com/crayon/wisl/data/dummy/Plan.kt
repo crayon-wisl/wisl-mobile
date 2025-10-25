@@ -1,4 +1,4 @@
-package com.crayon.wisl.data.response
+package com.crayon.wisl.data.dummy
 
 data class Plan(
     val id: Int,

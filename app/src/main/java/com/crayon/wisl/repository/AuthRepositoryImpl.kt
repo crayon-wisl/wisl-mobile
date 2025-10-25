@@ -5,13 +5,13 @@ import com.crayon.wisl.data.request.EmailLoginRequest
 import com.crayon.wisl.data.request.GoogleLoginRequest
 import com.crayon.wisl.data.response.LoginResponse
 import com.crayon.wisl.source.GoogleAuthDataSource
-import com.crayon.wisl.api.AuthApiService
+import com.crayon.wisl.api.AuthApi
 import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
 class AuthRepositoryImpl @Inject constructor(
-    private val authApiService: AuthApiService,
+    private val authApiService: AuthApi,
     private val googleAuthDataSource: GoogleAuthDataSource
 ) : AuthRepository {
 

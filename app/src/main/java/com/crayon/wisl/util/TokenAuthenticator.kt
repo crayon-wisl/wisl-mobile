@@ -1,7 +1,7 @@
 package com.crayon.wisl.util
 
 import android.util.Log
-import com.crayon.wisl.api.AuthApiService
+import com.crayon.wisl.api.AuthApi
 import kotlinx.coroutines.runBlocking
 import okhttp3.Authenticator
 import okhttp3.Request
@@ -12,7 +12,7 @@ import javax.inject.Provider
 
 class TokenAuthenticator @Inject constructor(
     private val tokenManager: TokenManager,
-    private val authApiProvider: Provider<AuthApiService>
+    private val authApiProvider: Provider<AuthApi>
 ) : Authenticator {
 
     companion object {

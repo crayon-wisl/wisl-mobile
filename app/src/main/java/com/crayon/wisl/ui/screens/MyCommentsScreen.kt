@@ -20,9 +20,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.crayon.wisl.data.dummy.MatchingStatus
+import com.crayon.wisl.data.dummy.Plan
 import com.crayon.wisl.data.response.Funding
-import com.crayon.wisl.data.response.MatchingStatus
-import com.crayon.wisl.data.response.Plan
 import com.crayon.wisl.data.response.Post
 import com.crayon.wisl.ui.theme.Dark_Navy_01
 import com.crayon.wisl.ui.theme.Gray_01
@@ -78,9 +78,11 @@ fun MyCommentsScreen(
 
     // 댓글 작성한 기획안 샘플 데이터
     val commentedPlans = listOf(
-        Plan(1, "블루투스 샤워기 좀 누가 만들어주세요.",
+        Plan(
+            1, "블루투스 샤워기 좀 누가 만들어주세요.",
             "야간 배달 시 안전을 위한 실시간 위치 공유 기능을 추가 해주세요..",
-            "522", MatchingStatus.BEFORE, "2025.09.20", "카테고리"),
+            "522", MatchingStatus.BEFORE, "2025.09.20", "카테고리"
+        ),
         Plan(2, "블루투스 샤워기 좀 누가 만들어주세요.",
             "야간 배달 시 안전을 위한 실시간 위치 공유 기능을 추가 해주세요..",
             "522", MatchingStatus.IN_PROGRESS, "2025.09.20", "카테고리"),

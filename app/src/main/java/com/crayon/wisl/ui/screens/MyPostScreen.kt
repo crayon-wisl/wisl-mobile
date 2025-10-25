@@ -19,8 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.crayon.wisl.data.response.Funding
-import com.crayon.wisl.data.response.MatchingStatus
-import com.crayon.wisl.data.response.Plan
+import com.crayon.wisl.data.response.PlanListResponse
 import com.crayon.wisl.data.response.Post
 import com.crayon.wisl.data.response.Proposal
 import com.crayon.wisl.data.response.ProposalState
@@ -35,153 +34,50 @@ import com.crayon.wisl.ui.theme.Red
 import com.crayon.wisl.ui.theme.White
 import com.crayon.wisl.ui.theme.Yellow
 import com.crayon.wisl.ui.theme.Yellow_02
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.crayon.wisl.viewmodel.MyPostViewModel
+import com.crayon.wisl.viewmodel.PlanListState
+import androidx.compose.foundation.layout.FlowRow
 
 @Composable
 fun MyPostScreen(
-    onNavigateToIdeaDetail: (String) -> Unit = {}
+    onNavigateToIdeaDetail: (String) -> Unit = {},
+    viewModel: MyPostViewModel = hiltViewModel()
 ) {
     var selectedTab by remember { mutableStateOf(0) }
     val tabs = listOf("아이디어", "기획안", "제안서", "펀딩")
 
-    // 샘플 데이터
+    // 화면 최초 진입 시 기획안 목록 로드
+    LaunchedEffect(Unit) {
+        viewModel.loadPlanList()
+    }
+
+    // 샘플 데이터 (아이디어/제안서/펀딩은 기존 그대로)
     val posts = listOf(
         Post(1, "블루투스 샤워기 좀 누가 만들어주세요. 제발요", "1", "10", "카테고리", "2025.09.20"),
-        Post(
-            2,
-            "블루투스 샤워기 좀 누가 만들어주세요.",
-            "1",
-            "10",
-            "카테고리",
-            "2025.09.20"
-        ),
-        Post(
-            3,
-            "뭐, 커피?",
-            "999+",
-            "999+",
-            "카테고리",
-            "2025.09.20",
-            imageUrl = "https://picsum.photos/200"
-        ),
+        Post(2, "블루투스 샤워기 좀 누가 만들어주세요.", "1", "10", "카테고리", "2025.09.20"),
+        Post(3, "뭐, 커피?", "999+", "999+", "카테고리", "2025.09.20", imageUrl = "https://picsum.photos/200"),
         Post(4, "블루투스 샤워기 좀 누가 만들어주세요.", "1", "10", "카테고리", "2025.09.20"),
         Post(5, "블루투스 샤워기 좀 누가 만들어주세요.", "1", "10", "카테고리", "2025.09.20"),
-        Post(
-            6,
-            "블루투스 샤워기 좀 누가 만들어주세요.",
-            "1",
-            "10",
-            "카테고리",
-            "2025.09.20",
-            imageUrl = "https://picsum.photos/201"
-        ),
+        Post(6, "블루투스 샤워기 좀 누가 만들어주세요.", "1", "10", "카테고리", "2025.09.20", imageUrl = "https://picsum.photos/201"),
         Post(7, "블루투스 샤워기 좀 누가 만들어주세요.", "1", "10", "카테고리", "2025.09.20")
     )
 
-    // 기획안 샘플 데이터
-    val plans = listOf(
-        Plan(1, "블루투스 샤워기 좀 누가 만들어주세요.",
-            "야간 배달 시 안전을 위한 실시간 위치 공유 기능을 추가 해주세요..",
-            "522", MatchingStatus.BEFORE, "2025.09.20", "카테고리"),
-        Plan(2, "블루투스 샤워기 좀 누가 만들어주세요.",
-            "야간 배달 시 안전을 위한 실시간 위치 공유 기능을 추가 해주세요..",
-            "522", MatchingStatus.IN_PROGRESS, "2025.09.20", "카테고리"),
-        Plan(3, "블루투스 샤워기 좀 누가 만들어주세요.",
-            "야간 배달 시 안전을 위한 실시간 위치 공유 기능을 추가 해주세요..",
-            "522", MatchingStatus.COMPLETED, "2025.09.20", "카테고리"),
-        Plan(4, "블루투스 샤워기 좀 누가 만들어주세요.",
-            "야간 배달 시 안전을 위한 실시간 위치 공유 기능을 추가 해주세요..",
-            "522", MatchingStatus.IN_PROGRESS, "2025.09.20", "카테고리")
-    )
-
-    // 제안서 샘플 데이터
     val proposals = listOf(
-        Proposal(
-            1,
-            "카테고리",
-            "저희 팀 능력자들 모였어요! 한 달만에 개발 가능 -",
-            "블루투스 샤워기 좀 누가 만들어주세요.",
-            "522",
-            ProposalState.WAITING,
-            "2025.09.20",
-            "최윤수"
-        ),
-        Proposal(
-            2,
-            "카테고리",
-            "저희 팀 능력자들 모였어요! 한 달만에 개발 가능 -",
-            "블루투스 샤워기 좀 누가 만들어주세요.",
-            "522",
-            ProposalState.ACCEPTED,
-            "2025.09.20",
-            "최윤수"
-        ),
-        Proposal(
-            3,
-            "카테고리",
-            "저희 팀 능력자들 모였어요! 한 달만에 개발 가능 -",
-            "블루투스 샤워기 좀 누가 만들어주세요.",
-            "522",
-            ProposalState.REJECTED,
-            "2025.09.20",
-            "최윤수"
-        ),
-        Proposal(
-            4,
-            "카테고리",
-            "저희 팀 능력자들 모였어요! 한 달만에 개발 가능 -",
-            "블루투스 샤워기 좀 누가 만들어주세요.",
-            "522",
-            ProposalState.WAITING,
-            "2025.09.20",
-            "최윤수"
-        )
+        Proposal(1, "카테고리", "저희 팀 능력자들 모였어요! 한 달만에 개발 가능 -", "블루투스 샤워기 좀 누가 만들어주세요.", "522", ProposalState.WAITING, "2025.09.20", "최윤수"),
+        Proposal(2, "카테고리", "저희 팀 능력자들 모였어요! 한 달만에 개발 가능 -", "블루투스 샤워기 좀 누가 만들어주세요.", "522", ProposalState.ACCEPTED, "2025.09.20", "최윤수"),
+        Proposal(3, "카테고리", "저희 팀 능력자들 모였어요! 한 달만에 개발 가능 -", "블루투스 샤워기 좀 누가 만들어주세요.", "522", ProposalState.REJECTED, "2025.09.20", "최윤수"),
+        Proposal(4, "카테고리", "저희 팀 능력자들 모였어요! 한 달만에 개발 가능 -", "블루투스 샤워기 좀 누가 만들어주세요.", "522", ProposalState.WAITING, "2025.09.20", "최윤수")
     )
 
-    // 펀딩 샘플 데이터
     val fundings = listOf(
-        Funding(
-            1,
-            "한동근 티셔츠 판매합니다!!!",
-            "카테고리",
-            "10,000,000",
-            "10,000,000",
-            65,
-            "44명 펀딩 중",
-            "2025.09.20"
-        ),
-        Funding(
-            2,
-            "한동근 티셔츠 판매합니다!!!",
-            "카테고리",
-            "10,000,000",
-            "10,000,000",
-            65,
-            "44명 펀딩 중",
-            "2025.09.20",
-            "https://picsum.photos/201"
-        ),
-        Funding(
-            3,
-            "한동근 티셔츠 판매합니다!!!",
-            "카테고리",
-            "10,000,000",
-            "10,000,000",
-            65,
-            "44명 펀딩 중",
-            "2025.09.20"
-        ),
-        Funding(
-            4,
-            "한동근 티셔츠 판매합니다!!!",
-            "카테고리",
-            "10,000,000",
-            "10,000,000",
-            65,
-            "44명 펀딩 중",
-            "2025.09.20",
-            "https://picsum.photos/203"
-        )
+        Funding(1, "한동근 티셔츠 판매합니다!!!", "카테고리", "10,000,000", "10,000,000", 65, "44명 펀딩 중", "2025.09.20"),
+        Funding(2, "한동근 티셔츠 판매합니다!!!", "카테고리", "10,000,000", "10,000,000", 65, "44명 펀딩 중", "2025.09.20", "https://picsum.photos/201"),
+        Funding(3, "한동근 티셔츠 판매합니다!!!", "카테고리", "10,000,000", "10,000,000", 65, "44명 펀딩 중", "2025.09.20"),
+        Funding(4, "한동근 티셔츠 판매합니다!!!", "카테고리", "10,000,000", "10,000,000", 65, "44명 펀딩 중", "2025.09.20", "https://picsum.photos/203")
     )
+
+    val planListState by viewModel.planListState.collectAsState()
 
     Column(
         modifier = Modifier
@@ -221,13 +117,14 @@ fun MyPostScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // 게시글 리스트
+        // 리스트
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             when (selectedTab) {
+                // 아이디어: 샘플 사용
                 0 -> {
                     items(posts) { post ->
                         PostItem(
@@ -236,14 +133,37 @@ fun MyPostScreen(
                         )
                     }
                 }
+
+                // ✅ 기획안: ViewModel의 planListState 사용
                 1 -> {
-                    items(plans) { plan ->
-                        PlanPostItem(
-                            plan = plan,
-                            onClick = { /* 기획안 상세로 이동 */ }
-                        )
+                    when (val state = planListState) {
+                        is PlanListState.Loading -> {
+                            item {
+                                CircularProgressIndicator(modifier = Modifier.padding(16.dp))
+                            }
+                        }
+                        is PlanListState.Error -> {
+                            item {
+                                Text(
+                                    text = state.message,
+                                    color = Red,
+                                    fontSize = 14.sp,
+                                    modifier = Modifier.padding(16.dp)
+                                )
+                            }
+                        }
+                        is PlanListState.Success -> {
+                            items(state.plans) { plan ->
+                                PlanPostItem(
+                                    plan = plan,
+                                    onClick = { /* 기획안 상세로 이동 */ }
+                                )
+                            }
+                        }
                     }
                 }
+
+                // 제안서: 샘플 사용
                 2 -> {
                     items(proposals) { proposal ->
                         ProposalPostItem(
@@ -252,6 +172,8 @@ fun MyPostScreen(
                         )
                     }
                 }
+
+                // 펀딩: 샘플 사용
                 3 -> {
                     items(fundings) { funding ->
                         FundingPostItem(
@@ -297,7 +219,6 @@ fun PostItem(
             Spacer(modifier = Modifier.width(12.dp))
 
             Column(modifier = Modifier.weight(1f)) {
-                // 🔹 제목: 1줄 + 너비 꽉 채움
                 Text(
                     text = post.content,
                     modifier = Modifier.fillMaxWidth(),
@@ -385,14 +306,10 @@ fun PostItem(
     }
 }
 
-
-
-
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PlanPostItem(
-    plan: Plan,
+    plan: PlanListResponse,
     onClick: () -> Unit = {}
 ) {
     Surface(
@@ -403,7 +320,7 @@ fun PlanPostItem(
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
 
-            // 상단: 카테고리와 매칭상태를 같은 줄에 배치
+            // 상단: 카테고리 & 매칭상태
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -422,20 +339,19 @@ fun PlanPostItem(
                     )
                 }
 
+                val statusColor = when (plan.status) {
+                    "NOT_MATCHED" -> Light_Gray
+                    "IN_PROGRESS" -> Yellow
+                    "MATCHED" -> Main_Navy
+                    else -> Light_Gray
+                }
+
                 Surface(
-                    color = when (plan.matchingStatus) {
-                        MatchingStatus.BEFORE -> Light_Gray
-                        MatchingStatus.IN_PROGRESS -> Yellow
-                        MatchingStatus.COMPLETED -> Main_Navy
-                    },
+                    color = statusColor,
                     shape = RoundedCornerShape(16.dp)
                 ) {
                     Text(
-                        text = when (plan.matchingStatus) {
-                            MatchingStatus.BEFORE -> "매칭전"
-                            MatchingStatus.IN_PROGRESS -> "매칭중"
-                            MatchingStatus.COMPLETED -> "매칭완료"
-                        },
+                        text = plan.displayStatus, // "매칭 전"/"진행 중"/"완료"
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
                         fontSize = 10.sp,
                         color = White,
@@ -462,9 +378,9 @@ fun PlanPostItem(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // 내용: 1줄
+            // 내용: 1줄 (description 사용)
             Text(
-                text = plan.content,
+                text = plan.description,
                 modifier = Modifier.fillMaxWidth(),
                 fontSize = 14.sp,
                 color = Gray_01,
@@ -474,7 +390,7 @@ fun PlanPostItem(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // 하단 정보
+            // 하단 정보: 제안 수 + 날짜
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.Center,
@@ -484,14 +400,14 @@ fun PlanPostItem(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         painter = painterResource(id = com.crayon.wisl.R.drawable.ic_heart_filled),
-                        contentDescription = "좋아요",
+                        contentDescription = "제안 수",
                         tint = Yellow_02,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = if (plan.matchingStatus == MatchingStatus.IN_PROGRESS)
-                            "${plan.likes}개 기업 제안 중" else "${plan.likes}개 기업 제안",
+                        text = if (plan.status == "IN_PROGRESS")
+                            "${plan.suggestNum}개 기업 제안 중" else "${plan.suggestNum}개 기업 제안",
                         fontSize = 12.sp,
                         color = Yellow_02,
                         fontWeight = FontWeight.SemiBold,
@@ -501,7 +417,7 @@ fun PlanPostItem(
                 }
 
                 Text(
-                    text = plan.date,
+                    text = plan.displayDate, // "YYYY.MM.DD"
                     fontSize = 12.sp,
                     color = Gray_01,
                     fontWeight = FontWeight.SemiBold,
@@ -512,9 +428,6 @@ fun PlanPostItem(
         }
     }
 }
-
-
-
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -608,7 +521,6 @@ fun ProposalPostItem(
                 shape = RoundedCornerShape(12.dp)
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
-                    // 🔹 내용: 1줄
                     Text(
                         text = proposal.content,
                         fontSize = 14.sp,
@@ -662,8 +574,6 @@ fun ProposalPostItem(
     }
 }
 
-
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FundingPostItem(
@@ -696,7 +606,6 @@ fun FundingPostItem(
                 Spacer(modifier = Modifier.width(12.dp))
 
                 Column(modifier = Modifier.weight(1f)) {
-                    // 상단: 카테고리/날짜 → 부족하면 두 줄
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -726,7 +635,6 @@ fun FundingPostItem(
 
                     Spacer(modifier = Modifier.height(6.dp))
 
-                    // 제목: 2줄 허용
                     Text(
                         text = funding.title,
                         fontSize = 16.sp,
@@ -739,7 +647,6 @@ fun FundingPostItem(
 
                     Spacer(modifier = Modifier.height(4.dp))
 
-                    // 참여자 수
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -764,7 +671,6 @@ fun FundingPostItem(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // 금액/달성률: 좁으면 두 줄로 흘림
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -791,7 +697,6 @@ fun FundingPostItem(
 
             Spacer(modifier = Modifier.height(6.dp))
 
-            // 프로그레스 바 (그대로)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
