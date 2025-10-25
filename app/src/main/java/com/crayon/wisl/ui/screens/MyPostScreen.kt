@@ -265,6 +265,7 @@ fun MyPostScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PostItem(
     post: Post,
@@ -282,7 +283,6 @@ fun PostItem(
                 .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // 아이콘 영역
             AsyncImage(
                 model = post.imageUrl,
                 contentDescription = "게시글 이미지",
@@ -296,13 +296,11 @@ fun PostItem(
 
             Spacer(modifier = Modifier.width(12.dp))
 
-            // 내용 영역
-            Column(
-                modifier = Modifier.weight(1f)
-            ) {
-                // 제목 - 1줄로 제한
+            Column(modifier = Modifier.weight(1f)) {
+                // 🔹 제목: 1줄 + 너비 꽉 채움
                 Text(
                     text = post.content,
+                    modifier = Modifier.fillMaxWidth(),
                     fontSize = 16.sp,
                     color = Dark_Navy_01,
                     fontWeight = FontWeight.SemiBold,
@@ -310,74 +308,75 @@ fun PostItem(
                     overflow = TextOverflow.Ellipsis
                 )
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
-                // 좋아요/댓글과 카테고리/날짜를 같은 Row에 배치
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalArrangement = Arrangement.Center,
+                    maxItemsInEachRow = 2
                 ) {
-                    // 좋아요
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            painter = painterResource(id = com.crayon.wisl.R.drawable.ic_heart_filled),
-                            contentDescription = "좋아요 아이콘",
-                            tint = Yellow_02,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = post.likes,
-                            fontSize = 12.sp,
-                            color = Yellow_02,
-                            fontWeight = FontWeight.SemiBold
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                painter = painterResource(id = com.crayon.wisl.R.drawable.ic_heart_filled),
+                                contentDescription = "좋아요",
+                                tint = Yellow_02,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = post.likes,
+                                fontSize = 12.sp,
+                                color = Yellow_02,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                painter = painterResource(id = com.crayon.wisl.R.drawable.ic_post_comment),
+                                contentDescription = "댓글",
+                                tint = Yellow_02,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = post.comments,
+                                fontSize = 12.sp,
+                                color = Yellow_02,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
 
-                    Spacer(modifier = Modifier.width(16.dp))
-
-                    // 댓글
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            painter = painterResource(id = com.crayon.wisl.R.drawable.ic_post_comment),
-                            contentDescription = "댓글 아이콘",
-                            tint = Yellow_02,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = post.comments,
-                            fontSize = 12.sp,
-                            color = Yellow_02,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-
-                    // 가운데 공간 채우기
-                    Spacer(modifier = Modifier.weight(1f))
-
-                    // 카테고리와 날짜
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.Center,
+                        maxItemsInEachRow = 2
                     ) {
-                        Surface(
-                            color = Main_Navy,
-                            shape = RoundedCornerShape(16.dp)
-                        ) {
+                        Surface(color = Main_Navy, shape = RoundedCornerShape(16.dp)) {
                             Text(
                                 text = post.category,
-                                modifier = Modifier.padding(horizontal = 10.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
                                 fontSize = 10.sp,
                                 color = White,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                         Text(
                             text = post.date,
                             fontSize = 12.sp,
                             color = Gray_01,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -386,166 +385,172 @@ fun PostItem(
     }
 }
 
+
+
+
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PlanPostItem(
     plan: Plan,
     onClick: () -> Unit = {}
 ) {
     Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
         shape = RoundedCornerShape(20.dp),
         color = White,
         shadowElevation = 4.dp
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp)
-        ) {
-            // 제목
+        Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+
+            // 상단: 카테고리와 매칭상태를 같은 줄에 배치
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.Center,
+                maxItemsInEachRow = 2
+            ) {
+                Surface(color = Main_Navy, shape = RoundedCornerShape(16.dp)) {
+                    Text(
+                        text = plan.category,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
+                        fontSize = 10.sp,
+                        color = White,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Surface(
+                    color = when (plan.matchingStatus) {
+                        MatchingStatus.BEFORE -> Light_Gray
+                        MatchingStatus.IN_PROGRESS -> Yellow
+                        MatchingStatus.COMPLETED -> Main_Navy
+                    },
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Text(
+                        text = when (plan.matchingStatus) {
+                            MatchingStatus.BEFORE -> "매칭전"
+                            MatchingStatus.IN_PROGRESS -> "매칭중"
+                            MatchingStatus.COMPLETED -> "매칭완료"
+                        },
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
+                        fontSize = 10.sp,
+                        color = White,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // 제목: 2줄
             Text(
                 text = plan.title,
+                modifier = Modifier.fillMaxWidth(),
                 fontSize = 16.sp,
                 color = Dark_Navy_01,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                softWrap = true,
                 overflow = TextOverflow.Ellipsis
             )
 
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
-            // 내용
+            // 내용: 1줄
             Text(
                 text = plan.content,
-                fontSize = 12.sp,
+                modifier = Modifier.fillMaxWidth(),
+                fontSize = 14.sp,
                 color = Gray_01,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
-            // 하단 정보 영역
-            Row(
+            // 하단 정보
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.Center,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                maxItemsInEachRow = 2
             ) {
-                // 좋아요 및 제안 상태
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         painter = painterResource(id = com.crayon.wisl.R.drawable.ic_heart_filled),
                         contentDescription = "좋아요",
                         tint = Yellow_02,
-                        modifier = Modifier.size(14.dp)
+                        modifier = Modifier.size(16.dp)
                     )
+                    Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = if (plan.matchingStatus == MatchingStatus.IN_PROGRESS) {
-                            "${plan.likes}개의 기업 제안 중"
-                        } else {
-                            "${plan.likes}개의 기업 제안"
-                        },
+                        text = if (plan.matchingStatus == MatchingStatus.IN_PROGRESS)
+                            "${plan.likes}개 기업 제안 중" else "${plan.likes}개 기업 제안",
                         fontSize = 12.sp,
                         color = Yellow_02,
-                        fontWeight = FontWeight.Medium
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
 
-                Spacer(modifier = Modifier.width(8.dp))
-
-                // 매칭 상태
-                Surface(
-                    color = if (plan.matchingStatus == MatchingStatus.BEFORE)
-                        Main_Navy else if(plan.matchingStatus == MatchingStatus.IN_PROGRESS) Yellow_02 else Red,
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text(
-                        text = if (plan.matchingStatus == MatchingStatus.BEFORE)
-                            "매칭 전" else if(plan.matchingStatus == MatchingStatus.IN_PROGRESS) "매칭 중" else "매칭 완료",
-                        modifier = Modifier.padding(horizontal = 8.dp),
-                        fontSize = 10.sp,
-                        color = White,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-
-                Spacer(modifier = Modifier.weight(1f))
-
-                // 날짜
                 Text(
                     text = plan.date,
                     fontSize = 12.sp,
                     color = Gray_01,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
-                Spacer(modifier = Modifier.width( 8.dp))
-
-                // 카테고리
-                Surface(
-                    color = Main_Navy,
-                    shape = RoundedCornerShape(20.dp)
-                ) {
-                    Text(
-                        text = plan.category,
-                        modifier = Modifier.padding(horizontal = 10.dp),
-                        fontSize = 10.sp,
-                        color = White,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
             }
         }
     }
 }
 
+
+
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ProposalPostItem(
     proposal: Proposal,
     onClick: () -> Unit = {}
 ) {
     Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
         shape = RoundedCornerShape(20.dp),
         color = White,
         shadowElevation = 4.dp
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp)
-        ) {
-            // 상단: 카테고리, 상태 배지, 날짜
-            Row(
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.Center,
+                maxItemsInEachRow = 2
             ) {
-                // 왼쪽: 카테고리와 상태 배지
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // 카테고리
-                    Surface(
-                        color = Main_Navy,
-                        shape = RoundedCornerShape(20.dp)
-                    ) {
+                    Surface(color = Main_Navy, shape = RoundedCornerShape(20.dp)) {
                         Text(
                             text = proposal.category,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
                             fontSize = 11.sp,
                             color = White,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
-
-                    // 상태 배지
                     Surface(
                         color = when (proposal.matchingStatus) {
                             ProposalState.WAITING -> Light_Gray
@@ -567,62 +572,62 @@ fun ProposalPostItem(
                                 ProposalState.ACCEPTED -> White
                                 ProposalState.REJECTED -> White
                             },
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
                         )
                     }
                 }
 
-                // 오른쪽: 날짜
                 Text(
                     text = proposal.date,
                     fontSize = 12.sp,
                     color = Gray_01,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // 제목
             Text(
                 text = proposal.title,
                 fontSize = 16.sp,
                 color = Dark_Navy_01,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
+                softWrap = true,
                 overflow = TextOverflow.Ellipsis
             )
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // 회색 배경 박스
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 color = Light_Gray_02,
                 shape = RoundedCornerShape(12.dp)
             ) {
-                Column(
-                    modifier = Modifier.padding(12.dp)
-                ) {
-                    // 내용
+                Column(modifier = Modifier.padding(12.dp)) {
+                    // 🔹 내용: 1줄
                     Text(
                         text = proposal.content,
                         fontSize = 14.sp,
                         color = Dark_Navy_01,
                         maxLines = 1,
+                        softWrap = false,
                         fontWeight = FontWeight.SemiBold,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fillMaxWidth()
                     )
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    // 하단 정보
-                    Row(
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalArrangement = Arrangement.Center,
+                        maxItemsInEachRow = 2
                     ) {
-                        // 좋아요 및 기업 제안 개수
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -637,16 +642,18 @@ fun ProposalPostItem(
                                 text = "${proposal.proposalCount}개 기업 제안 중",
                                 fontSize = 12.sp,
                                 color = Navy_02,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
-
-                        // 작성자
                         Text(
                             text = "작성자",
                             fontSize = 12.sp,
                             color = Gray_01,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -655,29 +662,26 @@ fun ProposalPostItem(
     }
 }
 
+
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FundingPostItem(
     funding: Funding,
     onClick: () -> Unit = {}
 ) {
     Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
         shape = RoundedCornerShape(20.dp),
         color = White,
         shadowElevation = 4.dp
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp)
-        ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.Top
             ) {
-                // 왼쪽: 이미지
                 AsyncImage(
                     model = funding.imageUrl,
                     contentDescription = "펀딩 이미지",
@@ -691,45 +695,45 @@ fun FundingPostItem(
 
                 Spacer(modifier = Modifier.width(12.dp))
 
-                // 오른쪽: 정보 영역
-                Column(
-                    modifier = Modifier.weight(1f)
-                ) {
-                    // 상단: 카테고리와 날짜
-                    Row(
+                Column(modifier = Modifier.weight(1f)) {
+                    // 상단: 카테고리/날짜 → 부족하면 두 줄
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalArrangement = Arrangement.Center,
+                        maxItemsInEachRow = 2
                     ) {
-                        Surface(
-                            color = Main_Navy,
-                            shape = RoundedCornerShape(16.dp)
-                        ) {
+                        Surface(color = Main_Navy, shape = RoundedCornerShape(16.dp)) {
                             Text(
                                 text = funding.category,
-                                modifier = Modifier.padding(horizontal = 10.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
                                 fontSize = 10.sp,
                                 color = White,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                         Text(
                             text = funding.date,
                             fontSize = 12.sp,
                             color = Gray_01,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
 
                     Spacer(modifier = Modifier.height(6.dp))
 
-                    // 제목
+                    // 제목: 2줄 허용
                     Text(
                         text = funding.title,
                         fontSize = 16.sp,
                         color = Dark_Navy_01,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
+                        softWrap = true,
                         overflow = TextOverflow.Ellipsis
                     )
 
@@ -750,7 +754,9 @@ fun FundingPostItem(
                             text = funding.supporterCount,
                             fontSize = 12.sp,
                             color = Yellow_02,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -758,29 +764,34 @@ fun FundingPostItem(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // 펀딩 금액과 달성률 (전체 너비)
-            Row(
+            // 금액/달성률: 좁으면 두 줄로 흘림
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.Center,
+                maxItemsInEachRow = 2
             ) {
                 Text(
                     text = "${funding.currentAmount}원",
                     fontSize = 16.sp,
                     color = Dark_Navy_01,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = "${funding.percentage}%",
                     fontSize = 16.sp,
                     color = Red,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
             Spacer(modifier = Modifier.height(6.dp))
 
-            // 프로그레스 바
+            // 프로그레스 바 (그대로)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
