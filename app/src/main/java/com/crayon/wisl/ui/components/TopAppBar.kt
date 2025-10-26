@@ -299,6 +299,9 @@ fun getTopBarTitle(navController: NavHostController): String {
             backStackEntry?.toRoute<FundingDetail>()?.title ?: "펀딩 글"
         }
         dest.hasRoute(Chat::class) -> "채팅"
+        dest.hasRoute(ChatRoom::class) -> {
+            backStackEntry?.toRoute<ChatRoom>()?.roomTitle ?: "채팅방"
+        }
         else -> ""
     }
 }

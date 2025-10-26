@@ -2,6 +2,7 @@ package com.crayon.wisl.repository
 
 import android.util.Log
 import com.crayon.wisl.api.ChatApi
+import com.crayon.wisl.data.response.ChatMessageResponse
 import com.crayon.wisl.data.response.ChatRoom
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -35,6 +36,21 @@ class ChatRepositoryImpl @Inject constructor(
             Result.success(Unit)
         } catch (e: Exception) {
             Log.e(TAG, "채팅방 나가기 실패: roomId=$roomId, ${e.message}")
+            Result.failure(e)
+        }
+    }
+
+    /**
+     * 채팅방 메시지 조회 (페이징)
+     */
+    override suspend fun getRoomMessages(roomId: Int, size: Int): Result<ChatMessageResponse> = withContext(Dispatchers.IO) {
+        try {
+            Log.d(TAG, "채팅 메시지 조회 시작: roomId=$roomId, size=$size")
+            val response = chatApi.getRoomMessages(roomId, size)
+            Log.d(TAG, "채팅 메시지 조회 성공: ${response.numberOfElements}개, hasNext=${response.hasNext}")
+            Result.success(response)
+        } catch (e: Exception) {
+            Log.e(TAG, "채팅 메시지 조회 실패: roomId=$roomId, ${e.message}")
             Result.failure(e)
         }
     }
