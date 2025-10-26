@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -35,7 +36,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.crayon.wisl.R
+import com.crayon.wisl.api.SortType
+import com.crayon.wisl.data.response.Category
+import com.crayon.wisl.data.response.PlanningResponse
+import com.crayon.wisl.data.response.PlanningStatus
 import com.crayon.wisl.ui.theme.Black
 import com.crayon.wisl.ui.theme.Dark_Navy_01
 import com.crayon.wisl.ui.theme.Dark_Navy_03
@@ -47,41 +53,43 @@ import com.crayon.wisl.ui.theme.Red
 import com.crayon.wisl.ui.theme.White
 import com.crayon.wisl.ui.theme.Yellow
 import com.crayon.wisl.ui.theme.Yellow_02
+import com.crayon.wisl.viewmodel.PlanningViewModel
 
 /* ===================== Data ===================== */
 
 enum class ProposalStatus { BEFORE, MATCHING, DONE }
 
 data class ProposalItem(
-    val id: String,
+    val id: Long,
     val author: String,
     val timeAgo: String,
-    val category: String,   // 예: "홈 · 리빙"
+    val category: String,
     val title: String,
     val summary: String,
     val status: ProposalStatus
 )
 
-fun sampleProposals() = listOf(
-    ProposalItem("1","김싸피","1시간 전","홈 · 리빙",
-        "새로운 배달 서비스 함께 하실 분",
-        "야간 배달 시 안전을 위한 실시간 위치 공유 기능을 추가하면 어떨까요? 고객과 배달원 모두에게 안전할 수 있는…",
-        ProposalStatus.BEFORE),
-    ProposalItem("2","김싸피","1시간 전","홈 · 리빙",
-        "새로운 배달 서비스 함께 하실 분",
-        "야간 배달 시 안전을 위한 실시간 위치 공유 기능을 추가하면 어떨까요? 고객과 배달원 모두에게 안전할 수 있는…",
-        ProposalStatus.MATCHING),
-    ProposalItem("3","김싸피","1시간 전","홈 · 리빙",
-        "새로운 배달 서비스 함께 하실 분",
-        "야간 배달 시 안전을 위한 실시간 위치 공유 기능을 추가하면 어떨까요? 고객과 배달원 모두에게 안전할 수 있는…",
-        ProposalStatus.DONE),
-)
-
-private fun ProposalStatus.label() = when (this) {
-    ProposalStatus.BEFORE   -> "매칭 전"
+fun ProposalStatus.label(): String = when (this) {
+    ProposalStatus.BEFORE -> "매칭 전"
     ProposalStatus.MATCHING -> "매칭 중"
-    ProposalStatus.DONE     -> "매칭 완료"
+    ProposalStatus.DONE -> "매칭 완료"
 }
+
+private fun PlanningStatus.toUi(): ProposalStatus = when (this) {
+    PlanningStatus.NOT_MATCHED -> ProposalStatus.BEFORE
+    PlanningStatus.MATCHING    -> ProposalStatus.MATCHING
+    PlanningStatus.MATCHED     -> ProposalStatus.DONE
+}
+
+fun PlanningResponse.toUi(): ProposalItem = ProposalItem(
+    id = id,
+    author = planner?.name ?: "익명",
+    timeAgo = createdAt, // TODO: ISO8601 → "n시간 전" 포맷터 적용
+    category = category.displayName,
+    title = title,
+    summary = description,
+    status = status.toUi()
+)
 
 /* ===================== Screen ===================== */
 
@@ -91,34 +99,34 @@ fun ProposalScreen(
     onClickAdd: () -> Unit = {},
     onClickItem: (ProposalItem) -> Unit = {}
 ) {
-    val allItems = remember { sampleProposals() }
+    val vm: PlanningViewModel = hiltViewModel()
+    val state by vm.state.collectAsState()
+
+    val listState = rememberLazyListState()
+    // 바닥 근처 도달 시 다음 페이지
+    LaunchedEffect(listState.firstVisibleItemIndex, listState.layoutInfo.totalItemsCount) {
+        val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+        if (lastVisible >= state.items.lastIndex - 2) vm.loadNext()
+    }
 
     var query by remember { mutableStateOf("") }
-    var sort by remember { mutableStateOf("최신순") }
-    var statuses by remember { mutableStateOf(setOf<ProposalStatus>()) }
-    var categories by remember { mutableStateOf(setOf<String>()) }
 
     var showSheet by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     // 상단 토큰(정렬 + 상태 + 카테고리)
-    val selectedTokens = remember(sort, categories, statuses) {
+    val selectedTokens = remember(state.sort, state.categories, state.statuses) {
         buildList {
-            add(sort)
-            addAll(statuses.map { it.label() })
-            addAll(categories)
+            add(if (state.sort == SortType.LATEST) "최신순" else "인기순")
+            addAll(state.statuses.map {
+                when (it) {
+                    com.crayon.wisl.data.response.PlanningStatus.NOT_MATCHED -> "매칭 전"
+                    com.crayon.wisl.data.response.PlanningStatus.MATCHING    -> "매칭 중"
+                    com.crayon.wisl.data.response.PlanningStatus.MATCHED     -> "매칭 완료"
+                }
+            })
+            addAll(state.categories.map { it.displayName })
         }
-    }
-
-    // 간단 필터링
-    val items = remember(query, sort, statuses, categories, allItems) {
-        allItems
-            .filter { query.isBlank() || it.title.contains(query) || it.summary.contains(query) }
-            .filter { statuses.isEmpty() || it.status in statuses }
-            .filter { categories.isEmpty() || it.category in categories }
-            .let { list ->
-                when (sort) { "인기순" -> list /* TODO */ else -> list }
-            }
     }
 
     Scaffold(
@@ -138,7 +146,14 @@ fun ProposalScreen(
             Modifier
                 .fillMaxSize()
         ) {
-            SearchBar(value = query, onValueChange = { query = it })
+            SearchBar(
+                value = state.query,
+                onValueChange = {
+                    vm.setQuery(it)
+                    vm.refresh()
+                }
+            )
+
 
             Spacer(Modifier.height(2.dp))
             // 어떤 토큰을 눌러도 바텀시트 열기
@@ -152,9 +167,9 @@ fun ProposalScreen(
                 modifier = Modifier.fillMaxSize()
             ) {
 
-                val lastIndex = items.lastIndex
+                val lastIndex = state.items.lastIndex
 
-                itemsIndexed(items, key = { _, it -> it.id }) { index, item ->
+                itemsIndexed(state.items, key = { _, it -> it.id }) { index, item ->
                     val topPad = if (index == 0) 14.dp else 14.dp
                     ProposalRow(
                         item = item,
@@ -171,28 +186,30 @@ fun ProposalScreen(
 
     if (showSheet) {
         ModalBottomSheet(
-            onDismissRequest = { showSheet = false },
+            onDismissRequest = { showSheet = false
+                vm.refresh()  },
             sheetState = sheetState,
             containerColor = White,
             dragHandle = null,
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
         ) {
             FilterSheet(
-                sort = sort,
-                onSort = { sort = it },
-                statuses = statuses,
-                onToggleStatus = { s ->
-                    statuses = statuses.toMutableSet().also {
-                        if (s in it) it.remove(s) else it.add(s)
-                    }.toSet()
+                sort = if (state.sort == SortType.LATEST) "최신순" else "인기순",
+                onSort = {
+                    vm.setSort(if (it == "최신순") SortType.LATEST else SortType.POPULAR)
                 },
-                categories = categories,
-                onToggleCategory = { c ->
-                    categories = categories.toMutableSet().also {
-                        if (c in it) it.remove(c) else it.add(c)
-                    }.toSet()
-                }
+                statuses = state.statuses.map { it.toUi() }.toSet(),   // UI 상태 변환 함수 그대로 사용
+                onToggleStatus = { s ->
+                    when (s) {
+                        ProposalStatus.BEFORE -> vm.toggleStatus(PlanningStatus.NOT_MATCHED)
+                        ProposalStatus.MATCHING -> vm.toggleStatus(PlanningStatus.MATCHING)
+                        ProposalStatus.DONE -> vm.toggleStatus(PlanningStatus.MATCHED)
+                    }
+                },
+                categories = state.categories,            // ← 그대로 enum set 전달
+                onToggleCategory = { vm.toggleCategory(it) }  // ← 그대로 enum 토글
             )
+
             Spacer(Modifier.height(24.dp))
         }
     }
@@ -493,8 +510,8 @@ private fun FilterSheet(
     onSort: (String) -> Unit,
     statuses: Set<ProposalStatus>,
     onToggleStatus: (ProposalStatus) -> Unit,
-    categories: Set<String>,
-    onToggleCategory: (String) -> Unit
+    categories: Set<Category>,
+    onToggleCategory: (Category) -> Unit
 ) {
     val noRipple = remember { MutableInteractionSource() }
 
@@ -555,12 +572,8 @@ private fun FilterSheet(
             maxItemsInEachRow = 4,
             modifier = Modifier.fillMaxWidth()
         ) {
-            val cats = listOf(
-                "애플리케이션", "도서", "웹툰 · 만화", "디자인 · 문구",
-                "캐릭터 · 굿즈", "홈 · 리빙"
-            )
-            cats.forEach { c ->
-                val sel = c in categories
+            Category.entries.forEach { cat ->
+                val sel = cat in categories
                 Box(
                     modifier = Modifier
                         .defaultMinSize(minHeight = 32.dp)
@@ -569,12 +582,12 @@ private fun FilterSheet(
                         .clickable(
                             interactionSource = noRipple,
                             indication = null
-                        ) { onToggleCategory(c) }
+                        ) { onToggleCategory(cat) }
                         .padding(horizontal = 12.dp, vertical = 5.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        c,
+                        text = cat.displayName,
                         color = if (sel) White else Dark_Navy_01,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold

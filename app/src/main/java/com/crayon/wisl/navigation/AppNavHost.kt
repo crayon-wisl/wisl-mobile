@@ -5,6 +5,8 @@ import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -43,9 +45,9 @@ import com.crayon.wisl.ui.screens.SignUpScreen
 import com.crayon.wisl.ui.screens.UpdatePasswordScreen
 import com.crayon.wisl.ui.screens.UserTypeSelectionScreen
 import com.crayon.wisl.ui.screens.sampleFundingDetail
-import com.crayon.wisl.ui.screens.sampleProposals
 import com.crayon.wisl.viewmodel.AlarmViewModel
 import com.crayon.wisl.viewmodel.HomeViewModel
+import com.crayon.wisl.viewmodel.PlanningDetailViewModel
 
 @RequiresApi(Build.VERSION_CODES.O)
 @SuppressLint("UnrememberedGetBackStackEntry")
@@ -155,7 +157,7 @@ fun AppNavHost(
             ProposalScreen(
                 onClickAdd = { navController.navigate(ProposalRegister) },
                 onClickItem = { item ->
-                    navController.navigate(ProposalDetail(id = item.id, title = item.title))   // ← id만 전달
+                    navController.navigate(ProposalDetail(id = item.id, title = item.title))
                 }
             )
         }
@@ -164,11 +166,15 @@ fun AppNavHost(
             val args = backStackEntry.toRoute<ProposalDetail>()
             val id = args.id
 
-            // TODO: 실제로는 VM/Repo에서 id로 데이터 로드
-            val item = remember(id) { sampleProposals().first { it.id == id } }
+            val vm: PlanningDetailViewModel = hiltViewModel()
+            val state by vm.state.collectAsState()
+
+            LaunchedEffect(id) {
+                vm.loadDetail(id)
+            }
 
             ProposalDetailScreen(
-                item = item,
+                item = state.item,
                 onBack = { navController.popBackStack() },
                 onOpenOffer = { offer ->
                     navController.navigate(ProposalOffer(id = offer.id, author = offer.author))

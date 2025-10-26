@@ -68,6 +68,8 @@
     import androidx.compose.ui.zIndex
     import androidx.core.content.FileProvider
     import com.crayon.wisl.R
+    import com.crayon.wisl.data.response.PlanningDetailResponse
+    import com.crayon.wisl.data.response.PlanningStatus
     import com.crayon.wisl.navigation.ProposalOffer
     import com.crayon.wisl.ui.theme.*
     import kotlinx.coroutines.Dispatchers
@@ -230,7 +232,7 @@
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     fun ProposalDetailScreen(
-        item: ProposalItem,
+        item: PlanningDetailResponse?,
         onBack: () -> Unit,
         onOpenOffer: (CompanyProposal) -> Unit
     ) {
@@ -412,7 +414,8 @@
                             0 -> { // 기획
                                 item {
                                     Spacer(Modifier.height(8.dp))
-                                    val pdfs: List<PdfSource> = listOf()
+                                    val pdfs: List<PdfSource> =
+                                        item?.planningFile?.let { listOf(PdfSource.Remote(it)) } ?: emptyList()
                                     PdfListViewer(sources = pdfs)
                                 }
                             }
@@ -456,46 +459,62 @@
     /* ──────────────────────────────────────────────────────────────── */
 
     @Composable
-    private fun HeaderBlock(item: ProposalItem) {
+    private fun HeaderBlock(item: PlanningDetailResponse?) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                SectionLabel(text = item.category,  modifier = Modifier.offset(y = 6.dp))
-                StatusChip(item.status)
+                // 카테고리 라벨: 상세 응답의 displayName
+                SectionLabel(text = item?.category?.displayName ?: "카테고리", modifier = Modifier.offset(y = 6.dp))
+                // 상태 칩: 상세 응답의 status -> UI enum 매핑
+                StatusChip(item?.status?.toUi() ?: ProposalStatus.BEFORE)
             }
+
             Spacer(Modifier.height(6.dp))
+
             Text(
-                text = item.title,
+                text = item?.title ?: "",
                 fontSize = 18.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = Dark_Navy_01
             )
+
             Spacer(Modifier.height(14.dp))
+
+            // 요약/설명: 상세 응답의 content 사용
             Text(
-                text = item.summary,
+                text = item?.content ?: "",
                 fontSize = 14.sp,
                 color = Gray_01,
                 style = TextStyle(
                     platformStyle = PlatformTextStyle(includeFontPadding = false),
-                    lineHeight = 21.sp, // 줄 간격 조절 (작을수록 촘촘)
+                    lineHeight = 21.sp,
                     lineHeightStyle = LineHeightStyle(
                         alignment = LineHeightStyle.Alignment.Center,
                         trim = LineHeightStyle.Trim.Both
                     )
                 )
             )
+
             Spacer(Modifier.height(8.dp))
+
+            // 좋아요/제안 수: 상세 응답 숫자 사용
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(painterResource(R.drawable.ic_heart_filled), null, tint = Main_Navy)
                 Spacer(Modifier.width(6.dp))
-                Text("522", fontWeight = FontWeight.SemiBold, color = Main_Navy, fontSize = 15.sp)
+                Text(
+                    (item?.likeNum ?: 0).toString(),
+                    fontWeight = FontWeight.SemiBold, color = Main_Navy, fontSize = 15.sp
+                )
                 Text("개 기업 제안 중", fontWeight = FontWeight.SemiBold, color = Black, fontSize = 15.sp)
+                Spacer(Modifier.width(6.dp))
+                Text((item?.suggestNum ?: 0).toString(), fontWeight = FontWeight.SemiBold, color = Main_Navy, fontSize = 15.sp)
             }
         }
     }
+
 
     /* ──────────────────────────────────────────────────────────────── */
     /*  작성자 카드                                                       */
@@ -1635,4 +1654,10 @@
             }
         }
         return name
+    }
+
+    private fun PlanningStatus.toUi(): ProposalStatus = when (this) {
+        PlanningStatus.NOT_MATCHED -> ProposalStatus.BEFORE
+        PlanningStatus.MATCHING    -> ProposalStatus.MATCHING
+        PlanningStatus.MATCHED     -> ProposalStatus.DONE
     }

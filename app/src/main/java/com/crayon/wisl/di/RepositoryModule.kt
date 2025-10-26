@@ -8,6 +8,8 @@ import com.crayon.wisl.repository.FcmRepository
 import com.crayon.wisl.repository.FcmRepositoryImpl
 import com.crayon.wisl.repository.PlanRepository
 import com.crayon.wisl.repository.PlanRepositoryImpl
+import com.crayon.wisl.repository.PlanningRepository
+import com.crayon.wisl.repository.PlanningRepositoryImpl
 import com.crayon.wisl.repository.ProposalRepository
 import com.crayon.wisl.repository.ProposalRepositoryImpl
 import dagger.Binds
@@ -49,4 +51,11 @@ abstract class RepositoryModule {
     abstract fun bindProposalRepository(
         proposalRepository: ProposalRepositoryImpl
     ): ProposalRepository
+
+
+    @Binds
+    @Singleton
+    abstract fun bindPlanningRepository(
+        planningRepository: PlanningRepositoryImpl
+    ): PlanningRepository
 }

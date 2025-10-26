@@ -43,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
@@ -50,7 +51,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.crayon.wisl.R
+import com.crayon.wisl.data.response.Category
 import com.crayon.wisl.ui.theme.Black
 import com.crayon.wisl.ui.theme.Dark_Navy_01
 import com.crayon.wisl.ui.theme.Dark_Navy_03
@@ -59,6 +62,7 @@ import com.crayon.wisl.ui.theme.LLightGray
 import com.crayon.wisl.ui.theme.Light_Gray
 import com.crayon.wisl.ui.theme.Main_Navy
 import com.crayon.wisl.ui.theme.White
+import com.crayon.wisl.viewmodel.PlanningRegisterViewModel
 
 // ui/screens/ProposalCreateScreen.kt
 @OptIn(ExperimentalMaterial3Api::class)
@@ -73,9 +77,11 @@ fun ProposalRegisterScreen(
     var category by remember { mutableStateOf<String?>(null) }
     var showCategorySheet by remember { mutableStateOf(false) }
 
-    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val ctx = LocalContext.current
     var pdfUri by remember { mutableStateOf<Uri?>(null) }
     var pdfName by remember { mutableStateOf<String?>(null) }
+
+    val vm = hiltViewModel<PlanningRegisterViewModel>()
 
     val pickPdf = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -101,8 +107,22 @@ fun ProposalRegisterScreen(
     // 등록 콜백
     LaunchedEffect(Unit) {
         onRegisterClickChanged {
-            // TODO: API로 등록
-            onBack()
+            val uri = pdfUri ?: return@onRegisterClickChanged
+            val catEnum = uiCategoryToEnum(category)
+            vm.register(
+                ctx = ctx,
+                title = title,
+                content = body,
+                category = catEnum,
+                pdfUri = uri,
+                onDone = { onBack() },
+                onError = { msg ->
+                    android.widget.Toast.makeText(
+                        ctx,
+                        msg ?: "등록에 실패했어요. 잠시 후 다시 시도해주세요.",
+                        android.widget.Toast.LENGTH_SHORT
+                    ).show() }
+            )
         }
     }
 
@@ -360,23 +380,21 @@ private fun CategoryOnlySheet(
             verticalArrangement = Arrangement.spacedBy(8.dp),
             maxItemsInEachRow = 4
         ) {
-            val cats = listOf(
-                "애플리케이션", "도서", "웹툰 · 만화", "디자인 · 문구",
-                "캐릭터 · 굿즈", "홈 · 리빙"
-            )
-            cats.forEach { c ->
-                val sel = c == selected
+            val cats = Category.entries.map { it.displayName }
+
+            cats.forEach { display  ->
+                val sel = display  == selected
                 Box(
                     modifier = Modifier
                         .defaultMinSize(minHeight = 32.dp)
                         .clip(RoundedCornerShape(20.dp))
                         .background(if (sel) Dark_Navy_03 else Light_Gray)
-                        .clickable { onSelect(c) } // ← 선택 즉시 닫힘(상위에서 처리)
+                        .clickable { onSelect(display ) } // ← 선택 즉시 닫힘(상위에서 처리)
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        c,
+                        display ,
                         color = if (sel) White else Dark_Navy_01,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
@@ -385,4 +403,8 @@ private fun CategoryOnlySheet(
             }
         }
     }
+}
+
+private fun uiCategoryToEnum(name: String?): Category {
+    return name?.let { Category.fromDisplayName(it) } ?: Category.DIGITAL_IT
 }
