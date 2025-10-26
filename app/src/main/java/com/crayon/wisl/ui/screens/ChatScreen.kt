@@ -12,9 +12,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.crayon.wisl.R
 import com.crayon.wisl.ui.theme.*
+import kotlinx.coroutines.launch
 
 
 /* ----------------------- 데이터 모델 ----------------------- */
@@ -54,15 +57,28 @@ data class ChatSummary(
 fun ChatScreen(
     chats: List<ChatSummary> = sampleChats(),
     onOpenChat: (ChatSummary) -> Unit = {},
-    onExitChat: (ChatSummary) -> Unit = {},          // ← 나가기 콜백 추가
+    onExitChat: (ChatSummary) -> Unit = {},
     onEmptyCtaClick: () -> Unit = {}
 ) {
-    if (chats.isEmpty()) {
+    // 실제 앱에선 ViewModel의 State를 사용하세요.
+    val items = remember { androidx.compose.runtime.mutableStateListOf<ChatSummary>().apply { addAll(chats) } }
+
+    if (items.isEmpty()) {
         ChatEmpty(onEmptyCtaClick)
     } else {
-        ChatList(chats, onOpenChat, onExitChat)
+        ChatList(
+            chats = items,
+            onOpenChat = onOpenChat,
+            onExitChat = { chat ->
+                // 1) 외부 콜백
+                onExitChat(chat)
+                // 2) 실제 리스트 제거
+                items.removeAll { it.id == chat.id }
+            }
+        )
     }
 }
+
 
 /* ----------------------- Empty 상태 ----------------------- */
 
@@ -163,82 +179,106 @@ private fun SwipeRevealChatItem(
     onExit: () -> Unit,
     onClick: () -> Unit
 ) {
-    val actionWidth = 96.dp
+    val actionWidth = 52.dp
+    val extraForDismiss = 24.dp        // ← 52dp 보다 더 끌었을 때만 삭제
     val density = LocalDensity.current
-    val actionPx = with(density) { actionWidth.toPx() }
+    val scope = rememberCoroutineScope()
 
-    // 드래그 누적
-    var dragX by remember { mutableStateOf(0f) }
-    val targetOffset = if (revealed) -actionPx else 0f
-
-    // 부드러운 오프셋 애니메이션
-    val offsetX by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = targetOffset,
-        label = "revealOffset"
-    )
-
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 66.dp) // 셀 높이 확보
+            .heightIn(min = 66.dp)
     ) {
-        // 뒤(우측): 액션 영역
+        val itemWidthPx = with(density) { maxWidth.toPx() }
+        val actionPx = with(density) { actionWidth.toPx() }
+        val dismissPx = actionPx + with(density) { extraForDismiss.toPx() }
+
+        val offsetX = remember { androidx.compose.animation.core.Animatable(0f) }
+        val target = if (revealed) -actionPx else 0f
+
+        LaunchedEffect(revealed, actionPx) {
+            if (!offsetX.isRunning) offsetX.animateTo(target)
+        }
+
+        val backWidthDp = with(density) { (-offsetX.value).coerceIn(0f, itemWidthPx).toDp() }
+
         Row(
-            modifier = Modifier
-                .matchParentSize()                 // 부모(아이템) 높이/너비 전부
+            modifier = Modifier.matchParentSize(),
+            horizontalArrangement = Arrangement.End
         ) {
-            Spacer(Modifier.weight(1f))            // 왼쪽은 투명
             Box(
                 modifier = Modifier
-                    .fillMaxHeight()               // ← 위아래 꽉! // 원하는 가로 폭
-                    .padding(horizontal = 9.dp)
-                    .background(
-                        color = Red,
-                        shape = RectangleShape      // 둥글지 않게
-                    ),
+                    .fillMaxHeight()
+                    .width(backWidthDp)
+                    .background(Red, RectangleShape)
+                    .clickable(
+                        indication = null,
+                        interactionSource = remember { MutableInteractionSource() }
+                    ) { onExit() },
                 contentAlignment = Alignment.Center
             ) {
-                Text("나가기", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                if (backWidthDp >= actionWidth) {
+                    Text("나가기", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                }
             }
         }
 
-        // 앞: 실제 셀 콘텐츠 (오프셋으로 좌우 이동)
         Box(
             Modifier
-                .offset { IntOffset(offsetX.toInt(), 0) }
+                .matchParentSize()
+                .offset { IntOffset(offsetX.value.toInt(), 0) }
+                .background(Color.White)
                 .pointerInput(Unit) {
                     detectHorizontalDragGestures(
-                        onDragStart = { dragX = offsetX },
-                        onDragEnd = {
-                            // 릴리즈 시 임계치로 열림/닫힘 결정
-                            val threshold = actionPx * 0.35f
-                            val open = dragX <= -threshold
-                            onRevealChange(open)
-                        },
                         onHorizontalDrag = { change, delta ->
                             change.consume()
-                            dragX = (dragX + delta).coerceIn(-actionPx, 0f)
-                            // 드래그 중엔 즉시 따라오게 스냅
-                            // (애니메이션 targetValue는 onDragEnd에서 갱신)
-                            // 하지만 시각적 반응을 위해 임시로 오프셋을 직접 이동
-                            // -> animateFloatAsState target은 revealed로 따라감
+                            val next = (offsetX.value + delta).coerceIn(-itemWidthPx, 0f)
+                            scope.launch { offsetX.snapTo(next) }
+                        },
+                        onDragEnd = {
+                            val cur = offsetX.value
+                            when {
+                                // 52dp + α 이상 → 삭제
+                                cur <= -dismissPx -> {
+                                    scope.launch {
+                                        offsetX.animateTo(-itemWidthPx) // 화면 밖으로
+                                        onExit()                        // 상위에서 실제로 리스트 제거
+                                        onRevealChange(false)
+                                        offsetX.snapTo(0f)              // 재사용 대비 초기화
+                                    }
+                                }
+                                // 52dp 이상 → -52dp에 고정
+                                cur <= -actionPx -> {
+                                    scope.launch {
+                                        offsetX.animateTo(-actionPx)
+                                        onRevealChange(true)
+                                    }
+                                }
+                                // 그 외 → 닫기
+                                else -> {
+                                    scope.launch {
+                                        offsetX.animateTo(0f)
+                                        onRevealChange(false)
+                                    }
+                                }
+                            }
                         }
                     )
                 }
                 .clickable(
+                    enabled = offsetX.value == 0f,
                     indication = null,
                     interactionSource = remember { MutableInteractionSource() }
-                ) { onClick() } // 셀 탭
+                ) { onClick() }
         ) {
-            // 당신이 이미 만든 아이템 UI 재사용
-            Surface(
-                color = Color.White
-            ) {
+            Surface(color = Color.Transparent) {
                 ChatListItem(chat = chat, onClick = onClick)
             }
         }
     }
 }
+
+
 
 
 
