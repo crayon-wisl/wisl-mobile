@@ -28,6 +28,8 @@ import kotlinx.coroutines.launch
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 
+private val DUMMY_MODE = true
+
 @RequiresApi(Build.VERSION_CODES.O)
 @Composable
 fun ChatRoomScreen(
@@ -41,24 +43,71 @@ fun ChatRoomScreen(
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
 
+    // 더미 메시지 상태 (DUMMY_MODE일 때만 사용)
+    var dummyMessages by remember {
+        mutableStateOf(
+            listOf(
+                ChatMessageContent(
+                    id = "1",
+                    roomId = roomId,
+                    senderId = 999,
+                    senderName = "동그니 아빠",
+                    message = "안녕하세요! 저는 동그니 아빠입니다.",
+                    timestamp = "2025-10-26T13:16:00Z",
+                    read = true
+                ),
+                ChatMessageContent(
+                    id = "2",
+                    roomId = roomId,
+                    senderId = 1,
+                    senderName = "나",
+                    message = "네 안녕하세요!",
+                    timestamp = "2025-10-26T13:17:00Z",
+                    read = true
+                ),
+                ChatMessageContent(
+                    id = "3",
+                    roomId = roomId,
+                    senderId = 999,
+                    senderName = "동그니 아빠",
+                    message = "제 아이디어에 관심 가져주셔서 감사합니다.",
+                    timestamp = "2025-10-26T13:18:00Z",
+                    read = true
+                ),
+                ChatMessageContent(
+                    id = "4",
+                    roomId = roomId,
+                    senderId = 1,
+                    senderName = "나",
+                    message = "무슨 수요예요. 제가 동그니 아빠인데..",
+                    timestamp = "2025-10-26T13:19:00Z",
+                    read = true
+                )
+            )
+        )
+    }
+
     // 초기 메시지 로드
     LaunchedEffect(roomId) {
-        viewModel.loadMessages(roomId)
+        if (!DUMMY_MODE) {
+            viewModel.loadMessages(roomId)
+        }
     }
 
     // 무한 스크롤 감지
     LaunchedEffect(listState) {
         snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index }
             .collect { lastVisibleIndex ->
-                val currentState = uiState
-                if (currentState is ChatRoomUiState.Success) {
-                    val totalItems = currentState.messages.size
-                    // 마지막 항목이 보이고, 더 불러올 데이터가 있으면
-                    if (lastVisibleIndex != null &&
-                        lastVisibleIndex >= totalItems - 5 &&
-                        currentState.hasNext &&
-                        !isLoadingMore) {
-                        viewModel.loadMoreMessages()
+                if (!DUMMY_MODE) {
+                    val currentState = uiState
+                    if (currentState is ChatRoomUiState.Success) {
+                        val totalItems = currentState.messages.size
+                        if (lastVisibleIndex != null &&
+                            lastVisibleIndex >= totalItems - 5 &&
+                            currentState.hasNext &&
+                            !isLoadingMore) {
+                            viewModel.loadMoreMessages()
+                        }
                     }
                 }
             }
@@ -75,56 +124,74 @@ fun ChatRoomScreen(
                 .weight(1f)
                 .fillMaxWidth()
         ) {
-            when (val state = uiState) {
-                is ChatRoomUiState.Loading -> {
-                    CircularProgressIndicator(
-                        modifier = Modifier.align(Alignment.Center)
-                    )
-                }
-                is ChatRoomUiState.Success -> {
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        reverseLayout = true // 최신 메시지가 아래에 오도록
-                    ) {
-                        // 더 불러올 데이터가 있고 로딩 중이면 인디케이터 표시
-                        if (state.hasNext && isLoadingMore) {
-                            item {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(16.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(24.dp)
-                                    )
-                                }
-                            }
-                        }
-
-                        items(state.messages.reversed()) { message ->
-                            ChatMessageItem(
-                                message = message,
-                                isMine = false // TODO: 실제 사용자 ID와 비교
-                            )
-                        }
+            if (DUMMY_MODE) {
+                // 🔥 더미 모드: 더미 데이터 표시
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    reverseLayout = true
+                ) {
+                    items(dummyMessages.reversed()) { message ->
+                        ChatMessageItem(
+                            message = message,
+                            isMine = message.senderId == 1 // senderId가 1이면 내 메시지
+                        )
                     }
                 }
-                is ChatRoomUiState.Error -> {
-                    Column(
-                        modifier = Modifier.align(Alignment.Center),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = state.message,
-                            color = Color.Gray
+            } else {
+                // 실제 API 모드
+                when (val state = uiState) {
+                    is ChatRoomUiState.Loading -> {
+                        CircularProgressIndicator(
+                            modifier = Modifier.align(Alignment.Center)
                         )
-                        Button(onClick = { viewModel.refresh() }) {
-                            Text("다시 시도")
+                    }
+                    is ChatRoomUiState.Success -> {
+                        LazyColumn(
+                            state = listState,
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            reverseLayout = true
+                        ) {
+                            if (state.hasNext && isLoadingMore) {
+                                item {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(16.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                    }
+                                }
+                            }
+
+                            items(state.messages.reversed()) { message ->
+                                ChatMessageItem(
+                                    message = message,
+                                    isMine = false // TODO: 실제 사용자 ID와 비교
+                                )
+                            }
+                        }
+                    }
+                    is ChatRoomUiState.Error -> {
+                        Column(
+                            modifier = Modifier.align(Alignment.Center),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = state.message,
+                                color = Color.Gray
+                            )
+                            Button(onClick = { viewModel.refresh() }) {
+                                Text("다시 시도")
+                            }
                         }
                     }
                 }
@@ -170,17 +237,32 @@ fun ChatRoomScreen(
                 IconButton(
                     onClick = {
                         if (inputText.isNotBlank()) {
-                            // TODO: 실제 메시지 전송 API 호출
-                            val newMessage = ChatMessageContent(
-                                id = System.currentTimeMillis().toString(),
-                                roomId = roomId,
-                                senderId = 0, // 현재 사용자 ID
-                                senderName = "나",
-                                message = inputText,
-                                timestamp = ZonedDateTime.now().toString(),
-                                read = true
-                            )
-                            viewModel.addMessage(newMessage)
+                            if (DUMMY_MODE) {
+                                // 🔥 더미 모드: 로컬 리스트에 추가
+                                val newMessage = ChatMessageContent(
+                                    id = System.currentTimeMillis().toString(),
+                                    roomId = roomId,
+                                    senderId = 1,
+                                    senderName = "나",
+                                    message = inputText,
+                                    timestamp = ZonedDateTime.now().toString(),
+                                    read = true
+                                )
+                                dummyMessages = dummyMessages + newMessage
+                            } else {
+                                // 실제 API 호출
+                                val newMessage = ChatMessageContent(
+                                    id = System.currentTimeMillis().toString(),
+                                    roomId = roomId,
+                                    senderId = 0,
+                                    senderName = "나",
+                                    message = inputText,
+                                    timestamp = ZonedDateTime.now().toString(),
+                                    read = true
+                                )
+                                viewModel.addMessage(newMessage)
+                            }
+
                             inputText = ""
 
                             // 최신 메시지로 스크롤

@@ -6,14 +6,17 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.Divider
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -25,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -414,6 +418,133 @@ fun TopBarActions(
             }
         }
 
+        // 채팅방: 점 3개 메뉴 (제안서 보기, 기획안 보기, 계약 완료)
+        dest?.hasRoute(ChatRoom::class) == true -> {
+            Box {
+                NoRippleIconButton(onClick = { showMenu = true }) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_three_one),
+                        contentDescription = "메뉴",
+                        modifier = Modifier.size(28.dp)
+                    )
+                }
+
+                DropdownMenu(
+                    expanded = showMenu,
+                    onDismissRequest = { showMenu = false },
+                    modifier = Modifier.align(Alignment.TopEnd),
+                    containerColor = Color.Transparent,
+                    shadowElevation = 0.dp,
+                    tonalElevation = 0.dp
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(9.dp),
+                        color = White,
+                        border = androidx.compose.foundation.BorderStroke(
+                            0.5.dp,
+                            com.crayon.wisl.ui.theme.Dark_Navy_01
+                        )
+                    ) {
+                        Column {
+                            // 제안서 보기
+                            ChatMenuItem(
+                                text = "제안서 보기",
+                                topRounded = true,
+                                bottomRounded = false
+                            ) {
+                                showMenu = false
+                                // TODO: 제안서 상세로 이동
+                            }
+
+                            Divider(
+                                thickness = 0.5.dp,
+                                color = com.crayon.wisl.ui.theme.Dark_Navy_01
+                            )
+
+                            // 기획안 보기
+                            ChatMenuItem(
+                                text = "기획안 보기",
+                                topRounded = false,
+                                bottomRounded = false
+                            ) {
+                                showMenu = false
+                                // TODO: 기획안 상세로 이동
+                            }
+
+                            Divider(
+                                thickness = 0.5.dp,
+                                color = com.crayon.wisl.ui.theme.Dark_Navy_01
+                            )
+
+                            // 계약 완료
+                            ChatMenuItem(
+                                text = "계약 완료",
+                                topRounded = false,
+                                bottomRounded = true
+                            ) {
+                                showMenu = false
+                                // TODO: 계약 완료 처리
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         else -> { /* no-op */ }
+    }
+}
+
+@Composable
+private fun ChatMenuItem(
+    text: String,
+    topRounded: Boolean,
+    bottomRounded: Boolean,
+    onClick: () -> Unit
+) {
+    var pressed by remember { mutableStateOf(false) }
+
+    val shape = RoundedCornerShape(
+        topStart = if (topRounded) 9.dp else 0.dp,
+        topEnd = if (topRounded) 9.dp else 0.dp,
+        bottomStart = if (bottomRounded) 9.dp else 0.dp,
+        bottomEnd = if (bottomRounded) 9.dp else 0.dp
+    )
+
+    Box(
+        modifier = Modifier
+            .clip(shape)
+            .background(if (pressed) com.crayon.wisl.ui.theme.Dark_Navy_01 else White)
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onPress = {
+                        pressed = true
+                        try {
+                            tryAwaitRelease()
+                        } finally {
+                            pressed = false
+                        }
+                        onClick()
+                    }
+                )
+            }
+            .padding(horizontal = 14.dp, vertical = 8.dp)
+            .fillMaxWidth(),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = if (pressed) White else com.crayon.wisl.ui.theme.Dark_Navy_01,
+            style = androidx.compose.ui.text.TextStyle(
+                platformStyle = androidx.compose.ui.text.PlatformTextStyle(false),
+                lineHeight = 13.sp,
+                lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(
+                    alignment = androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center,
+                    trim = androidx.compose.ui.text.style.LineHeightStyle.Trim.Both
+                )
+            )
+        )
     }
 }
