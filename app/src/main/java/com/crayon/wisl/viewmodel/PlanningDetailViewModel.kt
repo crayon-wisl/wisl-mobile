@@ -1,21 +1,36 @@
 // com/crayon/wisl/viewmodel/ProposalDetailViewModel.kt
 package com.crayon.wisl.viewmodel
 
+import android.os.Build
+import androidx.annotation.RequiresApi
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.crayon.wisl.data.request.CommentRegisterRequest
+import com.crayon.wisl.data.response.Category
+import com.crayon.wisl.data.response.CommentRegisterResponse
 import com.crayon.wisl.data.response.PlanningDetailResponse
+import com.crayon.wisl.data.response.ProposalRegisterResponse
 import com.crayon.wisl.repository.PlanningRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import okhttp3.MultipartBody
+import java.time.OffsetDateTime
 import javax.inject.Inject
 
+// 단일 State로 통일
 data class ProposalDetailState(
     val item: PlanningDetailResponse? = null,
     val loading: Boolean = false,
-    val error: String? = null
+    val error: String? = null,
+    val comments: List<CommentRegisterResponse> = emptyList(),
+    val proposals: List<ProposalRegisterResponse> = emptyList(),
+    val likeCount: Int = 0,
+    val liked: Boolean = false
 )
 
 @HiltViewModel
@@ -26,16 +41,132 @@ class PlanningDetailViewModel @Inject constructor(
     private val _state = MutableStateFlow(ProposalDetailState())
     val state: StateFlow<ProposalDetailState> = _state
 
+    // UI 토스트 이벤트 (수집해서 Toast/Snackbar로 보여주기)
+    private val _toast = MutableSharedFlow<String>()
+    val toastFlow = _toast.asSharedFlow()
+
     fun loadDetail(id: Long) {
         viewModelScope.launch {
             _state.update { it.copy(loading = true, error = null) }
             runCatching { repo.fetchDetail(id) }
                 .onSuccess { detail ->
-                    _state.update { it.copy(item = detail, loading = false) }
+                    _state.update {
+                        it.copy(
+                            item = detail,
+                            loading = false,
+                            likeCount = detail.likeNum,
+                            liked = detail.userLiked
+                        )
+                    }
                 }
                 .onFailure { e ->
                     _state.update { it.copy(error = e.message, loading = false) }
                 }
         }
+    }
+
+    fun toggleLike(planningId: Long) = viewModelScope.launch {
+        runCatching { repo.toggleLike(planningId) }
+            .onSuccess { res ->
+                _state.update { it.copy(likeCount = res.likeCount, liked = res.liked) }
+            }
+            .onFailure { e -> toast("좋아요 처리 실패: ${e.message}") }
+    }
+
+    fun refreshComments(planningId: Long) = viewModelScope.launch {
+        runCatching { repo.getComments(planningId) }
+            .onSuccess { list -> _state.update { it.copy(comments = list) } }
+            .onFailure { e -> toast("댓글 목록 실패: ${e.message}") }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    fun postComment(
+        planningId: Long,
+        text: String,
+        password4: String?,
+        parentId: Long? = null
+    ) = viewModelScope.launch {
+        val body = CommentRegisterRequest(
+            comment = text,
+            createdAt = OffsetDateTime.now().toString(),
+            password = password4,
+            parentId = parentId
+        )
+        runCatching { repo.postComment(planningId, body) }
+            .onSuccess { refreshComments(planningId) }
+            .onFailure { e -> toast("댓글 등록 실패: ${e.message}") }
+    }
+
+    fun updateComment(commentId: Long, newText: String) = viewModelScope.launch {
+        runCatching { repo.updateComment(commentId, newText) }
+            .onSuccess { _state.value.item?.id?.let { refreshComments(it) } }
+            .onFailure { e -> toast("댓글 수정 실패: ${e.message}") }
+    }
+
+    fun deleteComment(commentId: Long) = viewModelScope.launch {
+        runCatching { repo.deleteComment(commentId) }
+            .onSuccess { _state.value.item?.id?.let { refreshComments(it) } }
+            .onFailure { e -> toast("댓글 삭제 실패: ${e.message}") }
+    }
+
+    fun checkCommentPassword(
+        commentId: Long,
+        password4: String,
+        onSuccess: () -> Unit
+    ) = viewModelScope.launch {
+        runCatching { repo.checkCommentPassword(commentId, password4) }
+            .onSuccess { ok -> if (ok) onSuccess() else toast("비밀번호 불일치") }
+            .onFailure { e -> toast("비밀번호 확인 실패: ${e.message}") }
+    }
+
+    fun refreshProposals(planningId: Long) = viewModelScope.launch {
+        runCatching { repo.getProposals(planningId) }
+            .onSuccess { list -> _state.update { it.copy(proposals = list) } }
+            .onFailure { e -> toast("제안서 목록 실패: ${e.message}") }
+    }
+
+    fun registerProposal(
+        planningId: Long,
+        title: String,
+        pdfPart: MultipartBody.Part
+    ) = viewModelScope.launch {
+        runCatching { repo.registerProposal(planningId, title, pdfPart) }
+            .onSuccess { refreshProposals(planningId) }
+            .onFailure { e -> toast("제안서 등록 실패: ${e.message}") }
+    }
+
+    fun updatePlanning(
+        planningId: Long,
+        title: String,
+        content: String,
+        category: Category,
+        pdfPart: MultipartBody.Part?,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) = viewModelScope.launch {
+        runCatching {
+            repo.updatePlanning(planningId, title, content, category, pdfPart)
+        }.onSuccess {
+            // 최신 상세 재조회
+            _state.update { it.copy(item = repo.fetchDetail(planningId)) }
+            onSuccess()
+        }.onFailure { e ->
+            onError(e.message ?: "기획안 수정 실패")
+        }
+    }
+
+    fun deletePlanning(
+        planningId: Long,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) = viewModelScope.launch {
+        runCatching { repo.deletePlanning(planningId) }
+            .onSuccess { onSuccess() }
+            .onFailure { e -> onError(e.message ?: "기획안 삭제 실패") }
+    }
+
+    // ---- 토스트 유틸 ----
+    private fun toast(msg: String) {
+        viewModelScope.launch { _toast.emit(msg) }
     }
 }
