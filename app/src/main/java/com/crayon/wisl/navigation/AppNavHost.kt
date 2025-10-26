@@ -15,6 +15,7 @@ import androidx.navigation.toRoute
 import com.crayon.wisl.MainActivity
 import com.crayon.wisl.data.response.IdeaEditDto
 import com.crayon.wisl.ui.screens.AlarmScreen
+import com.crayon.wisl.ui.screens.ChatRoomScreen
 import com.crayon.wisl.ui.screens.ChatScreen
 import com.crayon.wisl.ui.screens.CompanySignUpScreen
 import com.crayon.wisl.ui.screens.ForgotPasswordScreen
@@ -430,6 +431,9 @@ fun AppNavHost(
             )
         }
 
+        composable<ChatRoom> {
+            ChatRoomScreen()
+        }
 
     }
 }

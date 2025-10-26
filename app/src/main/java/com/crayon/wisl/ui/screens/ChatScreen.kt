@@ -1,6 +1,7 @@
 package com.crayon.wisl.ui.screens
 
-import androidx.compose.foundation.Image
+import android.os.Build
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -11,13 +12,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,50 +30,103 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.crayon.wisl.R
+import com.crayon.wisl.data.response.ChatRoom
 import com.crayon.wisl.ui.theme.*
+import com.crayon.wisl.viewmodel.ChatUiState
+import com.crayon.wisl.viewmodel.ChatViewModel
 import kotlinx.coroutines.launch
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
 
+/* ----------------------- 화면 엔트리 (Access Token 자동 추가) ----------------------- */
 
-/* ----------------------- 데이터 모델 ----------------------- */
-
-data class ChatSummary(
-    val id: String,
-    val title: String,
-    val lastMessage: String,
-    val unreadCount: Int,
-    val timeText: String,
-    val thumbnailRes: Int
-)
-
-/* ----------------------- 화면 엔트리 ----------------------- */
-
+@RequiresApi(Build.VERSION_CODES.O)
 @Composable
 fun ChatScreen(
-    chats: List<ChatSummary> = sampleChats(),
-    onOpenChat: (ChatSummary) -> Unit = {},
-    onExitChat: (ChatSummary) -> Unit = {},
+    viewModel: ChatViewModel = hiltViewModel(),
+    onOpenChat: (ChatRoom) -> Unit = {},
     onEmptyCtaClick: () -> Unit = {}
 ) {
-    // 실제 앱에선 ViewModel의 State를 사용하세요.
-    val items = remember { androidx.compose.runtime.mutableStateListOf<ChatSummary>().apply { addAll(chats) } }
+    val uiState by viewModel.uiState.collectAsState()
 
-    if (items.isEmpty()) {
-        ChatEmpty(onEmptyCtaClick)
-    } else {
-        ChatList(
-            chats = items,
-            onOpenChat = onOpenChat,
-            onExitChat = { chat ->
-                // 1) 외부 콜백
-                onExitChat(chat)
-                // 2) 실제 리스트 제거
-                items.removeAll { it.id == chat.id }
-            }
-        )
+    // 화면 진입 시 채팅방 목록 로드 (Access Token이 자동으로 추가됨)
+    LaunchedEffect(Unit) {
+        viewModel.loadChatRooms()
+    }
+
+    when (val state = uiState) {
+        is ChatUiState.Loading -> {
+            ChatLoading()
+        }
+        is ChatUiState.Success -> {
+            ChatList(
+                chatRooms = state.chatRooms,
+                onOpenChat = onOpenChat,
+                onExitChat = { chatRoom ->
+                    viewModel.exitChatRoom(chatRoom.roomId)
+                }
+            )
+        }
+        is ChatUiState.Error -> {
+            ChatError(
+                message = state.message,
+                onRetry = { viewModel.loadChatRooms() }
+            )
+        }
+        is ChatUiState.Empty -> {
+            ChatEmpty(onEmptyCtaClick)
+        }
     }
 }
 
+/* ----------------------- Loading 상태 ----------------------- */
+
+@Composable
+private fun ChatLoading() {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(White),
+        contentAlignment = Alignment.Center
+    ) {
+        CircularProgressIndicator(color = Main_Navy)
+    }
+}
+
+/* ----------------------- Error 상태 ----------------------- */
+
+@Composable
+private fun ChatError(
+    message: String,
+    onRetry: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(White),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text(
+                text = message,
+                color = Main_Navy,
+                fontSize = 16.sp,
+                textAlign = TextAlign.Center
+            )
+            Button(
+                onClick = onRetry,
+                colors = ButtonDefaults.buttonColors(containerColor = Main_Navy)
+            ) {
+                Text("다시 시도")
+            }
+        }
+    }
+}
 
 /* ----------------------- Empty 상태 ----------------------- */
 
@@ -120,14 +168,14 @@ private fun ChatEmpty(onEmptyCtaClick: () -> Unit) {
 
 /* ----------------------- 목록 상태 ----------------------- */
 
+@RequiresApi(Build.VERSION_CODES.O)
 @Composable
 private fun ChatList(
-    chats: List<ChatSummary>,
-    onOpenChat: (ChatSummary) -> Unit,
-    onExitChat: (ChatSummary) -> Unit = {}
+    chatRooms: List<ChatRoom>,
+    onOpenChat: (ChatRoom) -> Unit,
+    onExitChat: (ChatRoom) -> Unit = {}
 ) {
-    // 현재 열려있는(액션이 드러난) 셀의 id
-    val revealedId = remember { mutableStateOf<String?>(null) }
+    val revealedId = remember { mutableStateOf<Int?>(null) }
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
@@ -136,25 +184,26 @@ private fun ChatList(
                 .background(White),
             contentPadding = PaddingValues(vertical = 8.dp)
         ) {
-            items(chats, key = { it.id }) { item ->
+            items(chatRooms, key = { it.roomId }) { chatRoom ->
                 SwipeRevealChatItem(
-                    chat = item,
-                    revealed = revealedId.value == item.id,
+                    chatRoom = chatRoom,
+                    revealed = revealedId.value == chatRoom.roomId,
                     onRevealChange = { open ->
-                        revealedId.value = if (open) item.id else null
+                        revealedId.value = if (open) chatRoom.roomId else null
                     },
-                    onExit = { onExitChat(item) },
+                    onExit = { onExitChat(chatRoom) },
                     onClick = {
-                        // 열려있으면 닫고, 닫혀있으면 채팅 열기
-                        if (revealedId.value == item.id) revealedId.value = null
-                        else onOpenChat(item)
+                        if (revealedId.value == chatRoom.roomId) {
+                            revealedId.value = null
+                        } else {
+                            onOpenChat(chatRoom)
+                        }
                     }
                 )
             }
             item { Spacer(Modifier.height(18.dp)) }
         }
 
-        // 리스트 아무데나 탭하면 열려있는 것 닫기
         if (revealedId.value != null) {
             Box(
                 Modifier
@@ -168,19 +217,19 @@ private fun ChatList(
     }
 }
 
-
 /* ----------------------- 스와이프 감싼 아이템 ----------------------- */
 
+@RequiresApi(Build.VERSION_CODES.O)
 @Composable
 private fun SwipeRevealChatItem(
-    chat: ChatSummary,
+    chatRoom: ChatRoom,
     revealed: Boolean,
     onRevealChange: (Boolean) -> Unit,
     onExit: () -> Unit,
     onClick: () -> Unit
 ) {
     val actionWidth = 52.dp
-    val extraForDismiss = 24.dp        // ← 52dp 보다 더 끌었을 때만 삭제
+    val extraForDismiss = 24.dp
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
 
@@ -238,23 +287,20 @@ private fun SwipeRevealChatItem(
                         onDragEnd = {
                             val cur = offsetX.value
                             when {
-                                // 52dp + α 이상 → 삭제
                                 cur <= -dismissPx -> {
                                     scope.launch {
-                                        offsetX.animateTo(-itemWidthPx) // 화면 밖으로
-                                        onExit()                        // 상위에서 실제로 리스트 제거
+                                        offsetX.animateTo(-itemWidthPx)
+                                        onExit()
                                         onRevealChange(false)
-                                        offsetX.snapTo(0f)              // 재사용 대비 초기화
+                                        offsetX.snapTo(0f)
                                     }
                                 }
-                                // 52dp 이상 → -52dp에 고정
                                 cur <= -actionPx -> {
                                     scope.launch {
                                         offsetX.animateTo(-actionPx)
                                         onRevealChange(true)
                                     }
                                 }
-                                // 그 외 → 닫기
                                 else -> {
                                     scope.launch {
                                         offsetX.animateTo(0f)
@@ -272,25 +318,22 @@ private fun SwipeRevealChatItem(
                 ) { onClick() }
         ) {
             Surface(color = Color.Transparent) {
-                ChatListItem(chat = chat, onClick = onClick)
+                ChatListItem(chatRoom = chatRoom, onClick = onClick)
             }
         }
     }
 }
 
-
-
-
-
-
-
 /* ----------------------- 실제 리스트 셀 ----------------------- */
 
+@RequiresApi(Build.VERSION_CODES.O)
 @Composable
 private fun ChatListItem(
-    chat: ChatSummary,
+    chatRoom: ChatRoom,
     onClick: () -> Unit
 ) {
+    val timeText = formatMessageTime(chatRoom.lastMessageDate)
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -301,20 +344,25 @@ private fun ChatListItem(
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Image(
-            painter = painterResource(chat.thumbnailRes),
-            contentDescription = null,
+        // 프로필 이미지 (실제로는 API에서 이미지 URL을 받아와야 함)
+        Box(
             modifier = Modifier
                 .size(46.dp)
-                .clip(RoundedCornerShape(10.dp)),
-            contentScale = androidx.compose.ui.layout.ContentScale.Crop
-        )
+                .clip(RoundedCornerShape(10.dp))
+                .background(Color.LightGray),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "👤",
+                fontSize = 24.sp
+            )
+        }
 
         Spacer(Modifier.width(12.dp))
 
         Column(Modifier.weight(1f)) {
             Text(
-                chat.title,
+                "사용자 ${chatRoom.otherUserId}", // 실제로는 사용자 이름을 표시해야 함
                 color = Black,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
@@ -331,7 +379,7 @@ private fun ChatListItem(
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                chat.lastMessage,
+                chatRoom.lastMessage,
                 color = Gray_01,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
@@ -350,19 +398,18 @@ private fun ChatListItem(
 
         Spacer(Modifier.width(10.dp))
 
-        // 오른쪽(뱃지 + 시간)
         Column(
             modifier = Modifier.height(46.dp),
             verticalArrangement = Arrangement.SpaceBetween,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            if (chat.unreadCount > 0) {
-                UnreadBadge(chat.unreadCount)
+            if (chatRoom.unreadMessagesCount > 0) {
+                UnreadBadge(chatRoom.unreadMessagesCount)
             } else {
                 Spacer(Modifier.height(4.dp))
             }
             Text(
-                chat.timeText,
+                timeText,
                 color = Light_Gray_03,
                 fontSize = 9.sp,
                 fontWeight = FontWeight.Medium,
@@ -427,31 +474,25 @@ private fun UnreadBadge(count: Int) {
     }
 }
 
-/* ----------------------- 샘플 데이터 ----------------------- */
+/* ----------------------- 유틸리티 함수 ----------------------- */
 
-private fun sampleChats() = listOf(
-    ChatSummary(
-        id = "1",
-        title = "둥그니 아내",
-        lastMessage = "제 둥그니는 둥글고 큰 성장을 목표로 하고 있습니...........",
-        unreadCount = 1,
-        timeText = "13:16",
-        thumbnailRes = R.drawable.ic_temp_image3
-    ),
-    ChatSummary(
-        id = "2",
-        title = "둥그니 아내",
-        lastMessage = "어쩌구 저쩌구",
-        unreadCount = 100,
-        timeText = "10/05",
-        thumbnailRes = R.drawable.ic_temp_image3
-    ),
-    ChatSummary(
-        id = "3",
-        title = "둥그니 아내",
-        lastMessage = "메시지 미리보기는 한 줄로 잘립니다.",
-        unreadCount = 0,
-        timeText = "10/05",
-        thumbnailRes = R.drawable.ic_temp_image3
-    )
-)
+/**
+ * ISO 8601 날짜를 "HH:mm" 또는 "MM/dd" 형식으로 변환
+ */
+@RequiresApi(Build.VERSION_CODES.O)
+private fun formatMessageTime(isoDate: String): String {
+    return try {
+        val zonedDateTime = ZonedDateTime.parse(isoDate)
+        val now = ZonedDateTime.now()
+
+        if (zonedDateTime.toLocalDate() == now.toLocalDate()) {
+            // 오늘이면 시간만 표시
+            zonedDateTime.format(DateTimeFormatter.ofPattern("HH:mm"))
+        } else {
+            // 오늘이 아니면 날짜 표시
+            zonedDateTime.format(DateTimeFormatter.ofPattern("MM/dd"))
+        }
+    } catch (e: Exception) {
+        "00:00"
+    }
+}
