@@ -480,7 +480,7 @@ private fun UnreadBadge(count: Int) {
  * ISO 8601 날짜를 "HH:mm" 또는 "MM/dd" 형식으로 변환
  */
 @RequiresApi(Build.VERSION_CODES.O)
-private fun formatMessageTime(isoDate: String): String {
+fun formatMessageTime(isoDate: String): String {
     return try {
         val zonedDateTime = ZonedDateTime.parse(isoDate)
         val now = ZonedDateTime.now()

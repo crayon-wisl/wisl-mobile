@@ -1,27 +1,40 @@
 package com.crayon.wisl.ui.screens
 
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.text.input.ImeAction
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation.Companion.keyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.crayon.wisl.R
 import com.crayon.wisl.data.response.ChatMessageContent
+import com.crayon.wisl.ui.theme.Black
+import com.crayon.wisl.ui.theme.Gray_01
+import com.crayon.wisl.ui.theme.Main_Navy
+import com.crayon.wisl.ui.theme.White
 import com.crayon.wisl.viewmodel.ChatRoomUiState
 import com.crayon.wisl.viewmodel.ChatRoomViewModel
 import kotlinx.coroutines.launch
@@ -43,7 +56,10 @@ fun ChatRoomScreen(
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
 
-    // 더미 메시지 상태 (DUMMY_MODE일 때만 사용)
+    // 키보드 상태 감지 (필요 시 레이아웃 대응)
+    val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+
+    // 더미 메시지 상태
     var dummyMessages by remember {
         mutableStateOf(
             listOf(
@@ -52,7 +68,7 @@ fun ChatRoomScreen(
                     roomId = roomId,
                     senderId = 999,
                     senderName = "동그니 아빠",
-                    message = "안녕하세요! 저는 동그니 아빠입니다.",
+                    message = "안녕하세요 저는 동그니 아빠입니다.",
                     timestamp = "2025-10-26T13:16:00Z",
                     read = true
                 ),
@@ -61,25 +77,7 @@ fun ChatRoomScreen(
                     roomId = roomId,
                     senderId = 1,
                     senderName = "나",
-                    message = "네 안녕하세요!",
-                    timestamp = "2025-10-26T13:17:00Z",
-                    read = true
-                ),
-                ChatMessageContent(
-                    id = "3",
-                    roomId = roomId,
-                    senderId = 999,
-                    senderName = "동그니 아빠",
-                    message = "제 아이디어에 관심 가져주셔서 감사합니다.",
-                    timestamp = "2025-10-26T13:18:00Z",
-                    read = true
-                ),
-                ChatMessageContent(
-                    id = "4",
-                    roomId = roomId,
-                    senderId = 1,
-                    senderName = "나",
-                    message = "무슨 수요예요. 제가 동그니 아빠인데..",
+                    message = "부은 손이예요. 제가 동그니 아빠인데..",
                     timestamp = "2025-10-26T13:19:00Z",
                     read = true
                 )
@@ -105,7 +103,8 @@ fun ChatRoomScreen(
                         if (lastVisibleIndex != null &&
                             lastVisibleIndex >= totalItems - 5 &&
                             currentState.hasNext &&
-                            !isLoadingMore) {
+                            !isLoadingMore
+                        ) {
                             viewModel.loadMoreMessages()
                         }
                     }
@@ -116,7 +115,8 @@ fun ChatRoomScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFF8F8F8))
+            .background(White)
+            .imePadding()
     ) {
         // 메시지 리스트
         Box(
@@ -125,7 +125,6 @@ fun ChatRoomScreen(
                 .fillMaxWidth()
         ) {
             if (DUMMY_MODE) {
-                // 🔥 더미 모드: 더미 데이터 표시
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
@@ -136,18 +135,18 @@ fun ChatRoomScreen(
                     items(dummyMessages.reversed()) { message ->
                         ChatMessageItem(
                             message = message,
-                            isMine = message.senderId == 1 // senderId가 1이면 내 메시지
+                            isMine = message.senderId == 1
                         )
                     }
                 }
             } else {
-                // 실제 API 모드
                 when (val state = uiState) {
                     is ChatRoomUiState.Loading -> {
                         CircularProgressIndicator(
                             modifier = Modifier.align(Alignment.Center)
                         )
                     }
+
                     is ChatRoomUiState.Success -> {
                         LazyColumn(
                             state = listState,
@@ -174,11 +173,12 @@ fun ChatRoomScreen(
                             items(state.messages.reversed()) { message ->
                                 ChatMessageItem(
                                     message = message,
-                                    isMine = false // TODO: 실제 사용자 ID와 비교
+                                    isMine = /* TODO: 서버 senderId 비교로 교체 */ false
                                 )
                             }
                         }
                     }
+
                     is ChatRoomUiState.Error -> {
                         Column(
                             modifier = Modifier.align(Alignment.Center),
@@ -198,94 +198,45 @@ fun ChatRoomScreen(
             }
         }
 
-        // 입력창
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            color = Color.White,
-            shadowElevation = 8.dp
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                TextField(
-                    value = inputText,
-                    onValueChange = { inputText = it },
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(end = 8.dp),
-                    placeholder = {
-                        Text(
-                            text = "메시지를 입력하세요",
-                            color = Color.Gray,
-                            fontSize = 14.sp
-                        )
-                    },
-                    colors = TextFieldDefaults.colors(
-                        focusedContainerColor = Color(0xFFF5F5F5),
-                        unfocusedContainerColor = Color(0xFFF5F5F5),
-                        disabledContainerColor = Color(0xFFF5F5F5),
-                        focusedIndicatorColor = Color.Transparent,
-                        unfocusedIndicatorColor = Color.Transparent,
-                    ),
-                    shape = RoundedCornerShape(24.dp),
-                    maxLines = 3
-                )
+        // ⬇️ 입력창 — 사진 UI 매칭
+        ChatInputBar(
+            value = inputText,
+            onValueChange = { inputText = it },
+            onSend = {
+                if (inputText.isBlank()) return@ChatInputBar
 
-                IconButton(
-                    onClick = {
-                        if (inputText.isNotBlank()) {
-                            if (DUMMY_MODE) {
-                                // 🔥 더미 모드: 로컬 리스트에 추가
-                                val newMessage = ChatMessageContent(
-                                    id = System.currentTimeMillis().toString(),
-                                    roomId = roomId,
-                                    senderId = 1,
-                                    senderName = "나",
-                                    message = inputText,
-                                    timestamp = ZonedDateTime.now().toString(),
-                                    read = true
-                                )
-                                dummyMessages = dummyMessages + newMessage
-                            } else {
-                                // 실제 API 호출
-                                val newMessage = ChatMessageContent(
-                                    id = System.currentTimeMillis().toString(),
-                                    roomId = roomId,
-                                    senderId = 0,
-                                    senderName = "나",
-                                    message = inputText,
-                                    timestamp = ZonedDateTime.now().toString(),
-                                    read = true
-                                )
-                                viewModel.addMessage(newMessage)
-                            }
-
-                            inputText = ""
-
-                            // 최신 메시지로 스크롤
-                            coroutineScope.launch {
-                                listState.animateScrollToItem(0)
-                            }
-                        }
-                    },
-                    modifier = Modifier
-                        .size(48.dp)
-                        .background(
-                            color = if (inputText.isNotBlank()) Color(0xFF4A90E2) else Color.LightGray,
-                            shape = CircleShape
-                        )
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.Send,
-                        contentDescription = "전송",
-                        tint = Color.White
+                if (DUMMY_MODE) {
+                    val newMessage = ChatMessageContent(
+                        id = System.currentTimeMillis().toString(),
+                        roomId = roomId,
+                        senderId = 1,
+                        senderName = "나",
+                        message = inputText,
+                        timestamp = ZonedDateTime.now().toString(),
+                        read = true
                     )
+                    dummyMessages = dummyMessages + newMessage
+                } else {
+                    val newMessage = ChatMessageContent(
+                        id = System.currentTimeMillis().toString(),
+                        roomId = roomId,
+                        senderId = 0,
+                        senderName = "나",
+                        message = inputText,
+                        timestamp = ZonedDateTime.now().toString(),
+                        read = true
+                    )
+                    viewModel.addMessage(newMessage)
                 }
-            }
-        }
+
+                inputText = ""
+                // 최신 메시지로 스크롤
+                coroutineScope.launch {
+                    listState.animateScrollToItem(0)
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
 
@@ -295,43 +246,46 @@ fun ChatMessageItem(
     message: ChatMessageContent,
     isMine: Boolean
 ) {
-    val timeText = formatMessageTime(message.timestamp)
+    val timeText = formatMessageTimes(message.timestamp)
 
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = if (isMine) Arrangement.End else Arrangement.Start
     ) {
         if (!isMine) {
-            // 상대방 프로필 이미지
+            // 프로필
             Box(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(CircleShape)
-                    .background(Color.LightGray),
+                    .background(Color(0xFFE0E0E0)),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = message.senderName.take(1),
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold
+                    color = White,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp
                 )
             }
-
             Spacer(modifier = Modifier.width(8.dp))
         }
 
         Column(
-            horizontalAlignment = if (isMine) Alignment.End else Alignment.Start
+            horizontalAlignment = if (isMine) Alignment.End else Alignment.Start,
+            modifier = Modifier.weight(1f, fill = false)
         ) {
             if (!isMine) {
                 Text(
                     text = message.senderName,
                     fontSize = 12.sp,
-                    color = Color.Gray,
-                    modifier = Modifier.padding(bottom = 4.dp, start = 4.dp)
+                    color = Color(0xFF616161),
+                    modifier = Modifier.padding(bottom = 4.dp, start = 4.dp),
+                    fontWeight = FontWeight.Medium
                 )
             }
 
+            // 말풍선 ↔ 시간 한 줄 정렬 (아랫선 맞춤)
             Row(
                 verticalAlignment = Alignment.Bottom,
                 horizontalArrangement = if (isMine) Arrangement.End else Arrangement.Start
@@ -340,26 +294,37 @@ fun ChatMessageItem(
                     Text(
                         text = timeText,
                         fontSize = 10.sp,
-                        color = Color.Gray,
-                        modifier = Modifier.padding(end = 4.dp, bottom = 4.dp)
+                        color = Color(0xFF9E9E9E),
+                        modifier = Modifier.padding(end = 4.dp)
                     )
                 }
 
                 Surface(
                     shape = RoundedCornerShape(
-                        topStart = 16.dp,
-                        topEnd = 16.dp,
-                        bottomStart = if (isMine) 16.dp else 4.dp,
-                        bottomEnd = if (isMine) 4.dp else 16.dp
+                        topStart = if (isMine) 12.dp else 2.dp,   // 상대 메시지: 왼쪽 위만 뾰족
+                        topEnd = if (isMine) 2.dp else 12.dp,     // 내 메시지: 오른쪽 위만 뾰족
+                        bottomStart = 12.dp,
+                        bottomEnd = 12.dp
                     ),
-                    color = if (isMine) Color(0xFFE3F2FD) else Color.White,
-                    shadowElevation = 1.dp
+                    color = White,
+                    modifier = Modifier
+                        .border(
+                            width = 1.dp,
+                            color = Main_Navy,
+                            shape = RoundedCornerShape(
+                                topStart = if (isMine) 12.dp else 2.dp,
+                                topEnd = if (isMine) 2.dp else 12.dp,
+                                bottomStart = 12.dp,
+                                bottomEnd = 12.dp
+                            )
+                        )
                 ) {
                     Text(
                         text = message.message,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                         fontSize = 14.sp,
-                        color = Color.Black
+                        color = Black,
+                        lineHeight = 20.sp
                     )
                 }
 
@@ -367,21 +332,91 @@ fun ChatMessageItem(
                     Text(
                         text = timeText,
                         fontSize = 10.sp,
-                        color = Color.Gray,
-                        modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
+                        color = Gray_01,
+                        modifier = Modifier.padding(start = 4.dp)
                     )
                 }
             }
         }
+    }
+}
 
-        if (isMine) {
-            Spacer(modifier = Modifier.width(8.dp))
+@Composable
+private fun ChatInputBar(
+    value: String,
+    onValueChange: (String) -> Unit,
+    onSend: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .shadow(2.dp, RoundedCornerShape(24.dp), clip = false)
+                .background(Color(0xFFF5F5F5), RoundedCornerShape(24.dp))
+                .border(
+                    1.dp,
+                    Color(0x14000000), // 아주 연한 외곽선
+                    RoundedCornerShape(24.dp)
+                )
+                .padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // 텍스트 입력
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(vertical = 8.dp)
+                    .heightIn(min = 24.dp),
+                textStyle = androidx.compose.ui.text.TextStyle(
+                    color = Black,
+                    fontSize = 16.sp,
+                    lineHeight = 20.sp
+                ),
+                cursorBrush = SolidColor(Black),
+                maxLines = 4,
+                keyboardOptions = KeyboardOptions.Default.copy(
+                    imeAction = ImeAction.Send
+                ),
+                keyboardActions = KeyboardActions(
+                    onSend = { onSend() }
+                ),
+                decorationBox = { inner ->
+                    if (value.isEmpty()) {
+                        Text(
+                            text = "메시지를 입력해주세요.",
+                            color = Gray_01,
+                            fontSize = 16.sp
+                        )
+                    }
+                    inner()
+                }
+            )
+
+
+            IconButton(
+                onClick = { onSend() },
+                modifier = Modifier.size(36.dp) // 아이콘 크기만 지정
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_send),
+                    contentDescription = "전송",
+                    tint = Main_Navy, // 아이콘 색상만 네이비
+                    modifier = Modifier.size(24.dp)
+                )
+            }
         }
     }
 }
 
 @RequiresApi(Build.VERSION_CODES.O)
-private fun formatMessageTime(isoDate: String): String {
+private fun formatMessageTimes(isoDate: String): String {
     return try {
         val zonedDateTime = ZonedDateTime.parse(isoDate)
         zonedDateTime.format(DateTimeFormatter.ofPattern("HH:mm"))
