@@ -66,4 +66,5 @@ abstract class RepositoryModule {
     abstract fun bindChatRepository(
         chatRepository: ChatRepositoryImpl
     ): ChatRepository
+
 }

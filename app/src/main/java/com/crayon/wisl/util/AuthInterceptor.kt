@@ -47,6 +47,7 @@ class AuthInterceptor @Inject constructor(
             "/api/auth/login",
             "/api/auth/register",
             "/api/auth/refresh",
+            "/auth/social-login",
             "/api/public"
         )
         return skipPaths.any { path.startsWith(it) }

@@ -10,12 +10,12 @@ import retrofit2.http.POST
 
 interface AuthApi {
 
-    @POST("/api/auth/google")
-    suspend fun googleLogin(
+    @POST("/auth/social-login")
+    suspend fun googleSocialLogin(
         @Body request: GoogleLoginRequest
     ): Response<LoginResponse>
 
-    @POST("/api/auth/login")
+    @POST("/auth/login")
     suspend fun emailLogin(
         @Body request: EmailLoginRequest
     ): Response<LoginResponse>

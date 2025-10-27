@@ -16,10 +16,7 @@ import javax.inject.Inject
 sealed class LoginState {
     data object Idle : LoginState()
     data object Loading : LoginState()
-    data class Success(
-        val accessToken: String,
-        val userName: String?
-    ) : LoginState()
+    data class Success(val message: String? = null) : LoginState()   // ← 메시지 포함 가능하게 변경
     data class Error(val message: String) : LoginState()
 }
 
@@ -28,87 +25,57 @@ class LoginViewModel @Inject constructor(
     private val authRepository: AuthRepository
 ) : ViewModel() {
 
+    companion object {
+        private const val TAG = "LoginViewModel" // ← TAG 추가
+    }
+
     private val _loginState = MutableStateFlow<LoginState>(LoginState.Idle)
     val loginState: StateFlow<LoginState> = _loginState.asStateFlow()
 
-    /**
-     * Google 로그인 전체 플로우 실행
-     */
-    fun signInWithGoogle(activity: Activity) {  // ← Activity 파라미터 추가
+    /** Google 로그인 전체 플로우 실행 */
+    fun signInWithGoogle(activity: Activity) {
         viewModelScope.launch {
             _loginState.value = LoginState.Loading
-            Log.d("LoginViewModel", "Google 로그인 시작")
-            Log.d("LoginViewModel", "Client ID: ${BuildConfig.GOOGLE_CLIENT_ID}")
 
-            // 1. Google ID Token 가져오기
-            val tokenResult = authRepository.getGoogleIdToken(
-                BuildConfig.GOOGLE_CLIENT_ID,
-                activity  // ← Activity 전달
-            )
-
+            val tokenResult = authRepository.getGoogleIdToken(BuildConfig.GOOGLE_CLIENT_ID, activity)
             tokenResult.fold(
                 onSuccess = { idToken ->
-                    Log.d("LoginViewModel", "ID Token 획득 성공")
-                    // 2. 백엔드 서버로 ID Token 전송
-                    loginWithGoogleToken(idToken)
-                },
-                onFailure = { exception ->
-                    Log.e("LoginViewModel", "Google 로그인 실패", exception)
-                    _loginState.value = LoginState.Error(
-                        exception.message ?: "Google 로그인에 실패했습니다."
+                    val result = authRepository.loginWithGoogle(idToken)
+                    result.fold(
+                        onSuccess = {
+                            Log.d(TAG, "구글 로그인 성공. 토큰 저장 완료")
+                            _loginState.value = LoginState.Success("로그인에 성공했습니다.") // ← 메시지 전달
+                        },
+                        onFailure = { e ->
+                            Log.e(TAG, "구글 로그인 서버 연동 실패: ${e.message}", e)
+                            _loginState.value = LoginState.Error(e.message ?: "서버 로그인 실패")
+                        }
                     )
+                },
+                onFailure = { e ->
+                    Log.e(TAG, "구글 ID 토큰 발급 실패: ${e.message}", e)
+                    _loginState.value = LoginState.Error(e.message ?: "Google 로그인 실패")
                 }
             )
         }
     }
 
-    /**
-     * Google ID Token으로 백엔드 로그인
-     */
-    private suspend fun loginWithGoogleToken(idToken: String) {
-        val result = authRepository.loginWithGoogle(idToken)
-
-        result.fold(
-            onSuccess = { loginResponse ->
-                _loginState.value = LoginState.Success(
-                    accessToken = loginResponse.accessToken,
-                    userName = loginResponse.name
-                )
-            },
-            onFailure = { exception ->
-                _loginState.value = LoginState.Error(
-                    exception.message ?: "서버 로그인에 실패했습니다."
-                )
-            }
-        )
-    }
-
-    /**
-     * 일반 이메일/비밀번호 로그인
-     */
-    fun signInWithEmail(email: String, password: String) {
+    /** 일반 이메일/비밀번호 로그인 */
+    fun loginWithEmail(email: String, password: String) {
         viewModelScope.launch {
             _loginState.value = LoginState.Loading
+            Log.d(TAG, "이메일 로그인 요청: email=$email")
 
             val result = authRepository.loginWithEmail(email, password)
-
-            result.fold(
-                onSuccess = { loginResponse ->
-                    _loginState.value = LoginState.Success(
-                        accessToken = loginResponse.accessToken,
-                        userName = loginResponse.name
-                    )
-                },
-                onFailure = { exception ->
-                    _loginState.value = LoginState.Error(
-                        exception.message ?: "로그인에 실패했습니다."
-                    )
-                }
-            )
+            result.onSuccess {
+                Log.d(TAG, "이메일 로그인 성공. 토큰 저장 완료")
+                _loginState.value = LoginState.Success("로그인에 성공했습니다.") // ← 메시지 전달
+            }.onFailure { e ->
+                Log.e(TAG, "이메일 로그인 실패: ${e.message}", e)
+                _loginState.value = LoginState.Error(e.message ?: "로그인 중 오류가 발생했습니다.")
+            }
         }
     }
 
-    fun resetState() {
-        _loginState.value = LoginState.Idle
-    }
+    fun resetState() { _loginState.value = LoginState.Idle }
 }

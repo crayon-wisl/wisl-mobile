@@ -11,7 +11,7 @@ plugins {
 
 android {
     namespace = "com.crayon.wisl"
-    compileSdk = 36
+    compileSdk = 35
 
     // Play Store 출시할 때 필요함 지우면 안됨
 //    signingConfigs {
@@ -54,7 +54,7 @@ android {
     defaultConfig {
         applicationId = "com.crayon.wisl"
         minSdk = 24
-        targetSdk = 36
+        targetSdk = 35
         versionCode = 1
         versionName = "1.0"
 
@@ -178,6 +178,9 @@ dependencies {
     implementation("io.grpc:grpc-stub:1.64.0")
     implementation("io.grpc:grpc-protobuf-lite:1.64.0")
     implementation("com.google.protobuf:protobuf-javalite:3.25.3")
+
+    implementation("javax.annotation:javax.annotation-api:1.3.2")
+
 }
 
 // dependencies { ... } 바로 아래에 위치

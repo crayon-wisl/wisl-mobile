@@ -1,6 +1,8 @@
 package com.crayon.wisl.ui.screens
 
 import android.app.Activity
+import android.util.Patterns
+import android.widget.Toast
 import androidx.compose.runtime.Composable
 import com.crayon.wisl.R
 import androidx.compose.foundation.Image
@@ -59,7 +61,7 @@ fun LoginScreen(
 
     // 로그인 상태 처리
     LaunchedEffect(loginState) {
-        when (val state = loginState) {
+        when (loginState) {
             is LoginState.Success -> {
                 // 로그인 성공 - 토큰 저장 후 화면 이동
                 onLoginSuccess()
@@ -68,7 +70,7 @@ fun LoginScreen(
 
             is LoginState.Error -> {
                 // 에러 메시지 표시 (Toast나 SnackBar 사용 권장)
-                // Toast.makeText(context, state.message, Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "로그인에 실패했습니다. 다시 시도해주세요.", Toast.LENGTH_SHORT).show()
             }
 
             else -> {}
@@ -137,8 +139,7 @@ fun LoginScreen(
                     indication = null
                 ) {
                     // 이메일과 비밀번호 형식 검증
-                    val emailValid =
-                        email.isNotEmpty() && email.matches(Regex("[a-zA-Z0-9._-]+@[a-z]+\\.+[a-z]+"))
+                    val emailValid = email.isNotEmpty() && Patterns.EMAIL_ADDRESS.matcher(email).matches()
                     val passwordValid = password.length >= 8
 
                     showEmailError = !emailValid
@@ -146,8 +147,7 @@ fun LoginScreen(
 
                     // 둘 다 유효할 때만 로그인 진행
                     if (emailValid && passwordValid) {
-                        viewModel.signInWithEmail(email, password)
-                        onLoginSuccess()
+                        viewModel.loginWithEmail(email.trim(), password)
                     }
                 },
             contentAlignment = Alignment.Center
