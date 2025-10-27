@@ -4,8 +4,12 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.ui.text.input.ImeAction
 import android.os.Build
 import androidx.annotation.RequiresApi
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -26,8 +30,10 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.crayon.wisl.R
 import com.crayon.wisl.data.response.ChatMessageContent
@@ -424,3 +430,104 @@ private fun formatMessageTimes(isoDate: String): String {
         "00:00"
     }
 }
+
+@Composable
+fun ContractCompleteDialog(
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(24.dp),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = White),
+            border = BorderStroke(1.dp, Main_Navy)
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                // 제목 + 본문
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = "주의사항",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Main_Navy
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = "계약 완료 시 해당 기획안은 “매칭 완료” 상태로 변경되며, 취소 불가능합니다.",
+                        fontSize = 14.sp,
+                        color = Gray_01,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center
+                    )
+                }
+
+                Divider(color = Main_Navy, thickness = 1.dp)
+
+                // 버튼 영역 (돌아가기 | 확인)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(44.dp)
+                ) {
+                    val cancelSrc = remember { MutableInteractionSource() }
+                    val cancelPressed by cancelSrc.collectIsPressedAsState()
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .background(if (cancelPressed) Main_Navy else White)
+                            .clickable(
+                                interactionSource = cancelSrc,
+                                indication = null
+                            ) { onDismiss() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "돌아가기",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (cancelPressed) White else Main_Navy
+                        )
+                    }
+
+                    Divider(
+                        color = Main_Navy,
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .width(1.dp)
+                    )
+
+                    val okSrc = remember { MutableInteractionSource() }
+                    val okPressed by okSrc.collectIsPressedAsState()
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .background(if (okPressed) Main_Navy else White)
+                            .clickable(
+                                interactionSource = okSrc,
+                                indication = null
+                            ) { onConfirm() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "확인",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (okPressed) White else Main_Navy
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+

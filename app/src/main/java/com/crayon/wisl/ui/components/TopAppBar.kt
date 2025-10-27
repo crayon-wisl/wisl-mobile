@@ -70,6 +70,7 @@ import com.crayon.wisl.navigation.SignUp
 import com.crayon.wisl.navigation.UpdatePassword
 import com.crayon.wisl.ui.screens.FundingScreen
 import com.crayon.wisl.navigation.*
+import com.crayon.wisl.ui.screens.ContractCompleteDialog
 
 import com.crayon.wisl.ui.theme.Black
 import com.crayon.wisl.ui.theme.Gray_01
@@ -420,6 +421,8 @@ fun TopBarActions(
 
         // 채팅방: 점 3개 메뉴 (제안서 보기, 기획안 보기, 계약 완료)
         dest?.hasRoute(ChatRoom::class) == true -> {
+            var showContractDialog by remember { mutableStateOf(false) }
+
             Box {
                 NoRippleIconButton(onClick = { showMenu = true }) {
                     Icon(
@@ -446,50 +449,53 @@ fun TopBarActions(
                         )
                     ) {
                         Column {
-                            // 제안서 보기
                             ChatMenuItem(
                                 text = "제안서 보기",
                                 topRounded = true,
                                 bottomRounded = false
                             ) {
                                 showMenu = false
-                                // TODO: 제안서 상세로 이동
+                                // TODO: 제안서 상세 이동
                             }
 
-                            Divider(
-                                thickness = 0.5.dp,
-                                color = com.crayon.wisl.ui.theme.Dark_Navy_01
-                            )
+                            Divider(thickness = 0.5.dp, color = com.crayon.wisl.ui.theme.Dark_Navy_01)
 
-                            // 기획안 보기
                             ChatMenuItem(
                                 text = "기획안 보기",
                                 topRounded = false,
                                 bottomRounded = false
                             ) {
                                 showMenu = false
-                                // TODO: 기획안 상세로 이동
+                                // TODO: 기획안 상세 이동
                             }
 
-                            Divider(
-                                thickness = 0.5.dp,
-                                color = com.crayon.wisl.ui.theme.Dark_Navy_01
-                            )
+                            Divider(thickness = 0.5.dp, color = com.crayon.wisl.ui.theme.Dark_Navy_01)
 
-                            // 계약 완료
                             ChatMenuItem(
                                 text = "계약 완료",
                                 topRounded = false,
                                 bottomRounded = true
                             ) {
                                 showMenu = false
-                                // TODO: 계약 완료 처리
+                                showContractDialog = true   // ✅ 다이얼로그 열기
                             }
                         }
                     }
                 }
+
+                // ✅ 계약 완료 다이얼로그
+                if (showContractDialog) {
+                    ContractCompleteDialog(
+                        onDismiss = { showContractDialog = false },
+                        onConfirm = {
+                            showContractDialog = false
+                            // TODO: 실제 계약 완료 처리 로직 호출
+                        }
+                    )
+                }
             }
         }
+
 
         else -> { /* no-op */ }
     }
