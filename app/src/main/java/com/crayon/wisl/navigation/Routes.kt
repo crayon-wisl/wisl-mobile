@@ -62,3 +62,9 @@ object UpdatePassword
 data class FundingDetail(val id: String, val title: String)
 @Serializable
 object FundingCheckout
+
+@Serializable
+data class ChatRoom(
+    val roomId: Int,
+    val roomTitle: String = ""
+)

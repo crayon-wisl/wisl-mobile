@@ -3,6 +3,7 @@ package com.crayon.wisl.di
 import com.crayon.wisl.BuildConfig
 import com.crayon.wisl.api.AlarmApi
 import com.crayon.wisl.api.AuthApi
+import com.crayon.wisl.api.ChatApi
 import com.crayon.wisl.api.FcmApi
 import com.crayon.wisl.api.PlanApi
 import com.crayon.wisl.api.PlanningApi
@@ -114,5 +115,11 @@ object NetworkModule {
     @Singleton
     fun providePlanningApi(retrofit: Retrofit): PlanningApi {
         return retrofit.create(PlanningApi::class.java)
+    }
+
+    @Provides
+    @Singleton
+    fun provideChatApi(retrofit: Retrofit): ChatApi {
+        return retrofit.create(ChatApi::class.java)
     }
 }

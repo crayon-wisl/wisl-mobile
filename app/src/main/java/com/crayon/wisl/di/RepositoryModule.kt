@@ -4,6 +4,8 @@ import com.crayon.wisl.repository.AlarmRepository
 import com.crayon.wisl.repository.AlarmRepositoryImpl
 import com.crayon.wisl.repository.AuthRepository
 import com.crayon.wisl.repository.AuthRepositoryImpl
+import com.crayon.wisl.repository.ChatRepository
+import com.crayon.wisl.repository.ChatRepositoryImpl
 import com.crayon.wisl.repository.FcmRepository
 import com.crayon.wisl.repository.FcmRepositoryImpl
 import com.crayon.wisl.repository.PlanRepository
@@ -58,4 +60,10 @@ abstract class RepositoryModule {
     abstract fun bindPlanningRepository(
         planningRepository: PlanningRepositoryImpl
     ): PlanningRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindChatRepository(
+        chatRepository: ChatRepositoryImpl
+    ): ChatRepository
 }

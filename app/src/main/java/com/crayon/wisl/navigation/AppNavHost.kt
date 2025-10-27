@@ -17,6 +17,7 @@ import androidx.navigation.toRoute
 import com.crayon.wisl.MainActivity
 import com.crayon.wisl.data.response.IdeaEditDto
 import com.crayon.wisl.ui.screens.AlarmScreen
+import com.crayon.wisl.ui.screens.ChatRoomScreen
 import com.crayon.wisl.ui.screens.ChatScreen
 import com.crayon.wisl.ui.screens.CompanySignUpScreen
 import com.crayon.wisl.ui.screens.ForgotPasswordScreen
@@ -46,8 +47,10 @@ import com.crayon.wisl.ui.screens.UpdatePasswordScreen
 import com.crayon.wisl.ui.screens.UserTypeSelectionScreen
 import com.crayon.wisl.ui.screens.sampleFundingDetail
 import com.crayon.wisl.viewmodel.AlarmViewModel
+import com.crayon.wisl.viewmodel.ChatViewModel
 import com.crayon.wisl.viewmodel.HomeViewModel
 import com.crayon.wisl.viewmodel.PlanningDetailViewModel
+import com.crayon.wisl.viewmodel.LoginViewModel
 
 @RequiresApi(Build.VERSION_CODES.O)
 @SuppressLint("UnrememberedGetBackStackEntry")
@@ -63,6 +66,8 @@ fun AppNavHost(
     // ViewModel 초기화
     val homeViewModel: HomeViewModel = hiltViewModel()
     val alarmViewModel: AlarmViewModel = hiltViewModel()
+    val loginViewModel: LoginViewModel = hiltViewModel()
+    val chatViewModel: ChatViewModel = hiltViewModel()
 
     // AppNavHost에서 딥링크 처리 부분
     LaunchedEffect(Unit) {
@@ -123,7 +128,7 @@ fun AppNavHost(
 
     NavHost(
         navController = navController,
-        startDestination = Chat,
+        startDestination = Login,
         modifier = modifier
     ) {
         composable<Login> {
@@ -436,6 +441,13 @@ fun AppNavHost(
             )
         }
 
+        composable<ChatRoom> { backStackEntry ->
+            val args = backStackEntry.toRoute<ChatRoom>()
+
+            ChatRoomScreen(
+                roomId = args.roomId
+            )
+        }
 
     }
 }
