@@ -39,11 +39,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
@@ -59,19 +61,26 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.crayon.wisl.ui.components.CustomTopAppBar
 import com.crayon.wisl.ui.theme.Gray_01
 import com.crayon.wisl.ui.theme.Main_Navy
 import com.crayon.wisl.ui.theme.Red
 import com.crayon.wisl.ui.theme.White
+import com.crayon.wisl.viewmodel.EmailCheckState
+import com.crayon.wisl.viewmodel.SignUpViewModel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 @Composable
 fun SignUpScreen(
     onBackPressedCallback: () -> Unit,
-    onNavigateToMain: () -> Unit
+    onNavigateToMain: () -> Unit,
+    viewModel: SignUpViewModel = hiltViewModel()
 ) {
     var email by remember { mutableStateOf("") }
     var verificationCode by remember { mutableStateOf("") }
@@ -94,6 +103,8 @@ fun SignUpScreen(
     var showPasswordConfirmField by remember { mutableStateOf(false) }
     var showPasswordConfirmError by remember { mutableStateOf(false) }
     var nicknameCheckInProgress by remember { mutableStateOf(false) }
+
+    val emailCheckState by viewModel.emailCheckState.collectAsState()
 
     // 성별 및 연령대 선택
     var selectedGender by remember { mutableStateOf<String?>(null) }
@@ -146,27 +157,90 @@ fun SignUpScreen(
     )
 
     // 이메일이 변경될 때 에러 체크 및 애니메이션 (0.5초 디바운스)
-    LaunchedEffect(email) {
-        if (currentStep != 1) return@LaunchedEffect
+//    LaunchedEffect(email) {
+//        if (currentStep != 1) return@LaunchedEffect
+//
+//        delay(500)
+//        if (email.isNotEmpty() && !isEmailValid) {
+//            showEmailError = true
+//            shakeOffset.animateTo(targetValue = 15f, animationSpec = tween(50))
+//            shakeOffset.animateTo(targetValue = -15f, animationSpec = tween(50))
+//            shakeOffset.animateTo(targetValue = 10f, animationSpec = tween(50))
+//            shakeOffset.animateTo(targetValue = -10f, animationSpec = tween(50))
+//            shakeOffset.animateTo(targetValue = 0f, animationSpec = tween(50))
+//        } else {
+//            showEmailError = false
+//        }
+//
+//        showRequestButton = isEmailValid
+//        if (isEmailValid) {
+//            showVerificationField = false
+//            showNextButton = false
+//        }
+//    }
 
-        delay(500)
-        if (email.isNotEmpty() && !isEmailValid) {
-            showEmailError = true
-            shakeOffset.animateTo(targetValue = 15f, animationSpec = tween(50))
-            shakeOffset.animateTo(targetValue = -15f, animationSpec = tween(50))
-            shakeOffset.animateTo(targetValue = 10f, animationSpec = tween(50))
-            shakeOffset.animateTo(targetValue = -10f, animationSpec = tween(50))
-            shakeOffset.animateTo(targetValue = 0f, animationSpec = tween(50))
-        } else {
-            showEmailError = false
-        }
+    // 기존 LaunchedEffect(email) 제거하고 아래로 교체
+    LaunchedEffect(Unit) {
+        snapshotFlow { email.trim() }
+            .debounce(500)
+            .distinctUntilChanged()
+            .collectLatest { typed ->
+                if (currentStep != 1) return@collectLatest
+                if (typed.isBlank()) {
+                    viewModel.resetEmailCheck()
+                    return@collectLatest
+                }
+                viewModel.checkEmail(typed)
+            }
+    }
 
-        showRequestButton = isEmailValid
-        if (isEmailValid) {
-            showVerificationField = false
-            showNextButton = false
+    // 상태 변화에 따른 UI 반응
+    LaunchedEffect(emailCheckState) {
+        when (emailCheckState) {
+            EmailCheckState.Idle -> {
+                // 아무것도 하지 않음
+            }
+            EmailCheckState.Invalid -> {
+                showEmailError = true
+                // 흔들림 애니메이션
+                shakeOffset.animateTo(15f, tween(50))
+                shakeOffset.animateTo(-15f, tween(50))
+                shakeOffset.animateTo(10f, tween(50))
+                shakeOffset.animateTo(-10f, tween(50))
+                shakeOffset.animateTo(0f, tween(50))
+            }
+            EmailCheckState.Loading -> {
+                // 로딩 표시만 (아래 5번 UI에서 노출)
+            }
+            EmailCheckState.Unavailable -> {
+                showEmailError = true
+                // 흔들림 애니메이션
+                shakeOffset.animateTo(15f, tween(50))
+                shakeOffset.animateTo(-15f, tween(50))
+                shakeOffset.animateTo(10f, tween(50))
+                shakeOffset.animateTo(-10f, tween(50))
+                shakeOffset.animateTo(0f, tween(50))
+            }
+            EmailCheckState.Available -> {
+                showEmailError = false
+                showRequestButton = true
+                // “넘어가거나” → 자동으로 인증번호 단계 열고 포커스/키보드 처리
+                showVerificationField = true
+                keyboardController?.hide()
+                focusManager.clearFocus()
+            }
+            EmailCheckState.Error -> {
+                // 네트워크/서버 오류: 에러로 처리 + 흔들림
+                showEmailError = true
+                shakeOffset.animateTo(15f, tween(50))
+                shakeOffset.animateTo(-15f, tween(50))
+                shakeOffset.animateTo(10f, tween(50))
+                shakeOffset.animateTo(-10f, tween(50))
+                shakeOffset.animateTo(0f, tween(50))
+            }
         }
     }
+
 
     // 비밀번호가 변경될 때 에러 체크
     LaunchedEffect(password) {

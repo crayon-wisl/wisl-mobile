@@ -6,5 +6,7 @@ import com.crayon.wisl.data.response.LoginResponse
 interface AuthRepository {
     suspend fun loginWithGoogle(idToken: String): Result<LoginResponse>
     suspend fun loginWithEmail(email: String, password: String): Result<LoginResponse>
-    suspend fun getGoogleIdToken(clientId: String, activityContext: Activity): Result<String>  // ← Activity 추가
+    suspend fun getGoogleIdToken(clientId: String, activityContext: Activity): Result<String>
+
+    suspend fun checkEmailAvailable(email: String): Result<Boolean>
 }

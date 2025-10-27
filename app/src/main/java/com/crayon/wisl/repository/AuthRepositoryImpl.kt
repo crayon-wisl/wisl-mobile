@@ -76,6 +76,32 @@ class AuthRepositoryImpl @Inject constructor(
         }
     }
 
+    /** 이메일 사용 가능 여부 확인 */
+    /** 이메일 사용 가능 여부 확인 */
+    override suspend fun checkEmailAvailable(email: String): Result<Boolean> {
+        val trimmed = email.trim()
+        Log.d(TAG, "이메일 중복 확인 시도 (email=$trimmed)")
+
+        val start = System.currentTimeMillis()
+        return try {
+            val res = authApiService.checkEmail(trimmed)
+            Log.d(TAG, "이메일 중복 확인 응답: code=${res.code()}, message=${res.message()}, time=${System.currentTimeMillis() - start}ms")
+
+            if (res.isSuccessful && res.body() != null) {
+                val available = res.body()!!.available
+                Log.d(TAG, "이메일 사용 가능 여부 ✅ available=$available (email=$trimmed)")
+                Result.success(available)
+            } else {
+                Log.e(TAG, "이메일 중복 확인 실패 ❌ code=${res.code()}, message=${res.message()}, errorBody=${res.errorBody()?.string()}")
+                Result.failure(Exception("이메일 확인 실패: ${res.code()} - ${res.message()}"))
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "이메일 중복 확인 예외 발생: ${e.message}", e)
+            Result.failure(e)
+        }
+    }
+
+
     override suspend fun getGoogleIdToken(clientId: String, activityContext: Activity): Result<String> {
         Log.d(TAG, "구글 ID 토큰 요청 (clientId=$clientId)")
         return googleAuthDataSource.getGoogleIdToken(clientId, activityContext)
