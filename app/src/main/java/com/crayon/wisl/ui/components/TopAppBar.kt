@@ -319,7 +319,8 @@ fun TopBarActions(
     isRegisterEnabled: Boolean = false,
     onRegisterClick: () -> Unit = {},
     isEditEnabled: Boolean = false,
-    onEditClick: () -> Unit = {}
+    onEditClick: () -> Unit = {},
+    onConfirmContract: ((roomId: Int) -> Unit)? = null,
 ) {
     val dest = navController.currentBackStackEntryAsState().value?.destination
     var showMenu by remember { mutableStateOf(false) }
@@ -422,6 +423,8 @@ fun TopBarActions(
         // 채팅방: 점 3개 메뉴 (제안서 보기, 기획안 보기, 계약 완료)
         dest?.hasRoute(ChatRoom::class) == true -> {
             var showContractDialog by remember { mutableStateOf(false) }
+            val roomId = navController.currentBackStackEntryAsState().value
+                ?.toRoute<com.crayon.wisl.navigation.ChatRoom>()?.roomId
 
             Box {
                 NoRippleIconButton(onClick = { showMenu = true }) {
@@ -483,13 +486,14 @@ fun TopBarActions(
                     }
                 }
 
-                // ✅ 계약 완료 다이얼로그
                 if (showContractDialog) {
                     ContractCompleteDialog(
                         onDismiss = { showContractDialog = false },
                         onConfirm = {
                             showContractDialog = false
-                            // TODO: 실제 계약 완료 처리 로직 호출
+                            roomId?.let { id ->
+                                onConfirmContract?.invoke(id)   // ✅ 여기서 API 호출 콜백 실행
+                            }
                         }
                     )
                 }

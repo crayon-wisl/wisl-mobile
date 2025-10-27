@@ -46,16 +46,15 @@ class ChatRoomViewModel @Inject constructor(
     private var currentRoomId: Int? = null
     private var currentMessages = mutableListOf<ChatMessageContent>()
 
+    private var lastReadMarkedRoomId: Int? = null
+
     /**
      * 채팅방 메시지 초기 로드
      *
      * @param roomId 채팅방 ID
      */
     fun loadMessages(roomId: Int) {
-        if (currentRoomId == roomId && currentMessages.isNotEmpty()) {
-            // 이미 로드된 방이면 재로드하지 않음
-            return
-        }
+        if (currentRoomId == roomId && currentMessages.isNotEmpty()) return
 
         currentRoomId = roomId
         currentMessages.clear()
@@ -63,6 +62,13 @@ class ChatRoomViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.value = ChatRoomUiState.Loading
             Log.d(TAG, "채팅 메시지 초기 로드: roomId=$roomId")
+
+            // ✅ 진입 시 읽음 처리(한 번만)
+            if (lastReadMarkedRoomId != roomId) {
+                chatRepository.markRoomAsRead(roomId)
+                    .onSuccess { lastReadMarkedRoomId = roomId }
+                    .onFailure { e -> Log.w(TAG, "읽음 처리 실패(무시): ${e.message}") }
+            }
 
             chatRepository.getRoomMessages(roomId, PAGE_SIZE)
                 .onSuccess { response ->
@@ -137,6 +143,24 @@ class ChatRoomViewModel @Inject constructor(
             currentMessages.add(0, message) // 최신 메시지를 맨 앞에 추가
             _uiState.value = currentState.copy(messages = currentMessages.toList())
             Log.d(TAG, "메시지 추가: ${message.message}")
+        }
+    }
+
+    fun completeContract(roomId: Int, onDone: (Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            chatRepository.completeContract(roomId)
+                .onSuccess {
+                    // 현재 UI 상태에 계약 상태 반영 (옵션)
+                    val cur = _uiState.value
+                    if (cur is ChatRoomUiState.Success) {
+                        _uiState.value = cur.copy(contractStatus = "CONTRACT_COMPLETED")
+                    }
+                    onDone(true)
+                }
+                .onFailure { e ->
+                    Log.w(TAG, "계약 완료 실패: ${e.message}")
+                    onDone(false)
+                }
         }
     }
 

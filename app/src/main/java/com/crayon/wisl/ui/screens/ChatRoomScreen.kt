@@ -93,6 +93,7 @@ fun ChatRoomScreen(
 
     // 초기 메시지 로드
     LaunchedEffect(roomId) {
+        viewModel.loadMessages(roomId)
         if (!DUMMY_MODE) {
             viewModel.loadMessages(roomId)
         }

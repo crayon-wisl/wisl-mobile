@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
@@ -38,11 +39,13 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import com.crayon.wisl.fcm.NotificationChannels
 import com.crayon.wisl.fcm.NotificationPermissionRequester
+import com.crayon.wisl.navigation.ChatRoom
 import com.crayon.wisl.navigation.topLevelRoutes
 import com.crayon.wisl.repository.FcmRepository
 import com.crayon.wisl.ui.components.TopBarActions
 import com.crayon.wisl.ui.components.getTopBarTitle
 import com.crayon.wisl.ui.components.shouldShowTopBar
+import com.crayon.wisl.viewmodel.ChatRoomViewModel
 import com.google.firebase.messaging.FirebaseMessaging
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -121,6 +124,11 @@ fun MainScreen(navController: NavHostController) {
     val entry = navController.currentBackStackEntryAsState().value
     val dest = entry?.destination
 
+    val chatRoomViewModel: ChatRoomViewModel? =
+        if (dest?.hasRoute(ChatRoom::class) == true && entry != null) {
+            hiltViewModel(entry)
+        } else null
+
     // 등록 버튼 활성화 상태
     var isRegisterEnabled by remember { mutableStateOf(false) }
     var onRegisterClick by remember { mutableStateOf({}) }
@@ -149,7 +157,13 @@ fun MainScreen(navController: NavHostController) {
                             isRegisterEnabled = isRegisterEnabled,
                             onRegisterClick = onRegisterClick,
                             isEditEnabled = isEditEnabled,
-                            onEditClick = onEditClick
+                            onEditClick = onEditClick,
+                            onConfirmContract = { roomId ->
+                                chatRoomViewModel?.completeContract(roomId) { ok ->
+                                    // 필요하면 스낵바/토스트로 안내
+                                    // ok == true → 성공
+                                }
+                            }
                         )
                     }
                 )

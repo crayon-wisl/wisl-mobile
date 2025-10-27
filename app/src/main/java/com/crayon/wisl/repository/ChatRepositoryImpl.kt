@@ -54,4 +54,29 @@ class ChatRepositoryImpl @Inject constructor(
             Result.failure(e)
         }
     }
+
+    override suspend fun markRoomAsRead(roomId: Int): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            Log.d(TAG, "채팅 읽음 처리 시작: roomId=$roomId")
+            chatApi.markRoomAsRead(roomId)
+            Log.d(TAG, "채팅 읽음 처리 성공: roomId=$roomId")
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Log.e(TAG, "채팅 읽음 처리 실패: roomId=$roomId, ${e.message}")
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun completeContract(roomId: Int): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            try {
+                Log.d(TAG, "계약 완료 요청: roomId=$roomId")
+                chatApi.completeContract(roomId)
+                Log.d(TAG, "계약 완료 성공: roomId=$roomId")
+                Result.success(Unit)
+            } catch (e: Exception) {
+                Log.e(TAG, "계약 완료 실패: roomId=$roomId, ${e.message}")
+                Result.failure(e)
+            }
+        }
 }
