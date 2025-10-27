@@ -128,7 +128,7 @@ fun AppNavHost(
 
     NavHost(
         navController = navController,
-        startDestination = ChatRoom(roomId = 1, roomTitle = "더미"),
+        startDestination = Login,
         modifier = modifier
     ) {
         composable<Login> {

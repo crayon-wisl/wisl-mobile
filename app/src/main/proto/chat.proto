@@ -1,0 +1,53 @@
+syntax = "proto3"; // Protocol Buffers의 버전
+
+// 생성되는 Java 클래스 파일의 구조를 결정
+// true: 각 메시지와 서비스가 별도의 Java 파일로 생성됩니다
+// false (기본값): 모든 클래스가 하나의 wrapper 클래스 안에 중첩됩니다
+option java_multiple_files = true;
+option java_package = "org.ssafy.chattingservice.grpc"; // 생성되는 Java 클래스들이 속할 패키지명
+option java_outer_classname = "ChatProto"; // wrapper 클래스 이름 지정
+
+package chat;
+
+// 채팅 메시지 모델 : ChatMessage.java
+// int64 == Long
+message ChatMessage {
+  int64 roomId = 1;
+  int64 senderId = 2;
+  string senderName = 3;
+  int64 receiverId = 4;
+  string message = 5;
+  string timestamp = 6;
+}
+
+// 서버로 메시지 보내기 요청
+message SendMessageRequest {
+  ChatMessage message = 1;
+}
+
+// 서버에서 메시지 스트림 응답
+message ReceiveMessageResponse {
+  ChatMessage message = 1;
+}
+
+// 채팅방 입장 요청
+message JoinRoomRequest {
+  int64 roomId = 1;
+  int64 userId = 2;
+  string userName = 3;
+}
+
+// 채팅방에 맞게 입장했는지 응답
+message JoinRoomResponse {
+  string message = 1;
+}
+
+// 채팅 서비스 정의
+service ChatService {
+  // 양방향 스트리밍 ( 실시간 채팅 )
+  rpc ChatStream(stream ChatMessage) returns (stream ChatMessage);
+
+  rpc JoinRoom(JoinRoomRequest) returns (JoinRoomResponse);
+  // 단일 메시지 전송
+  rpc SendMessage(SendMessageRequest) returns (ReceiveMessageResponse);
+}

@@ -6,6 +6,7 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
     id("com.google.gms.google-services")
+    id("com.google.protobuf") version "0.9.4"
 }
 
 android {
@@ -43,6 +44,13 @@ android {
 //        }
 //    }
 
+    packaging {
+        resources.excludes += setOf(
+            "META-INF/INDEX.LIST", "META-INF/DEPENDENCIES",
+            "META-INF/**.kotlin_module"
+        )
+    }
+
     defaultConfig {
         applicationId = "com.crayon.wisl"
         minSdk = 24
@@ -67,6 +75,10 @@ android {
             )
         }
         buildConfigField("String", "GOOGLE_CLIENT_ID", "\"$googleClientId\"")
+
+        buildConfigField("String", "CHAT_GRPC_HOST", "\"10.0.2.2\"")
+        buildConfigField("int", "CHAT_GRPC_PORT", "50051")
+        buildConfigField("boolean", "CHAT_GRPC_TLS", "false")
     }
 
     buildTypes {
@@ -160,4 +172,42 @@ dependencies {
 
     // DataStore
     implementation("androidx.datastore:datastore-preferences:1.0.0")
+
+    // gRPC for Android (okhttp transport)
+    implementation("io.grpc:grpc-okhttp:1.64.0")
+    implementation("io.grpc:grpc-stub:1.64.0")
+    implementation("io.grpc:grpc-protobuf-lite:1.64.0")
+    implementation("com.google.protobuf:protobuf-javalite:3.25.3")
 }
+
+// dependencies { ... } 바로 아래에 위치
+extensions.configure<com.google.protobuf.gradle.ProtobufExtension> {
+    // 1) protoc 버전
+    protoc {
+        artifact = "com.google.protobuf:protoc:3.25.3"
+    }
+
+    // 2) grpc 플러그인 바이너리 등록(전역)
+    plugins {
+        create("grpc").apply {
+            artifact = "io.grpc:protoc-gen-grpc-java:1.64.0"
+        }
+    }
+
+    // 3) 모든 변형( debug/release/test/androidTest ) 태스크에 적용
+    generateProtoTasks {
+        all().configureEach {
+            // 자바 생성기 + lite
+            builtins {
+                create("java").apply { option("lite") }
+            }
+            // 태스크에 grpc 플러그인 연결(없으면 생성) + lite 옵션
+            plugins {
+                // create(...)는 없으면 만들고, 있으면 가져옵니다.
+                val grpc = findByName("grpc") ?: create("grpc")
+                grpc.option("lite")
+            }
+        }
+    }
+}
+

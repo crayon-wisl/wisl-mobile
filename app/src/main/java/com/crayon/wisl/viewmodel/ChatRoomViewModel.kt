@@ -1,15 +1,21 @@
 package com.crayon.wisl.viewmodel
 
+import android.os.Build
 import android.util.Log
+import androidx.annotation.RequiresApi
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.crayon.wisl.data.response.ChatMessageContent
+import com.crayon.wisl.repository.ChatGrpcRepository
 import com.crayon.wisl.repository.ChatRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import org.ssafy.chattingservice.grpc.ChatMessage
+import java.time.ZonedDateTime
 import javax.inject.Inject
 
 /**
@@ -29,7 +35,8 @@ sealed class ChatRoomUiState {
 
 @HiltViewModel
 class ChatRoomViewModel @Inject constructor(
-    private val chatRepository: ChatRepository
+    private val chatRepository: ChatRepository,
+    private val chatGrpcRepository: ChatGrpcRepository,
 ) : ViewModel() {
 
     companion object {
@@ -45,13 +52,88 @@ class ChatRoomViewModel @Inject constructor(
 
     private var currentRoomId: Int? = null
     private var currentMessages = mutableListOf<ChatMessageContent>()
-
     private var lastReadMarkedRoomId: Int? = null
 
+    /** 현재 gRPC가 연결된 방 (중복 연결 방지용) */
+    private var connectedRoomId: Int? = null
+
+    /** 실시간 수신 collect 잡 (중복 수집 방지용) */
+    private var incomingJob: Job? = null
+
+    /** 채팅방 진입 시 gRPC 연결 + Join + 스트림 시작 */
+    fun connectGrpc(roomId: Int, userId: Long, userName: String) {
+        if (connectedRoomId == roomId) return
+        connectedRoomId = roomId
+
+        chatGrpcRepository.connect()
+        chatGrpcRepository.join(roomId.toLong(), userId, userName) { ok ->
+            Log.d(TAG, "JoinRoom: $ok")
+            if (!ok) {
+                // join 실패 시 상태 롤백
+                connectedRoomId = null
+                chatGrpcRepository.disconnect()
+                if (_uiState.value !is ChatRoomUiState.Error) {
+                    _uiState.value = ChatRoomUiState.Error("채팅방 입장에 실패했습니다.")
+                }
+                return@join
+            }
+
+            // join 성공 → 스트림 시작 & 수신 수집
+            chatGrpcRepository.startStream(viewModelScope)
+            startCollectIncoming()
+        }
+    }
+
+    /** 실시간 수신 collect 시작 (재시작 시 기존 잡 취소) */
+    private fun startCollectIncoming() {
+        incomingJob?.cancel()
+        incomingJob = viewModelScope.launch {
+            chatGrpcRepository.incoming.collect { proto ->
+                val m = proto.toUiModel()
+                addMessage(m)
+            }
+        }
+    }
+
+    /** gRPC 해제 (화면 나갈 때) */
+    fun disconnectGrpc() {
+        connectedRoomId = null
+        incomingJob?.cancel()
+        incomingJob = null
+        chatGrpcRepository.disconnect()
+    }
+
+    /** gRPC로 메시지 전송 (+옵션: 로컬 즉시 반영) */
+    @RequiresApi(Build.VERSION_CODES.O)
+    fun sendGrpcMessage(
+        roomId: Int,
+        senderId: Long,
+        senderName: String,
+        receiverId: Long = 0L,
+        text: String,
+        echoLocally: Boolean = true
+    ) {
+        if (text.isBlank()) return
+
+        val nowIso = ZonedDateTime.now().toString()
+        val proto = ChatMessage.newBuilder()
+            .setRoomId(roomId.toLong())
+            .setSenderId(senderId)
+            .setSenderName(senderName)
+            .setReceiverId(receiverId)
+            .setMessage(text)
+            .setTimestamp(nowIso)
+            .build()
+
+        chatGrpcRepository.send(proto)
+
+        if (echoLocally) {
+            addMessage(proto.toUiModel())
+        }
+    }
+
     /**
-     * 채팅방 메시지 초기 로드
-     *
-     * @param roomId 채팅방 ID
+     * 채팅방 메시지 초기 로드 (REST)
      */
     fun loadMessages(roomId: Int) {
         if (currentRoomId == roomId && currentMessages.isNotEmpty()) return
@@ -92,7 +174,7 @@ class ChatRoomViewModel @Inject constructor(
     }
 
     /**
-     * 다음 페이지 메시지 로드 (무한 스크롤)
+     * 다음 페이지 메시지 로드 (무한 스크롤, REST)
      */
     fun loadMoreMessages() {
         val currentState = _uiState.value
@@ -134,15 +216,25 @@ class ChatRoomViewModel @Inject constructor(
     }
 
     /**
-     * 새 메시지 추가 (로컬)
-     * 실제 전송 API는 별도 구현 필요
+     * 새 메시지 추가 (UI에 반영)
+     * reverseLayout=true를 쓰므로 최신을 앞에 넣음
      */
     fun addMessage(message: ChatMessageContent) {
         val currentState = _uiState.value
         if (currentState is ChatRoomUiState.Success) {
-            currentMessages.add(0, message) // 최신 메시지를 맨 앞에 추가
+            currentMessages.add(0, message)
             _uiState.value = currentState.copy(messages = currentMessages.toList())
             Log.d(TAG, "메시지 추가: ${message.message}")
+        } else if (currentState is ChatRoomUiState.Loading) {
+            // 초기 상태에서 수신될 수도 있으므로 리스트 초기화해서 반영
+            currentMessages.add(0, message)
+            _uiState.value = ChatRoomUiState.Success(
+                messages = currentMessages.toList(),
+                hasNext = false,
+                proposalId = 0,
+                planningId = 0,
+                contractStatus = ""
+            )
         }
     }
 
@@ -150,7 +242,6 @@ class ChatRoomViewModel @Inject constructor(
         viewModelScope.launch {
             chatRepository.completeContract(roomId)
                 .onSuccess {
-                    // 현재 UI 상태에 계약 상태 반영 (옵션)
                     val cur = _uiState.value
                     if (cur is ChatRoomUiState.Success) {
                         _uiState.value = cur.copy(contractStatus = "CONTRACT_COMPLETED")
@@ -164,13 +255,26 @@ class ChatRoomViewModel @Inject constructor(
         }
     }
 
-    /**
-     * 새로고침
-     */
     fun refresh() {
         currentRoomId?.let { roomId ->
             currentMessages.clear()
             loadMessages(roomId)
         }
     }
+
+    override fun onCleared() {
+        super.onCleared()
+        disconnectGrpc()
+    }
 }
+
+/** proto → 화면 모델 매핑 */
+private fun ChatMessage.toUiModel() = ChatMessageContent(
+    id = System.currentTimeMillis().toString(),
+    roomId = roomId.toInt(),
+    senderId = senderId.toInt(),
+    senderName = senderName,
+    message = message,
+    timestamp = timestamp,
+    read = true
+)
