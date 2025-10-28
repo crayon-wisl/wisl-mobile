@@ -29,6 +29,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import coil.compose.AsyncImage
@@ -57,7 +59,6 @@ fun FundingRegisterScreen(
     var title by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var thumbnailUri by remember { mutableStateOf<Uri?>(null) }
-    var targetAmount by remember { mutableStateOf("") }
     var category by remember { mutableStateOf<String?>(null) }
     var pdfUri by remember { mutableStateOf<Uri?>(null) }
     var pdfName by remember { mutableStateOf<String?>(null) }
@@ -75,6 +76,9 @@ fun FundingRegisterScreen(
 
     val scrollState = rememberScrollState()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    var targetAmount by remember { mutableStateOf("") }                     // 숫자만(콤마X) 저장
+    var targetAmountTF by remember { mutableStateOf(TextFieldValue("")) }
 
     // 이미지 선택 런처
     val imagePickerLauncher = rememberLauncherForActivityResult(
@@ -254,16 +258,43 @@ fun FundingRegisterScreen(
                 style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
             )
 
-            // 목표 금액 입력 TextField
             TextField(
-                value = if (targetAmount.isBlank()) "" else formatNumber(targetAmount),
-                onValueChange = {
-                    // 콤마 제거 후 숫자만 저장
-                    val digitsOnly = it.replace(",", "")
-                    if (digitsOnly.isEmpty() || digitsOnly.all { char -> char.isDigit() }) {
-                        // leading zero 방지: "0"만 단독이거나, "0"으로 시작하지 않아야 함
-                        if (digitsOnly.length <= 1 || !digitsOnly.startsWith("0")) {
-                            targetAmount = digitsOnly
+                value = targetAmountTF,
+                onValueChange = { tf ->
+                    val raw = tf.text.replace(",", "")
+
+                    when {
+                        raw.isEmpty() -> {
+                            targetAmount = ""
+                            targetAmountTF = TextFieldValue("", TextRange(0))
+                        }
+
+                        raw.all(Char::isDigit) -> {
+                            // 첫 글자 '0' 금지
+                            if (!raw.startsWith("0")) {
+                                targetAmount = raw
+                                val formatted = formatNumber(raw)
+                                // 커서를 항상 맨 뒤로
+                                targetAmountTF = TextFieldValue(
+                                    text = formatted,
+                                    selection = TextRange(formatted.length)
+                                )
+                            } else {
+                                // '0'으로 시작하려 하면 기존 값 유지 + 커서 맨 뒤
+                                val formatted = formatNumber(targetAmount)
+                                targetAmountTF = TextFieldValue(
+                                    text = if (targetAmount.isBlank()) "" else formatted,
+                                    selection = TextRange(if (targetAmount.isBlank()) 0 else formatted.length)
+                                )
+                            }
+                        }
+                        // 숫자 이외 입력은 무시
+                        else -> {
+                            val formatted = formatNumber(targetAmount)
+                            targetAmountTF = TextFieldValue(
+                                text = if (targetAmount.isBlank()) "" else formatted,
+                                selection = TextRange(if (targetAmount.isBlank()) 0 else formatted.length)
+                            )
                         }
                     }
                 },
@@ -309,48 +340,15 @@ fun FundingRegisterScreen(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 singleLine = true
             )
+
         }
 
         Spacer(Modifier.height(16.dp))
 
-        // 카테고리
-        Text(
-            text = "카테고리",
-            color = Black,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Bold,
-            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+        CategoryPickerRow(
+            selected = category,
+            onClick = { showCategorySheet = true }   // 기존 바텀시트 그대로 사용
         )
-        Spacer(Modifier.height(12.dp))
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(Light_Gray)
-                .clickable { showCategorySheet = true }
-                .padding(horizontal = 16.dp),
-            contentAlignment = Alignment.CenterStart
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = category ?: "카테고리",
-                    color = if (category == null) Gray_01 else Black,
-                    fontSize = 14.sp
-                )
-                Icon(
-                    painter = painterResource(R.drawable.ic_temp_image3),
-                    contentDescription = null,
-                    tint = Gray_01,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-        }
 
         Spacer(Modifier.height(24.dp))
 
@@ -694,6 +692,61 @@ fun FundingRegisterScreen(
         )
     }
 }
+
+@Composable
+fun CategoryPickerRow(
+    selected: String?,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // 왼쪽 라벨
+        Text(
+            text = "카테고리",
+            color = Black,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
+            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+        )
+
+        // 오른쪽 작은 드롭다운 버튼 (회색 배경, 둥근 모서리)
+        Surface(
+            modifier = Modifier
+                .defaultMinSize(minHeight = 36.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(onClick = onClick),
+            color = Light_Gray,            // 네가 쓰는 팔레트 유지
+            contentColor = Black,
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp
+        ) {
+            Row(
+                modifier = Modifier
+                    .padding(horizontal = 12.dp)
+                    .heightIn(min = 36.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = selected ?: "카테고리",
+                    fontSize = 14.sp,
+                    color = if (selected == null) Gray_01 else Black,
+                    maxLines = 1
+                )
+                Icon(
+                    painter = painterResource(R.drawable.ic_filter), // 드롭다운 아이콘
+                    contentDescription = null,
+                    tint = Gray_01,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+    }
+}
+
 
 @Composable
 fun DatePickerField(
