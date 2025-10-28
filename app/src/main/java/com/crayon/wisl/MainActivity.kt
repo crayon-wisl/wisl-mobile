@@ -1,6 +1,6 @@
 package com.crayon.wisl
 
-import TokenManager
+import com.crayon.wisl.util.TokenManager
 import android.content.ContentValues
 import android.content.ContentValues.TAG
 import android.content.Intent
@@ -86,14 +86,14 @@ class MainActivity : ComponentActivity() {
         }
 
         // 앱 시작 시 자동 로그인 체크 및 FCM 토큰 등록
-        lifecycleScope.launch {
-            if (tokenManager.canAutoLogin()) {
-                Log.d(TAG, "자동 로그인 가능 - FCM 토큰 등록 시작")
-                registerFcmToken()
-            } else {
-                Log.d(TAG, "자동 로그인 불가 - 로그인 화면으로 이동")
-            }
-        }
+//        lifecycleScope.launch {
+//            if (tokenManager.canAutoLogin()) {
+//                Log.d(TAG, "자동 로그인 가능 - FCM 토큰 등록 시작")
+//                registerFcmToken()
+//            } else {
+//                Log.d(TAG, "자동 로그인 불가 - 로그인 화면으로 이동")
+//            }
+//        }
 
         // 최초 Intent 처리
         intent?.let { emitDeepLinkIntent(it) }

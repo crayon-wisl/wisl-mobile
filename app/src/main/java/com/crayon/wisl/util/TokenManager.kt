@@ -1,3 +1,5 @@
+package com.crayon.wisl.util
+
 import android.util.Base64
 import android.util.Log
 import com.crayon.wisl.util.EncryptedDataStore
