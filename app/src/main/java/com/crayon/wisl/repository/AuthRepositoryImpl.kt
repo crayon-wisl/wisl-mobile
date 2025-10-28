@@ -7,6 +7,7 @@ import com.crayon.wisl.data.request.GoogleLoginRequest
 import com.crayon.wisl.data.response.LoginResponse
 import com.crayon.wisl.source.GoogleAuthDataSource
 import com.crayon.wisl.api.AuthApi
+import com.crayon.wisl.data.request.CompanySignUpRequest
 import com.crayon.wisl.data.request.SignUpRequest
 import com.crayon.wisl.data.response.SignUpResponse
 import com.crayon.wisl.util.TokenManager
@@ -164,6 +165,41 @@ class AuthRepositoryImpl @Inject constructor(
             }
         } catch (e: Exception) {
             Log.e(TAG, "회원가입 예외 발생: ${e.message}", e)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun signUpCompany(
+        email: String,
+        password: String,
+        companyName: String,
+        businessNumber: String
+    ): Result<SignUpResponse> {
+        Log.d(TAG, "기업 회원가입 시도 (email=$email, password=$password, companyName=$companyName, businessNumber=$businessNumber)")
+
+        return try {
+            val request = CompanySignUpRequest(
+                email = email.trim(),
+                password = password,
+                role = "COMPANY",
+                companyName = companyName.trim(),
+                businessNumber = businessNumber.trim()
+            )
+
+            val response = authApiService.signUpCompany(request)
+            Log.d(TAG, "기업 회원가입 응답: code=${response.code()}, message=${response.message()}")
+
+            if (response.isSuccessful && response.body() != null) {
+                val body = response.body()!!
+                Log.d(TAG, "기업 회원가입 성공 ✅ id=${body.id}, email=${body.email}, role=${body.role}")
+                Result.success(body)
+            } else {
+                val errorBody = response.errorBody()?.string()
+                Log.e(TAG, "기업 회원가입 실패 ❌ code=${response.code()}, message=${response.message()}, errorBody=$errorBody")
+                Result.failure(Exception("기업 회원가입 실패: ${response.code()} - ${response.message()}"))
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "기업 회원가입 예외 발생: ${e.message}", e)
             Result.failure(e)
         }
     }

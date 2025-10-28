@@ -20,4 +20,11 @@ interface AuthRepository {
         gender: String,
         age: String
     ): Result<SignUpResponse>
+
+    suspend fun signUpCompany(
+        email: String,
+        password: String,
+        companyName: String,
+        businessNumber: String
+    ): Result<SignUpResponse>
 }

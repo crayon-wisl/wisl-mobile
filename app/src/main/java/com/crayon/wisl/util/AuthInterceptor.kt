@@ -44,14 +44,13 @@ class AuthInterceptor @Inject constructor(
 
     private fun shouldSkipAuth(path: String): Boolean {
         val skipPaths = listOf(
-            "/auth/login",
-            "/auth/register",
-            "/auth/refresh",
-            "/auth/social-login",
-            "/auth/signup/user",
-            "/auth/check-email",
-            "/auth/check-nickname",
-            "/public"
+            "/users/auth/login",
+            "/users/auth/signup/user",
+            "/users/auth/social-login",
+            "/users/auth/signup/company",
+            "/users/auth/check-email",
+            "/users/auth/check-nickname",
+            "/users/auth/refresh"
         )
         return skipPaths.any { path.startsWith(it) }
     }

@@ -1,5 +1,6 @@
 package com.crayon.wisl.api
 
+import com.crayon.wisl.data.request.CompanySignUpRequest
 import com.crayon.wisl.data.request.EmailLoginRequest
 import com.crayon.wisl.data.request.GoogleLoginRequest
 import com.crayon.wisl.data.request.SignUpRequest
@@ -16,36 +17,41 @@ import retrofit2.http.Query
 
 interface AuthApi {
 
-    @POST("/auth/social-login")
+    @POST("/users/auth/social-login")
     suspend fun googleSocialLogin(
         @Body request: GoogleLoginRequest
     ): Response<LoginResponse>
 
-    @POST("/auth/signup/user")
+    @POST("/users/auth/signup/user")
     suspend fun signUpUser(
         @Body request: SignUpRequest
     ): Response<SignUpResponse>
 
-    @POST("/auth/logout")
+    @POST("/users/auth/logout")
     suspend fun logout(): Response<Unit>
 
-    @POST("/auth/login")
+    @POST("/users/auth/login")
     suspend fun emailLogin(
         @Body request: EmailLoginRequest
     ): Response<LoginResponse>
 
-    @GET("/auth/check-nickname")
+    @GET("/users/auth/check-nickname")
     suspend fun checkNickname(
         @Query("nickname") nickname: String
     ): Response<NicknameAvailabilityResponse>
 
-    @GET("/auth/check-email")
+    @GET("/users/auth/check-email")
     suspend fun checkEmail(
         @Query("email") email: String
     ): Response<EmailAvailabilityResponse>
 
-    @POST("/auth/refresh")
+    @POST("/users/auth/refresh")
     suspend fun refreshToken(
         @Body request: Map<String, String>
     ): Response<TokenResponse>
+
+    @POST("/users/auth/signup/company")
+    suspend fun signUpCompany(
+        @Body request: CompanySignUpRequest
+    ): Response<SignUpResponse>
 }
