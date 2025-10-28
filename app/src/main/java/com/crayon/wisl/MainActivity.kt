@@ -1,8 +1,12 @@
 package com.crayon.wisl
 
+import TokenManager
+import android.content.ContentValues
+import android.content.ContentValues.TAG
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -28,6 +32,7 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
@@ -43,21 +48,30 @@ import com.crayon.wisl.fcm.NotificationChannels
 import com.crayon.wisl.fcm.NotificationPermissionRequester
 import com.crayon.wisl.navigation.ChatRoom
 import com.crayon.wisl.navigation.topLevelRoutes
+import com.crayon.wisl.repository.AuthRepository
 import com.crayon.wisl.ui.components.TopBarActions
 import com.crayon.wisl.ui.components.getTopBarTitle
 import com.crayon.wisl.ui.components.shouldShowTopBar
 import com.crayon.wisl.viewmodel.ChatRoomViewModel
 import com.google.firebase.messaging.FirebaseMessaging
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
+    @Inject
+    lateinit var tokenManager: TokenManager
+
+    @Inject
+    lateinit var authRepository: AuthRepository
+
     companion object {
         val deepLinkIntents = kotlinx.coroutines.flow.MutableSharedFlow<Intent>(
             extraBufferCapacity = 1
         )
+        private const val TAG = "MainActivity"
     }
 
     @RequiresApi(Build.VERSION_CODES.O)
@@ -69,6 +83,16 @@ class MainActivity : ComponentActivity() {
         // FCM 토큰 확인 (디버그용)
         FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
             android.util.Log.i("FCM", "현재 토큰: $token")
+        }
+
+        // 앱 시작 시 자동 로그인 체크 및 FCM 토큰 등록
+        lifecycleScope.launch {
+            if (tokenManager.canAutoLogin()) {
+                Log.d(TAG, "자동 로그인 가능 - FCM 토큰 등록 시작")
+                registerFcmToken()
+            } else {
+                Log.d(TAG, "자동 로그인 불가 - 로그인 화면으로 이동")
+            }
         }
 
         // 최초 Intent 처리
@@ -113,6 +137,26 @@ class MainActivity : ComponentActivity() {
         val hasDeepLinkInfo = intent.hasExtra("deeplink_type")
         if (hasDeepLinkInfo) {
             deepLinkIntents.tryEmit(intent)
+        }
+    }
+
+    // FCM 토큰 등록 함수
+    private fun registerFcmToken() {
+        FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
+            if (task.isSuccessful) {
+                val token = task.result
+                Log.d(ContentValues.TAG, "FCM 토큰 가져오기 성공: ${token.take(20)}...")
+
+                lifecycleScope.launch {
+                    authRepository.updateFcmToken(token).onSuccess {
+                        Log.d(ContentValues.TAG, "앱 시작 시 FCM 토큰 등록 성공 ✅")
+                    }.onFailure { e ->
+                        Log.e(ContentValues.TAG, "앱 시작 시 FCM 토큰 등록 실패: ${e.message}")
+                    }
+                }
+            } else {
+                Log.e(ContentValues.TAG, "FCM 토큰 가져오기 실패", task.exception)
+            }
         }
     }
 }

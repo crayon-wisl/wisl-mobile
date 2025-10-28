@@ -1,7 +1,6 @@
-package com.crayon.wisl.util
-
 import android.util.Base64
 import android.util.Log
+import com.crayon.wisl.util.EncryptedDataStore
 import kotlinx.coroutines.flow.first
 import org.json.JSONObject
 import javax.inject.Inject
@@ -13,16 +12,14 @@ class TokenManager @Inject constructor(
 ) {
     companion object {
         private const val TAG = "TokenManager"
-        private const val TOKEN_EXPIRY_BUFFER = 60 // 만료 1분 전에 갱신
+        private const val TOKEN_EXPIRY_BUFFER = 60
     }
 
-    // === 토큰 저장 ===
     suspend fun saveTokens(accessToken: String, refreshToken: String) {
         encryptedDataStore.saveTokens(accessToken, refreshToken)
         Log.d(TAG, "토큰 저장 완료")
     }
 
-    // === 토큰 조회 ===
     suspend fun getAccessToken(): String? {
         return encryptedDataStore.getAccessToken().first()
     }
@@ -31,13 +28,11 @@ class TokenManager @Inject constructor(
         return encryptedDataStore.getRefreshToken().first()
     }
 
-    // === 토큰 삭제 ===
     suspend fun clearTokens() {
         encryptedDataStore.clearTokens()
         Log.d(TAG, "🗑토큰 삭제 완료")
     }
 
-    // === 토큰 유효성 검증 ===
     suspend fun isAccessTokenValid(): Boolean {
         val token = getAccessToken() ?: return false
         return !isTokenExpired(token)
@@ -48,7 +43,32 @@ class TokenManager @Inject constructor(
         return !isTokenExpired(token)
     }
 
-    // === JWT 디코딩 및 만료 체크 ===
+    // 자동 로그인 가능 여부 체크 (액세스 토큰 또는 리프레시 토큰이 유효한 경우)
+    suspend fun canAutoLogin(): Boolean {
+        val hasAccessToken = getAccessToken() != null
+        val hasRefreshToken = getRefreshToken() != null
+
+        return when {
+            !hasAccessToken && !hasRefreshToken -> {
+                Log.d(TAG, "저장된 토큰 없음 - 자동 로그인 불가")
+                false
+            }
+            isAccessTokenValid() -> {
+                Log.d(TAG, "Access Token 유효 - 자동 로그인 가능")
+                true
+            }
+            isRefreshTokenValid() -> {
+                Log.d(TAG, "Refresh Token 유효 - 자동 로그인 가능 (토큰 갱신 필요)")
+                true
+            }
+            else -> {
+                Log.d(TAG, "모든 토큰 만료 - 자동 로그인 불가")
+                clearTokens()
+                false
+            }
+        }
+    }
+
     private fun isTokenExpired(token: String): Boolean {
         val payload = getPayload(token) ?: return true
         val exp = payload.optLong("exp", 0)
@@ -86,7 +106,6 @@ class TokenManager @Inject constructor(
         }
     }
 
-    // === 사용자 정보 추출 ===
     suspend fun getUserId(): String? {
         val token = getAccessToken() ?: return null
         return getPayload(token)?.optString("sub")?.takeIf { it.isNotEmpty() }
