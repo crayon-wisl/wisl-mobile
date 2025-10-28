@@ -1,10 +1,12 @@
 package com.crayon.wisl
 
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.WindowInsets
@@ -41,7 +43,6 @@ import com.crayon.wisl.fcm.NotificationChannels
 import com.crayon.wisl.fcm.NotificationPermissionRequester
 import com.crayon.wisl.navigation.ChatRoom
 import com.crayon.wisl.navigation.topLevelRoutes
-import com.crayon.wisl.repository.FcmRepository
 import com.crayon.wisl.ui.components.TopBarActions
 import com.crayon.wisl.ui.components.getTopBarTitle
 import com.crayon.wisl.ui.components.shouldShowTopBar
@@ -53,15 +54,13 @@ import javax.inject.Inject
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
-    @Inject
-    lateinit var fcmRepository: FcmRepository
-
     companion object {
         val deepLinkIntents = kotlinx.coroutines.flow.MutableSharedFlow<Intent>(
             extraBufferCapacity = 1
         )
     }
 
+    @RequiresApi(Build.VERSION_CODES.O)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -80,7 +79,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             NotificationPermissionRequester(
                 autoRequest = true,
-                onGranted = { fcmRepository.registerTokenAsync() }
+                onGranted = {  }
             )
 
             WislTheme {
@@ -119,6 +118,7 @@ class MainActivity : ComponentActivity() {
 }
 
 
+@RequiresApi(Build.VERSION_CODES.O)
 @Composable
 fun MainScreen(navController: NavHostController) {
     val entry = navController.currentBackStackEntryAsState().value

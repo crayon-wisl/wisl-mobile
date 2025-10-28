@@ -4,10 +4,10 @@ import com.crayon.wisl.BuildConfig
 import com.crayon.wisl.api.AlarmApi
 import com.crayon.wisl.api.AuthApi
 import com.crayon.wisl.api.ChatApi
-import com.crayon.wisl.api.FcmApi
 import com.crayon.wisl.api.PlanApi
 import com.crayon.wisl.api.PlanningApi
 import com.crayon.wisl.api.ProposalApi
+import com.crayon.wisl.api.UserApi
 import com.crayon.wisl.util.AuthInterceptor
 import com.crayon.wisl.util.TokenAuthenticator
 import com.crayon.wisl.util.TokenManager
@@ -89,12 +89,6 @@ object NetworkModule {
 
     @Provides
     @Singleton
-    fun provideFcmApi(retrofit: Retrofit): FcmApi {
-        return retrofit.create(FcmApi::class.java)
-    }
-
-    @Provides
-    @Singleton
     fun provideAlarmApi(retrofit: Retrofit): AlarmApi {
         return retrofit.create(AlarmApi::class.java)
     }
@@ -121,5 +115,11 @@ object NetworkModule {
     @Singleton
     fun provideChatApi(retrofit: Retrofit): ChatApi {
         return retrofit.create(ChatApi::class.java)
+    }
+
+    @Provides
+    @Singleton
+    fun provideUserApi(retrofit: Retrofit): UserApi {
+        return retrofit.create(UserApi::class.java)
     }
 }

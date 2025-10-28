@@ -2,6 +2,7 @@ package com.crayon.wisl.api
 
 import com.crayon.wisl.data.request.CompanySignUpRequest
 import com.crayon.wisl.data.request.EmailLoginRequest
+import com.crayon.wisl.data.request.FcmTokenRequest
 import com.crayon.wisl.data.request.GoogleLoginRequest
 import com.crayon.wisl.data.request.SignUpRequest
 import com.crayon.wisl.data.response.EmailAvailabilityResponse
@@ -11,8 +12,10 @@ import com.crayon.wisl.data.response.SignUpResponse
 import com.crayon.wisl.data.response.TokenResponse
 import retrofit2.Response
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Query
 
 interface AuthApi {
@@ -54,4 +57,10 @@ interface AuthApi {
     suspend fun signUpCompany(
         @Body request: CompanySignUpRequest
     ): Response<SignUpResponse>
+
+    @DELETE("/users/fcm-token")
+    suspend fun deleteFcmToken(): Response<Unit>
+
+    @PUT("/users/fcm-token")
+    suspend fun updateFcmToken(@Body request: FcmTokenRequest): Response<Unit>
 }

@@ -8,6 +8,7 @@ import com.crayon.wisl.data.response.LoginResponse
 import com.crayon.wisl.source.GoogleAuthDataSource
 import com.crayon.wisl.api.AuthApi
 import com.crayon.wisl.data.request.CompanySignUpRequest
+import com.crayon.wisl.data.request.FcmTokenRequest
 import com.crayon.wisl.data.request.SignUpRequest
 import com.crayon.wisl.data.response.SignUpResponse
 import com.crayon.wisl.util.TokenManager
@@ -200,6 +201,75 @@ class AuthRepositoryImpl @Inject constructor(
             }
         } catch (e: Exception) {
             Log.e(TAG, "기업 회원가입 예외 발생: ${e.message}", e)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun deleteFcmToken(): Result<Unit> {
+        Log.d(TAG, "FCM 토큰 삭제 시도")
+
+        return try {
+            val response = authApiService.deleteFcmToken()
+            Log.d(TAG, "FCM 토큰 삭제 응답: code=${response.code()}, message=${response.message()}")
+
+            if (response.isSuccessful) {
+                Log.d(TAG, "FCM 토큰 삭제 성공 ✅")
+                Result.success(Unit)
+            } else {
+                Log.e(TAG, "FCM 토큰 삭제 실패 ❌ code=${response.code()}, message=${response.message()}")
+                Result.failure(Exception("FCM 토큰 삭제 실패: ${response.code()} - ${response.message()}"))
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "FCM 토큰 삭제 예외 발생: ${e.message}", e)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun logout(): Result<Unit> {
+        Log.d(TAG, "로그아웃 시도")
+
+        return try {
+            // FCM 토큰 삭제 먼저 시도
+            deleteFcmToken().onFailure { e ->
+                Log.w(TAG, "FCM 토큰 삭제 실패했지만 로그아웃 계속 진행: ${e.message}")
+            }
+
+            val response = authApiService.logout()
+            Log.d(TAG, "로그아웃 응답: code=${response.code()}, message=${response.message()}")
+
+            if (response.isSuccessful) {
+                Log.d(TAG, "로그아웃 성공 ✅")
+                tokenManager.clearTokens()
+                Log.d(TAG, "토큰 삭제 완료")
+                Result.success(Unit)
+            } else {
+                Log.e(TAG, "로그아웃 실패 ❌ code=${response.code()}, message=${response.message()}")
+                tokenManager.clearTokens()
+                Result.failure(Exception("로그아웃 실패: ${response.code()} - ${response.message()}"))
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "로그아웃 예외 발생: ${e.message}", e)
+            tokenManager.clearTokens()
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun updateFcmToken(token: String): Result<Unit> {
+        Log.d(TAG, "FCM 토큰 등록/갱신 시도 (token=${token.take(20)}...)")
+
+        return try {
+            val response = authApiService.updateFcmToken(FcmTokenRequest(token))
+            Log.d(TAG, "FCM 토큰 등록/갱신 응답: code=${response.code()}, message=${response.message()}")
+
+            if (response.isSuccessful) {
+                Log.d(TAG, "FCM 토큰 등록/갱신 성공 ✅")
+                Result.success(Unit)
+            } else {
+                Log.e(TAG, "FCM 토큰 등록/갱신 실패 ❌ code=${response.code()}, message=${response.message()}")
+                Result.failure(Exception("FCM 토큰 등록/갱신 실패: ${response.code()} - ${response.message()}"))
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "FCM 토큰 등록/갱신 예외 발생: ${e.message}", e)
             Result.failure(e)
         }
     }

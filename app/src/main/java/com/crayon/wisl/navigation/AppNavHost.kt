@@ -278,6 +278,12 @@ fun AppNavHost(
                 },
                 onNavigateToUpdatePassword = {
                     navController.navigate(UpdatePassword)
+                },
+                onNavigateToLogin = {
+                    navController.navigate(Login) {
+                        popUpTo(0) { inclusive = true }
+                        launchSingleTop = true
+                    }
                 }
             )
         }

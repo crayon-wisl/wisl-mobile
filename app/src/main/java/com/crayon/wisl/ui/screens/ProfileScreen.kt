@@ -12,6 +12,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,11 +28,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.crayon.wisl.ui.theme.Dark_Navy_01
 import com.crayon.wisl.ui.theme.Light_Gray
 import com.crayon.wisl.ui.theme.Light_Gray_03
 import com.crayon.wisl.ui.theme.Main_Navy
 import com.crayon.wisl.ui.theme.White
+import com.crayon.wisl.viewmodel.LogoutState
+import com.crayon.wisl.viewmodel.ProfileViewModel
+import com.crayon.wisl.viewmodel.UserInfoState
 
 @Composable
 fun ProfileScreen(
@@ -43,10 +50,75 @@ fun ProfileScreen(
     onNavigateToMyContracts: () -> Unit,
     onLogout: () -> Unit = {},
     onDeleteAccount: () -> Unit = {},
-    onNavigateToUpdatePassword: () -> Unit
+    onNavigateToLogin: () -> Unit = {},
+    onNavigateToUpdatePassword: () -> Unit,
+    viewModel: ProfileViewModel = hiltViewModel()
 ) {
+    val logoutState by viewModel.logoutState.collectAsState()
+    val userInfoState by viewModel.userInfoState.collectAsState()
+
     var showLogoutDialog by remember { mutableStateOf(false) }
     var showAccountDeletionDialog by remember { mutableStateOf(false) }
+
+    // 처음 진입 시 유저 정보 로드
+    LaunchedEffect(Unit) {
+        viewModel.loadUserInfo()
+    }
+
+    // 로그아웃 상태 처리
+    LaunchedEffect(logoutState) {
+        when (logoutState) {
+            is LogoutState.Success -> {
+                onNavigateToLogin()
+                viewModel.resetLogoutState()
+            }
+            is LogoutState.Error -> {
+                // TODO: 토스트 등 에러 표시
+                viewModel.resetLogoutState()
+            }
+            else -> Unit
+        }
+    }
+
+    // ====== UI에 바인딩할 표시값 계산 ======
+    val (displayName, rightSmallLabel, displayEmail, displayPoint /*, profileImageUrl*/) =
+        when (val s = userInfoState) {
+            is UserInfoState.Success -> {
+                val u = s.userInfo
+                val isCompany = u.role.equals("COMPANY", ignoreCase = true)
+
+                val name = if (isCompany) {
+                    u.companyName.orDash()
+                } else {
+                    u.nickname.orDash()
+                }
+
+                val right = if (isCompany) {
+                    // COMPANY: gender/age 자리엔 사업자번호
+                    u.businessNumber.orDash()
+                } else {
+                    // USER: "남성 20대" 같은 형식 (없으면 ‘-’)
+                    listOfNotNull(
+                        u.gender?.takeIf { it.isNotBlank() },
+                        u.age?.takeIf { it.isNotBlank() }
+                    ).joinToString(" ").ifBlank { "-" }
+                }
+
+                val email = u.email
+                val pointText = u.point.formatWithComma()
+
+                // val imageUrl = u.profileImage // Coil 쓰면 이 값을 사용
+
+                Quad(name, right, email, pointText /*, imageUrl*/)
+            }
+            is UserInfoState.Loading -> {
+                // 로딩 중엔 자리값
+                Quad("불러오는 중...", "-", "-", "0" /*, null*/)
+            }
+            is UserInfoState.Error, UserInfoState.Idle -> {
+                Quad("-", "-", "-", "0" /*, null*/)
+            }
+        }
 
     Column(
         modifier = Modifier
@@ -59,20 +131,18 @@ fun ProfileScreen(
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = Main_Navy
-            ),
+            colors = CardDefaults.cardColors(containerColor = Main_Navy),
             elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
         ) {
-            Column(
-                modifier = Modifier.padding(16.dp)
-            ) {
+            Column(modifier = Modifier.padding(16.dp)) {
                 // 프로필 정보
                 Row(
-                    modifier = Modifier.fillMaxWidth().clickable { onNavigateToProfileEdit() },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onNavigateToProfileEdit() },
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // 프로필 이미지
+                    // ----- 프로필 이미지 -----
                     Box(
                         modifier = Modifier
                             .size(60.dp)
@@ -80,17 +150,25 @@ fun ProfileScreen(
                             .background(Color.White),
                         contentAlignment = Alignment.Center
                     ) {
+                        // 기본 아이콘 그대로 사용
                         Icon(
                             painter = painterResource(com.crayon.wisl.R.drawable.ic_profile_img_1),
                             contentDescription = "Profile Image",
                             tint = Color.Unspecified,
                             modifier = Modifier.size(52.dp)
                         )
+
+                        // ※ Coil로 URL 이미지를 쓰고 싶다면:
+                        // AsyncImage(
+                        //   model = profileImageUrl,
+                        //   contentDescription = "Profile Image",
+                        //   modifier = Modifier.size(60.dp).clip(CircleShape)
+                        // )
                     }
 
                     Spacer(modifier = Modifier.width(16.dp))
 
-                    // 이름과 이메일
+                    // 이름/라벨/이메일
                     Column(
                         modifier = Modifier
                             .weight(1f)
@@ -102,14 +180,14 @@ fun ProfileScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "송송진",
+                                text = displayName,
                                 color = White,
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold
                             )
 
                             Text(
-                                text = "남성 20대",
+                                text = rightSmallLabel,
                                 color = White,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Medium
@@ -117,7 +195,7 @@ fun ProfileScreen(
                         }
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "thdwls@naver.com",
+                            text = displayEmail,
                             color = Light_Gray,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Medium
@@ -129,16 +207,13 @@ fun ProfileScreen(
                 Divider(color = White, thickness = 1.dp)
                 Spacer(modifier = Modifier.height(12.dp))
 
-
-                // 포인트 섹션
+                // ----- 포인트 섹션 -----
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { onNavigateToPoint() },
                     shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = Main_Navy
-                    )
+                    colors = CardDefaults.cardColors(containerColor = Main_Navy)
                 ) {
                     Row(
                         modifier = Modifier
@@ -146,7 +221,6 @@ fun ProfileScreen(
                             .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // 포인트 아이콘
                         Icon(
                             painter = painterResource(com.crayon.wisl.R.drawable.ic_point),
                             contentDescription = "Point Icon",
@@ -166,7 +240,7 @@ fun ProfileScreen(
                         Spacer(modifier = Modifier.weight(1f))
 
                         Text(
-                            text = "10,000",
+                            text = displayPoint,
                             color = White,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold
@@ -178,7 +252,7 @@ fun ProfileScreen(
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        // 활동 섹션
+        // ===== 이하 기존 코드 동일 (활동/계정설정/다이얼로그 등) =====
         Text(
             text = "활동",
             fontSize = 16.sp,
@@ -206,7 +280,6 @@ fun ProfileScreen(
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        // 계정 설정 섹션
         Text(
             text = "계정설정",
             fontSize = 16.sp,
@@ -214,7 +287,6 @@ fun ProfileScreen(
             fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(start = 16.dp)
         )
-
         Spacer(modifier = Modifier.height(4.dp))
         Divider(color = Dark_Navy_01, thickness = 1.dp)
         Spacer(modifier = Modifier.height(12.dp))
@@ -231,17 +303,17 @@ fun ProfileScreen(
             }
         }
     }
-    // 로그아웃 다이얼로그
+
     if (showLogoutDialog) {
         LogoutDialog(
             onDismiss = { showLogoutDialog = false },
             onConfirm = {
                 showLogoutDialog = false
                 onLogout()
-            }
+            },
+            viewModel = viewModel
         )
     }
-    // 회원탈퇴 다이얼로그
     if (showAccountDeletionDialog) {
         AccountDeletionDialog(
             onDismiss = { showAccountDeletionDialog = false },
@@ -253,10 +325,22 @@ fun ProfileScreen(
     }
 }
 
+/** 작은 유틸들 */
+private fun String?.orDash(): String = this?.takeIf { it.isNotBlank() } ?: "-"
+private fun Int.formatWithComma(): String =
+    java.text.NumberFormat.getNumberInstance().format(this)
+
+private data class Quad(
+    val a: String, val b: String, val c: String, val d: String
+    // , val e: String?   // profileImageUrl 사용 시 확장
+)
+
+
 @Composable
 private fun LogoutDialog(
     onDismiss: () -> Unit,
-    onConfirm: () -> Unit
+    onConfirm: () -> Unit,
+    viewModel: ProfileViewModel
 ) {
     Dialog(onDismissRequest = onDismiss) {
         Card(
@@ -344,7 +428,10 @@ private fun LogoutDialog(
                             .clickable(
                                 interactionSource = confirmInteractionSource,
                                 indication = null
-                            ) { onConfirm() },
+                            ) {
+                                onConfirm()
+                                viewModel.logout()
+                              },
                         contentAlignment = Alignment.Center
                     ) {
                         Text(

@@ -27,4 +27,10 @@ interface AuthRepository {
         companyName: String,
         businessNumber: String
     ): Result<SignUpResponse>
+
+    suspend fun logout(): Result<Unit>
+
+    suspend fun deleteFcmToken(): Result<Unit>
+
+    suspend fun updateFcmToken(token: String): Result<Unit>
 }

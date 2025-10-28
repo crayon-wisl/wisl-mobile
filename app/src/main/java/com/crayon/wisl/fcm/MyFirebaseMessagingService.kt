@@ -10,20 +10,30 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.crayon.wisl.MainActivity
-import com.crayon.wisl.repository.FcmRepository
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlin.random.Random
 import com.crayon.wisl.R
+import com.crayon.wisl.data.request.FcmTokenRequest
+import com.crayon.wisl.repository.AuthRepository
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class MyFirebaseMessagingService : FirebaseMessagingService() {
 
-    @Inject lateinit var fcmRepository: FcmRepository
+    @Inject lateinit var authRepository: AuthRepository
+
+    // Service의 생명주기에 맞춘 코루틴 스코프
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     companion object {
+        private const val TAG = "FCM"
+
         // 채팅
         const val TYPE_CHAT = "CHAT"
 
@@ -52,7 +62,17 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
 
     override fun onNewToken(token: String) {
         Log.i("FCM", "새 토큰: $token")
-        fcmRepository.registerTokenAsync(token = token)
+        serviceScope.launch {
+            try {
+                authRepository.updateFcmToken(token).onSuccess {
+                    Log.d(TAG, "FCM 토큰 서버 등록 성공 ✅")
+                }.onFailure { e ->
+                    Log.e(TAG, "FCM 토큰 서버 등록 실패 ❌: ${e.message}", e)
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "FCM 토큰 등록 중 예외 발생: ${e.message}", e)
+            }
+        }
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
