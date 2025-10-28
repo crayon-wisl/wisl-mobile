@@ -2,8 +2,11 @@ package com.crayon.wisl.api
 
 import com.crayon.wisl.data.request.EmailLoginRequest
 import com.crayon.wisl.data.request.GoogleLoginRequest
+import com.crayon.wisl.data.request.SignUpRequest
 import com.crayon.wisl.data.response.EmailAvailabilityResponse
 import com.crayon.wisl.data.response.LoginResponse
+import com.crayon.wisl.data.response.NicknameAvailabilityResponse
+import com.crayon.wisl.data.response.SignUpResponse
 import com.crayon.wisl.data.response.TokenResponse
 import retrofit2.Response
 import retrofit2.http.Body
@@ -18,22 +21,31 @@ interface AuthApi {
         @Body request: GoogleLoginRequest
     ): Response<LoginResponse>
 
+    @POST("/auth/signup/user")
+    suspend fun signUpUser(
+        @Body request: SignUpRequest
+    ): Response<SignUpResponse>
+
+    @POST("/auth/logout")
+    suspend fun logout(): Response<Unit>
+
     @POST("/auth/login")
     suspend fun emailLogin(
         @Body request: EmailLoginRequest
     ): Response<LoginResponse>
 
-    /** 이메일 중복/사용가능 확인 */
+    @GET("/auth/check-nickname")
+    suspend fun checkNickname(
+        @Query("nickname") nickname: String
+    ): Response<NicknameAvailabilityResponse>
+
     @GET("/auth/check-email")
     suspend fun checkEmail(
         @Query("email") email: String
     ): Response<EmailAvailabilityResponse>
 
-    @POST("/api/auth/refresh")
+    @POST("/auth/refresh")
     suspend fun refreshToken(
         @Body request: Map<String, String>
     ): Response<TokenResponse>
-
-    @POST("/api/auth/logout")
-    suspend fun logout(): Response<Unit>
 }

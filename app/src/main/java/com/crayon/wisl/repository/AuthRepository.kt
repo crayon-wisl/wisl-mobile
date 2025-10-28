@@ -2,6 +2,7 @@ package com.crayon.wisl.repository
 
 import android.app.Activity
 import com.crayon.wisl.data.response.LoginResponse
+import com.crayon.wisl.data.response.SignUpResponse
 
 interface AuthRepository {
     suspend fun loginWithGoogle(idToken: String): Result<LoginResponse>
@@ -9,4 +10,14 @@ interface AuthRepository {
     suspend fun getGoogleIdToken(clientId: String, activityContext: Activity): Result<String>
 
     suspend fun checkEmailAvailable(email: String): Result<Boolean>
+
+    suspend fun checkNicknameAvailable(nickname: String): Result<Boolean>
+
+    suspend fun signUpUser(
+        email: String,
+        password: String,
+        nickname: String,
+        gender: String,
+        age: String
+    ): Result<SignUpResponse>
 }

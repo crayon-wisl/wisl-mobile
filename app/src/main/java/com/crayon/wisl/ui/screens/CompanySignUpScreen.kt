@@ -57,11 +57,16 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.crayon.wisl.ui.components.CustomTopAppBar
 import com.crayon.wisl.ui.theme.Gray_01
 import com.crayon.wisl.ui.theme.Main_Navy
 import com.crayon.wisl.ui.theme.Red
 import com.crayon.wisl.ui.theme.White
+import com.crayon.wisl.viewmodel.EmailCheckState
+import com.crayon.wisl.viewmodel.NicknameCheckState
+import com.crayon.wisl.viewmodel.SignUpViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -69,7 +74,8 @@ import kotlin.math.roundToInt
 @Composable
 fun CompanySignUpScreen(
     onBackPressedCallback: () -> Unit,
-    onNavigateToMain: () -> Unit
+    onNavigateToMain: () -> Unit,
+    viewModel: SignUpViewModel = hiltViewModel()
 ) {
     var email by remember { mutableStateOf("") }
     var verificationCode by remember { mutableStateOf("") }
@@ -95,6 +101,10 @@ fun CompanySignUpScreen(
     var showBusinessNumberField by remember { mutableStateOf(false) }
     var showBusinessNumberError by remember { mutableStateOf(false) }
     var showSignupButton by remember { mutableStateOf(false) }
+
+    val emailState by viewModel.emailCheckState.collectAsStateWithLifecycle()
+    val companyState by viewModel.companyNameCheckState.collectAsStateWithLifecycle()
+
 
     // 이메일 형식 검증
     val isEmailValid = remember(email) {
@@ -145,25 +155,81 @@ fun CompanySignUpScreen(
     )
 
     // 이메일이 변경될 때 에러 체크 및 애니메이션 (0.5초 디바운스)
+//    LaunchedEffect(email) {
+//        if (currentStep != 1) return@LaunchedEffect
+//
+//        delay(500)
+//        if (email.isNotEmpty() && !isEmailValid) {
+//            showEmailError = true
+//            shakeOffset.animateTo(targetValue = 15f, animationSpec = tween(50))
+//            shakeOffset.animateTo(targetValue = -15f, animationSpec = tween(50))
+//            shakeOffset.animateTo(targetValue = 10f, animationSpec = tween(50))
+//            shakeOffset.animateTo(targetValue = -10f, animationSpec = tween(50))
+//            shakeOffset.animateTo(targetValue = 0f, animationSpec = tween(50))
+//        } else {
+//            showEmailError = false
+//        }
+//
+//        showRequestButton = isEmailValid
+//        if (isEmailValid) {
+//            showVerificationField = false
+//            showNextButton = false
+//        }
+//    }
     LaunchedEffect(email) {
         if (currentStep != 1) return@LaunchedEffect
-
         delay(500)
+
+        // 형식 에러
         if (email.isNotEmpty() && !isEmailValid) {
             showEmailError = true
-            shakeOffset.animateTo(targetValue = 15f, animationSpec = tween(50))
-            shakeOffset.animateTo(targetValue = -15f, animationSpec = tween(50))
-            shakeOffset.animateTo(targetValue = 10f, animationSpec = tween(50))
-            shakeOffset.animateTo(targetValue = -10f, animationSpec = tween(50))
-            shakeOffset.animateTo(targetValue = 0f, animationSpec = tween(50))
+            showRequestButton = false
+            // 흔들림
+            shakeOffset.animateTo(15f, tween(50))
+            shakeOffset.animateTo(-15f, tween(50))
+            shakeOffset.animateTo(10f, tween(50))
+            shakeOffset.animateTo(-10f, tween(50))
+            shakeOffset.animateTo(0f, tween(50))
+            return@LaunchedEffect
         } else {
             showEmailError = false
         }
 
-        showRequestButton = isEmailValid
+        // 형식 OK → 서버 중복검사 호출
         if (isEmailValid) {
-            showVerificationField = false
-            showNextButton = false
+            viewModel.checkEmail(email)
+        } else {
+            viewModel.resetEmailCheck()
+        }
+    }
+
+    LaunchedEffect(emailState) {
+        if (currentStep != 1) return@LaunchedEffect
+        when (emailState) {
+            EmailCheckState.Available -> {
+                showEmailError = false
+                showRequestButton = true     // "인증번호 요청" 버튼 표시
+                showVerificationField = false
+                showNextButton = false
+            }
+            EmailCheckState.Unavailable -> {
+                showRequestButton = false
+                showEmailError = true        // 이미 사용 중
+            }
+            EmailCheckState.Invalid -> {
+                showRequestButton = false
+                showEmailError = true        // 형식 오류
+            }
+            EmailCheckState.Error -> {
+                showRequestButton = false
+                showEmailError = true        // 서버/네트워크 오류
+            }
+            EmailCheckState.Loading -> {
+                showRequestButton = false
+            }
+            EmailCheckState.Idle -> {
+                showRequestButton = false
+            }
         }
     }
 
@@ -335,6 +401,8 @@ fun CompanySignUpScreen(
                                 Column {
                                     Text(
                                         text = when {
+                                            showEmailError && isEmailValid && emailState == EmailCheckState.Unavailable -> "이미 가입된 이메일입니다."
+                                            showEmailError && (emailState == EmailCheckState.Error) -> "이메일 확인 중 오류가 발생했습니다."
                                             showEmailError -> "이메일 형식에 맞지 않습니다."
                                             showVerificationField -> "이메일"
                                             else -> "기업 이메일을 입력해주세요."
@@ -563,6 +631,8 @@ fun CompanySignUpScreen(
                                 Column {
                                     Text(
                                         text = when {
+                                            showCompanyNameError && companyState == NicknameCheckState.Unavailable -> "이미 사용 중인 기업명입니다."
+                                            showCompanyNameError && companyState == NicknameCheckState.Error -> "기업명 확인 중 오류가 발생했습니다."
                                             showCompanyNameError -> "2-20자로 입력해주세요."
                                             showPasswordField -> "기업명"
                                             else -> "기업명을 입력해주세요."
@@ -606,7 +676,7 @@ fun CompanySignUpScreen(
                                     )
                                     .clickable(
                                         onClick = {
-                                            // 기업명 유효성 검사
+                                            // 1) 로컬 유효성
                                             if (companyName.isEmpty() || !isCompanyNameValid) {
                                                 showCompanyNameError = true
                                                 coroutineScope.launch {
@@ -616,10 +686,12 @@ fun CompanySignUpScreen(
                                                     shakeOffset.animateTo(-10f, tween(50))
                                                     shakeOffset.animateTo(0f, tween(50))
                                                 }
-                                            } else {
-                                                showCompanyNameError = false
-                                                showPasswordField = true
+                                                return@clickable
                                             }
+
+                                            // 2) 서버 중복검사
+                                            showCompanyNameError = false
+                                            viewModel.checkCompanyName(companyName)
                                         },
                                         indication = null,
                                         interactionSource = remember { MutableInteractionSource() }
@@ -633,6 +705,34 @@ fun CompanySignUpScreen(
                                     fontWeight = FontWeight.Medium,
                                     color = White
                                 )
+                            }
+                        }
+
+                        LaunchedEffect(companyState) {
+                            if (currentStep != 2 || showPasswordField) return@LaunchedEffect
+                            when (companyState) {
+                                NicknameCheckState.Available -> {
+                                    showCompanyNameError = false
+                                    showPasswordField = true     // ✅ 비밀번호 단계로 진입
+                                }
+                                NicknameCheckState.Unavailable -> {
+                                    showCompanyNameError = true  // 이미 사용 중
+                                    coroutineScope.launch {
+                                        shakeOffset.animateTo(15f, tween(50))
+                                        shakeOffset.animateTo(-15f, tween(50))
+                                        shakeOffset.animateTo(10f, tween(50))
+                                        shakeOffset.animateTo(-10f, tween(50))
+                                        shakeOffset.animateTo(0f, tween(50))
+                                    }
+                                }
+                                NicknameCheckState.Invalid -> {
+                                    showCompanyNameError = true  // 형식 오류(2~20자 아님)
+                                }
+                                NicknameCheckState.Error -> {
+                                    showCompanyNameError = true  // 서버/네트워크 오류
+                                }
+                                NicknameCheckState.Loading -> { /* 로딩 중 - 버튼/전환 막기 */ }
+                                NicknameCheckState.Idle -> { /* 대기 */ }
                             }
                         }
 

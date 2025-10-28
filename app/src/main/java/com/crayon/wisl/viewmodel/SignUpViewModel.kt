@@ -2,6 +2,7 @@ package com.crayon.wisl.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.crayon.wisl.data.response.SignUpResponse
 import com.crayon.wisl.repository.AuthRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
@@ -19,10 +20,35 @@ enum class EmailCheckState {
     Error         // 네트워크/서버 오류
 }
 
+enum class NicknameCheckState {
+    Idle,        // 아직 입력 전
+    Invalid,     // 형식 오류
+    Loading,     // 서버 확인 중
+    Available,   // 사용 가능
+    Unavailable, // 이미 사용 중
+    Error        // 네트워크/서버 오류
+}
+
+sealed class SignUpState {
+    object Idle : SignUpState()
+    object Loading : SignUpState()
+    data class Success(val response: SignUpResponse) : SignUpState()
+    data class Error(val message: String) : SignUpState()
+}
+
 @HiltViewModel
 class SignUpViewModel @Inject constructor(
     private val authRepository: AuthRepository
 ) : ViewModel() {
+
+    // 기업명은 닉네임 규칙과 다르니 2~20자(공백 허용)로 별도 정규식
+    private val companyNameRegex = Regex("[가-힣a-zA-Z0-9\\s]{2,20}")
+
+    private val _companyNameCheckState = MutableStateFlow(NicknameCheckState.Idle)
+    val companyNameCheckState: StateFlow<NicknameCheckState> = _companyNameCheckState
+
+    private var companyNameCheckJob: Job? = null
+
 
     private val _emailCheckState = MutableStateFlow(EmailCheckState.Idle)
     val emailCheckState: StateFlow<EmailCheckState> = _emailCheckState
@@ -30,6 +56,45 @@ class SignUpViewModel @Inject constructor(
     private val emailRegex = Regex("[a-zA-Z0-9._-]+@[a-z]+\\.+[a-z]+")
 
     private var emailCheckJob: Job? = null
+
+    private val _nicknameCheckState = MutableStateFlow(NicknameCheckState.Idle)
+    val nicknameCheckState: StateFlow<NicknameCheckState> = _nicknameCheckState
+
+    private val nicknameRegex = Regex("[가-힣a-zA-Z0-9]{2,10}")
+
+    private var nicknameCheckJob: Job? = null
+
+    private val _signUpState = MutableStateFlow<SignUpState>(SignUpState.Idle)
+    val signUpState: StateFlow<SignUpState> = _signUpState
+
+    fun resetCompanyNameCheck() {
+        companyNameCheckJob?.cancel()
+        _companyNameCheckState.value = NicknameCheckState.Idle
+    }
+
+    fun checkCompanyName(companyName: String) {
+        if (companyName.isBlank() || !companyNameRegex.matches(companyName)) {
+            companyNameCheckJob?.cancel()
+            _companyNameCheckState.value = NicknameCheckState.Invalid
+            return
+        }
+
+        companyNameCheckJob?.cancel()
+        companyNameCheckJob = viewModelScope.launch {
+            _companyNameCheckState.value = NicknameCheckState.Loading
+
+            // 백엔드 분리되면: authRepository.checkCompanyNameAvailable(companyName) 로 교체
+            val result = authRepository.checkNicknameAvailable(companyName)
+
+            _companyNameCheckState.value = result.fold(
+                onSuccess = { available ->
+                    if (available) NicknameCheckState.Available else NicknameCheckState.Unavailable
+                },
+                onFailure = { NicknameCheckState.Error }
+            )
+        }
+    }
+
 
     fun resetEmailCheck() {
         emailCheckJob?.cancel()
@@ -54,5 +119,59 @@ class SignUpViewModel @Inject constructor(
                 onFailure = { EmailCheckState.Error }
             )
         }
+    }
+
+    fun resetNicknameCheck() {
+        nicknameCheckJob?.cancel()
+        _nicknameCheckState.value = NicknameCheckState.Idle
+    }
+
+    fun checkNickname(nickname: String) {
+        if (nickname.isBlank() || !nicknameRegex.matches(nickname)) {
+            nicknameCheckJob?.cancel()
+            _nicknameCheckState.value = NicknameCheckState.Invalid
+            return
+        }
+
+        nicknameCheckJob?.cancel()
+        nicknameCheckJob = viewModelScope.launch {
+            _nicknameCheckState.value = NicknameCheckState.Loading
+            val result = authRepository.checkNicknameAvailable(nickname)
+            _nicknameCheckState.value = result.fold(
+                onSuccess = { available ->
+                    if (available) NicknameCheckState.Available else NicknameCheckState.Unavailable
+                },
+                onFailure = { NicknameCheckState.Error }
+            )
+        }
+    }
+
+    fun signUp(
+        email: String,
+        password: String,
+        nickname: String,
+        gender: String,
+        age: String
+    ) {
+        viewModelScope.launch {
+            _signUpState.value = SignUpState.Loading
+
+            val result = authRepository.signUpUser(
+                email = email,
+                password = password,
+                nickname = nickname,
+                gender = gender,
+                age = age
+            )
+
+            _signUpState.value = result.fold(
+                onSuccess = { SignUpState.Success(it) },
+                onFailure = { SignUpState.Error(it.message ?: "회원가입 실패") }
+            )
+        }
+    }
+
+    fun resetSignUpState() {
+        _signUpState.value = SignUpState.Idle
     }
 }

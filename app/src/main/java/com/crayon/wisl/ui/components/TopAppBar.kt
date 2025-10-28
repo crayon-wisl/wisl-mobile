@@ -68,7 +68,6 @@ import com.crayon.wisl.navigation.ProposalOffer
 import com.crayon.wisl.navigation.ProposalRegister
 import com.crayon.wisl.navigation.SignUp
 import com.crayon.wisl.navigation.UpdatePassword
-import com.crayon.wisl.ui.screens.FundingScreen
 import com.crayon.wisl.navigation.*
 import com.crayon.wisl.ui.screens.ContractCompleteDialog
 
@@ -76,8 +75,6 @@ import com.crayon.wisl.ui.theme.Black
 import com.crayon.wisl.ui.theme.Gray_01
 import com.crayon.wisl.ui.theme.Main_Navy
 import com.crayon.wisl.ui.theme.White
-
-/* ---------- 공용: Ripple 제거 컴포저블 ---------- */
 
 @Composable
 private fun NoRippleIconButton(
@@ -88,13 +85,13 @@ private fun NoRippleIconButton(
     val interaction = remember { MutableInteractionSource() }
     Box(
         modifier = Modifier
-            .size(40.dp) // IconButton 기본 사이즈 유사
+            .size(40.dp)
             .clip(RoundedCornerShape(999.dp))
             .then(
                 if (enabled) {
                     Modifier.clickable(
                         interactionSource = interaction,
-                        indication = null, // ripple 제거
+                        indication = null,
                         onClick = onClick
                     )
                 } else {
@@ -146,12 +143,6 @@ private fun NoRippleTextButton(
     }
 }
 
-/* ---------- Ripple 없는 커스텀 Switch (크기 변화 애니메이션 제거) ---------- */
-/**
- * - ripple 완전 제거 (indication = null)
- * - thumb 크기 고정 (꺼질 때 작아지는 기본 애니 제거)
- * - 기본 M3 느낌과 유사한 치수 유지
- */
 @Composable
 fun NoRippleSwitch(
     checked: Boolean,
@@ -211,8 +202,6 @@ fun NoRippleSwitch(
     }
 }
 
-/* ---------- TopAppBar ---------- */
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CustomTopAppBar(
@@ -247,8 +236,6 @@ fun CustomTopAppBar(
     )
 }
 
-/* ---------- TopBar 표시 여부 ---------- */
-
 @SuppressLint("RestrictedApi")
 @Composable
 fun shouldShowTopBar(navController: NavHostController): Boolean {
@@ -262,8 +249,6 @@ fun shouldShowTopBar(navController: NavHostController): Boolean {
 
     return !inHidden
 }
-
-/* ---------- TopBar 타이틀 ---------- */
 
 @SuppressLint("RestrictedApi")
 @Composable
@@ -310,8 +295,6 @@ fun getTopBarTitle(navController: NavHostController): String {
         else -> ""
     }
 }
-
-/* ---------- TopBar 액션 (ripple 제거 적용) ---------- */
 
 @Composable
 fun TopBarActions(
@@ -407,7 +390,6 @@ fun TopBarActions(
 
                         Spacer(modifier = Modifier.width(24.dp))
 
-                        // ✅ ripple 제거 + 크기 변화 없는 스위치
                         NoRippleSwitch(
                             checked = isAlarmEnabled,
                             onCheckedChange = { isAlarmEnabled = it },
@@ -480,7 +462,7 @@ fun TopBarActions(
                                 bottomRounded = true
                             ) {
                                 showMenu = false
-                                showContractDialog = true   // ✅ 다이얼로그 열기
+                                showContractDialog = true   // 다이얼로그 열기
                             }
                         }
                     }
@@ -492,7 +474,7 @@ fun TopBarActions(
                         onConfirm = {
                             showContractDialog = false
                             roomId?.let { id ->
-                                onConfirmContract?.invoke(id)   // ✅ 여기서 API 호출 콜백 실행
+                                onConfirmContract?.invoke(id)   // 여기서 API 호출 콜백 실행
                             }
                         }
                     )

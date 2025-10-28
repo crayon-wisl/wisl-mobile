@@ -7,6 +7,8 @@ import com.crayon.wisl.data.request.GoogleLoginRequest
 import com.crayon.wisl.data.response.LoginResponse
 import com.crayon.wisl.source.GoogleAuthDataSource
 import com.crayon.wisl.api.AuthApi
+import com.crayon.wisl.data.request.SignUpRequest
+import com.crayon.wisl.data.response.SignUpResponse
 import com.crayon.wisl.util.TokenManager
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -106,4 +108,64 @@ class AuthRepositoryImpl @Inject constructor(
         Log.d(TAG, "구글 ID 토큰 요청 (clientId=$clientId)")
         return googleAuthDataSource.getGoogleIdToken(clientId, activityContext)
     }
+
+    override suspend fun checkNicknameAvailable(nickname: String): Result<Boolean> {
+        val trimmed = nickname.trim()
+        Log.d(TAG, "닉네임 중복 확인 시도 (nickname=$trimmed)")
+
+        return try {
+            val res = authApiService.checkNickname(trimmed)
+            Log.d(TAG, "닉네임 중복 확인 응답: code=${res.code()}, message=${res.message()}")
+
+            if (res.isSuccessful && res.body() != null) {
+                val available = res.body()!!.available
+                Log.d(TAG, "닉네임 사용 가능 여부 ✅ available=$available (nickname=$trimmed)")
+                Result.success(available)
+            } else {
+                Log.e(TAG, "닉네임 중복 확인 실패 ❌ code=${res.code()}, message=${res.message()}, errorBody=${res.errorBody()?.string()}")
+                Result.failure(Exception("닉네임 확인 실패: ${res.code()} - ${res.message()}"))
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "닉네임 중복 확인 예외 발생: ${e.message}", e)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun signUpUser(
+        email: String,
+        password: String,
+        nickname: String,
+        gender: String,
+        age: String
+    ): Result<SignUpResponse> {
+        Log.d(TAG, "회원가입 시도 (email=$email, password=$password, nickname=$nickname, gender=$gender, age=$age)")
+
+        return try {
+            val request = SignUpRequest(
+                email = email.trim(),
+                password = password,
+                role = "USER",
+                nickname = nickname.trim(),
+                gender = gender,
+                age = age
+            )
+
+            val response = authApiService.signUpUser(request)
+            Log.d(TAG, "회원가입 응답: code=${response.code()}, message=${response.message()}")
+
+            if (response.isSuccessful && response.body() != null) {
+                val body = response.body()!!
+                Log.d(TAG, "회원가입 성공 ✅ id=${body.id}, email=${body.email}, role=${body.role}")
+                Result.success(body)
+            } else {
+                val errorBody = response.errorBody()?.string()
+                Log.e(TAG, "회원가입 실패 ❌ code=${response.code()}, message=${response.message()}, errorBody=$errorBody")
+                Result.failure(Exception("회원가입 실패: ${response.code()} - ${response.message()}"))
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "회원가입 예외 발생: ${e.message}", e)
+            Result.failure(e)
+        }
+    }
+
 }
