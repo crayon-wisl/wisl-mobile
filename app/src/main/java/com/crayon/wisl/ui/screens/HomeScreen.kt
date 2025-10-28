@@ -1,16 +1,16 @@
 package com.crayon.wisl.ui.screens
 
+import android.os.Build
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -44,148 +44,90 @@ import com.crayon.wisl.ui.theme.Light_Gray
 import com.crayon.wisl.ui.theme.Main_Navy
 import com.crayon.wisl.ui.theme.White
 import com.crayon.wisl.viewmodel.HomeViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.crayon.wisl.data.response.Idea
+import com.crayon.wisl.util.formatTimeAgo
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class,
-    ExperimentalLayoutApi::class
-)
+@RequiresApi(Build.VERSION_CODES.O)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun HomeScreen(
     viewModel: HomeViewModel,
     onNavigateToIdeaRegister: () -> Unit,
-    onNavigateToIdeaDetail: (String) -> Unit
+    onNavigateToIdeaDetail: (String) -> Unit // 기존 시그니처 유지
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val scope = rememberCoroutineScope()
     var showBottomSheet by remember { mutableStateOf(false) }
     var selectedSortOrder by remember { mutableStateOf<String?>("최신순") }
     var selectedCategories by remember { mutableStateOf(setOf<String>()) }
 
-    val searchQuery by viewModel.searchQuery.collectAsState()
+    val ideas by viewModel.ideas.collectAsStateWithLifecycle()
+    val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
+    val hasNext by viewModel.hasNext.collectAsStateWithLifecycle()
+    val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
+    val error by viewModel.error.collectAsStateWithLifecycle()
 
-    DisposableEffect(Unit) {
-        onDispose {
-            viewModel.clearSearchQuery()
-        }
-    }
+    DisposableEffect(Unit) { onDispose { viewModel.clearSearchQuery() } }
 
     val sortOptions = listOf("최신순", "인기순")
-    val categories = listOf(
-        "애플리케이션", "도서", "웹툰·만화", "디자인·문구", "캐릭터·굿즈", "홈·리빙"
-    )
+    val categories = listOf("애플리케이션", "도서", "웹툰·만화", "디자인·문구", "캐릭터·굿즈", "홈·리빙")
 
-    val popularPosts = remember {
-        listOf(
-            PopularPost(
-                1, "한동근", "2시간 전", "아 헬스하고싶다..",
-                "이것은 인기글 내용 미리보기입니다.실제로는 더 긴 내용이 들어갑니다.",
-                "홈 · 리빙", 142, 5
-            ),
-            PopularPost(
-                2, "송진", "3시간 전", "아 맥날먹고싶다..",
-                "맥날먹고싶다 배고프다..", "홈 · 리빙", null, 14,
-                "https://i.pravatar.cc/150?img=1"
-            ),
-            PopularPost(
-                3, "김철수", "5시간 전", "오늘 날씨 좋네요",
-                "산책하기 딱 좋은 날씨입니다", "홈 · 리빙", 95, null
-            )
+    // 정렬/검색/카테고리 필터를 실제 데이터에 반영
+    val filteredIdeaPosts by remember(ideas, selectedSortOrder, selectedCategories, searchQuery) {
+        mutableStateOf(
+            ideas
+                .asSequence()
+                .filter { idea ->
+                    val q = searchQuery
+                    if (q.isNullOrBlank()) true
+                    else idea.title.contains(q, true) || idea.content.contains(q, true)
+                }
+                .filter { idea -> selectedCategories.isEmpty() || idea.category in selectedCategories }
+                .let { seq ->
+                    when (selectedSortOrder) {
+                        "인기순" -> seq.sortedByDescending { it.likeCount }
+                        else -> seq.sortedByDescending { it.createdAt } // 최신순(서버가 ISO라면 문자열 비교로도 최신 우선 가능)
+                    }
+                }
+                .toList()
         )
     }
 
-    val allIdeaPosts = remember {
-        listOf(
-            IdeaPost(
-                1, "김싸피", "1시간 전", "독서 SNS 앱 아이디어",
-                "책을 읽으면서 감명 깊은 구절을 공유하고, 같은 책을 읽는 사람들과 소통할 수 있는 플랫폼",
-                "https://picsum.photos/400/300?random=1", 142, 5, "애플리케이션"
-            ),
-            IdeaPost(
-                2, "최싸피", "2시간 전", "운동 루틴 추천 앱",
-                "사용자의 체력 수준과 목표에 맞춰 개인화된 운동 루틴을 추천해주는 앱",
-                null, 89, null, "애플리케이션"
-            ),
-            IdeaPost(
-                3, "박싸피", "3시간 전", "인터랙티브 동화책",
-                "아이들이 선택에 따라 이야기가 달라지는 참여형 동화책 시리즈",
-                "https://picsum.photos/400/300?random=2", null, 8, "도서"
-            ),
-            IdeaPost(
-                4, "이싸피", "4시간 전", "자기계발 단편집",
-                "바쁜 현대인을 위한 10분 안에 읽을 수 있는 자기계발 컨텐츠 모음집",
-                null, null, 15, "도서"
-            ),
-            IdeaPost(
-                5, "정싸피", "5시간 전", "반려동물 웹툰",
-                "반려동물과 함께하는 일상을 유머러스하게 그린 힐링 웹툰",
-                "https://picsum.photos/400/300?random=3", 123, 22, "웹툰·만화"
-            ),
-            IdeaPost(
-                6, "한싸피", "6시간 전", "SF 판타지 웹툰",
-                "미래 세계를 배경으로 한 모험과 성장 이야기",
-                null, 178, 31, "웹툰·만화"
-            ),
-            IdeaPost(
-                7, "송싸피", "7시간 전", "감성 다이어리 패키지",
-                "매일의 감정을 기록할 수 있는 스티커와 펜이 포함된 다이어리 세트",
-                "https://picsum.photos/400/300?random=4", null, null, "디자인·문구"
-            ),
-            IdeaPost(
-                8, "윤싸피", "8시간 전", "친환경 필기구 세트",
-                "재활용 소재로 만든 세련된 디자인의 펜과 노트 세트",
-                null, 72, null, "디자인·문구"
-            ),
-            IdeaPost(
-                9, "장싸피", "9시간 전", "캐릭터 키링 컬렉션",
-                "귀여운 동물 캐릭터를 테마로 한 키링과 파우치 시리즈",
-                "https://picsum.photos/400/300?random=5", 156, 18, "캐릭터·굿즈"
-            ),
-            IdeaPost(
-                10, "임싸피", "10시간 전", "레트로 감성 굿즈",
-                "90년대 향수를 자극하는 빈티지 스타일의 캐릭터 상품",
-                null, null, 25, "캐릭터·굿즈"
-            ),
-            IdeaPost(
-                11, "오싸피", "11시간 전", "모듈형 수납 시스템",
-                "공간에 맞춰 자유롭게 조합 가능한 미니멀 디자인 수납함",
-                "https://picsum.photos/400/300?random=6", null, 14, "홈·리빙"
-            ),
-            IdeaPost(
-                12, "강싸피", "12시간 전", "스마트 식물 화분",
-                "자동 급수 기능과 성장 상태를 알려주는 IoT 화분",
-                null, null, null, "홈·리빙"
-            )
-        )
+    // "인기글" 슬라이더용 - 좋아요 상위 5개
+    val popularPosts by remember(ideas) {
+        mutableStateOf(ideas.sortedByDescending { it.likeCount }.take(5))
     }
 
-    val filteredIdeaPosts = remember(selectedSortOrder, selectedCategories, searchQuery) {
-        var filtered = allIdeaPosts
+    val listState = rememberLazyListState()
 
-        if (!searchQuery.isNullOrEmpty()) {
-            filtered = filtered.filter { post ->
-                post.title.contains(searchQuery!!, ignoreCase = true) ||
-                        post.content.contains(searchQuery!!, ignoreCase = true)
+    // 무한스크롤 트리거
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(listState, hasNext, isLoading, filteredIdeaPosts) {
+        snapshotFlow {
+            val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            lastVisible to listState.layoutInfo.totalItemsCount
+        }
+            .map { (last, total) -> total > 0 && last >= total - 3 } // 끝에서 3개 남았을 때
+            .distinctUntilChanged()
+            .filter { it } // true일 때만
+            .collectLatest {
+                if (!isLoading && hasNext) {
+                    viewModel.loadMoreIdeas()
+                }
             }
-        }
-
-        if (selectedCategories.isNotEmpty()) {
-            filtered = filtered.filter { it.category in selectedCategories }
-        }
-
-        when (selectedSortOrder) {
-            "최신순" -> filtered
-            "인기순" -> filtered.sortedByDescending { (it.likes ?: 0) + (it.comments ?: 0) * 2 }
-            else -> filtered
-        }
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-    ) {
+    Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize(),
+            state = listState
         ) {
-            if (searchQuery.isNullOrEmpty()) {
+            // 인기글 (검색 중일 때는 숨김)
+            if (searchQuery.isNullOrEmpty() && popularPosts.isNotEmpty()) {
                 item {
                     Row(
                         modifier = Modifier
@@ -200,18 +142,12 @@ fun HomeScreen(
                             modifier = Modifier.size(24.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "인기글",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Dark_Navy_01
-                        )
+                        Text("인기글", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Dark_Navy_01)
                     }
                 }
 
                 item {
                     val pagerState = rememberPagerState(pageCount = { popularPosts.size })
-
                     Column {
                         HorizontalPager(
                             state = pagerState,
@@ -225,7 +161,6 @@ fun HomeScreen(
                             )
                         }
 
-                        // 페이지 인디케이터
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -239,15 +174,14 @@ fun HomeScreen(
                                         .clip(CircleShape)
                                         .background(if (index == pagerState.currentPage) Main_Navy else Light_Gray)
                                 )
-                                if (index < popularPosts.size - 1) {
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                }
+                                if (index < popularPosts.size - 1) Spacer(modifier = Modifier.width(8.dp))
                             }
                         }
                     }
                 }
             }
 
+            // 헤더(필터/칩)
             stickyHeader {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
@@ -304,8 +238,6 @@ fun HomeScreen(
                                     Spacer(modifier = Modifier.width(8.dp))
                                 }
 
-
-                                // 검색어 칩 표시 - ViewModel 사용
                                 if (!searchQuery.isNullOrEmpty()) {
                                     SelectedToken(
                                         text = searchQuery!!,
@@ -318,9 +250,7 @@ fun HomeScreen(
                                 selectedCategories.forEach { category ->
                                     SelectedToken(
                                         text = category,
-                                        onRemove = {
-                                            selectedCategories = selectedCategories - category
-                                        },
+                                        onRemove = { selectedCategories = selectedCategories - category },
                                         onClick = { showBottomSheet = true }
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
@@ -353,13 +283,18 @@ fun HomeScreen(
                 }
             }
 
-            items(filteredIdeaPosts) { post ->
+            // 실제 아이디어 카드 목록
+            itemsIndexed(
+                items = filteredIdeaPosts,
+                key = { _, item -> item.ideasId }
+            ) { index, post ->
                 IdeaPostCard(
-                    post,
+                    post = post,
                     onClick = { title -> onNavigateToIdeaDetail(title) }
                 )
             }
 
+            // 검색 결과 없음
             if (filteredIdeaPosts.isEmpty() && !searchQuery.isNullOrEmpty()) {
                 item {
                     Column(
@@ -368,16 +303,27 @@ fun HomeScreen(
                             .padding(vertical = 48.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text(
-                            text = "검색 결과가 없습니다",
-                            fontSize = 16.sp,
-                            color = Gray_01
-                        )
+                        Text("검색 결과가 없습니다", fontSize = 16.sp, color = Gray_01)
+                    }
+                }
+            }
+
+            // 하단 로딩 인디케이터 (페이징)
+            if (isLoading && filteredIdeaPosts.isNotEmpty()) {
+                item {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator()
                     }
                 }
             }
         }
 
+        // 필터 바텀시트
         if (showBottomSheet) {
             ModalBottomSheet(
                 onDismissRequest = { showBottomSheet = false },
@@ -402,14 +348,10 @@ fun HomeScreen(
                                 label = option,
                                 selected = isSelected,
                                 onClick = {
-                                    if (!isSelected) {
-                                        selectedSortOrder = option   // 다른 항목만 선택 전환
-                                    }
-                                    // 이미 선택된 항목을 눌렀다면 아무 것도 하지 않음 → 해제 불가
+                                    if (!isSelected) selectedSortOrder = option
                                 }
                             )
                         }
-
                     }
 
                     Spacer(modifier = Modifier.height(12.dp))
@@ -446,10 +388,17 @@ fun HomeScreen(
             onClick = onNavigateToIdeaRegister,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(16.dp)  // 화면 여백
+                .padding(16.dp)
         )
     }
+
+    // 에러 토스트/스낵바 등 필요하면 여기서 처리 가능
+    error?.let {
+        // Snackbar 등으로 노출하고 싶다면 Scaffold로 감싼 뒤 사용
+        // 또는 viewModel.clearError() 호출 포인트 추가
+    }
 }
+
 
 @Composable
 fun FloatingAddButton(
@@ -621,14 +570,15 @@ private fun SelectableMultiChip(
     }
 }
 
+@RequiresApi(Build.VERSION_CODES.O)
 @Composable
 fun PopularPostCard(
-    post: PopularPost,
+    post: Idea,
     onClick: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val fontScale = LocalDensity.current.fontScale
-    val scrollContent = fontScale >= 1.2f  // 글씨 크게 설정 시 스크롤로 전환
+    val scrollContent = fontScale >= 1.2f
 
     Card(
         modifier = modifier
@@ -643,11 +593,7 @@ fun PopularPostCard(
                 .fillMaxSize()
                 .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 10.dp)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                // 프로필 영역 그대로
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Box(
                     modifier = Modifier
                         .size(44.dp)
@@ -666,25 +612,21 @@ fun PopularPostCard(
                 Spacer(modifier = Modifier.width(8.dp))
                 Column {
                     Text(
-                        text = post.author,
+                        text = post.authorInfo.nickname,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         color = Dark_Navy_01
                     )
-                    Text(text = post.timeAgo, fontSize = 12.sp, color = Gray_01)
+                    Text(text = formatTimeAgo(post.createdAt), fontSize = 12.sp, color = Gray_01)
                 }
             }
 
-            // ↓ 글 영역 (제목+본문)과 썸네일
             Row(
                 modifier = Modifier.weight(1f),
                 verticalAlignment = if (scrollContent) Alignment.Top else Alignment.CenterVertically
             ) {
                 val textAreaModifier =
-                    if (scrollContent) Modifier
-                        .weight(1f)
-                        .fillMaxHeight()                    // Row 높이만큼 채우고
-                        .verticalScroll(rememberScrollState()) // 내부 스크롤
+                    if (scrollContent) Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())
                     else Modifier.weight(1f)
 
                 Column(modifier = textAreaModifier) {
@@ -706,7 +648,7 @@ fun PopularPostCard(
                     )
                 }
 
-                post.imageUrl?.let {
+                post.thumbnailUrl?.let {
                     Spacer(modifier = Modifier.width(8.dp))
                     AsyncImage(
                         model = it,
@@ -721,86 +663,50 @@ fun PopularPostCard(
             }
 
             Spacer(modifier = Modifier.height(8.dp))
-            HorizontalDivider(
-                modifier = Modifier.fillMaxWidth(),
-                thickness = 1.dp,
-                color = Light_Gray
-            )
+            HorizontalDivider(modifier = Modifier.fillMaxWidth(), thickness = 1.dp, color = Light_Gray)
             Spacer(modifier = Modifier.height(4.dp))
 
-            // 하단 행(좋아요/댓글/버튼)은 그대로
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (post.likes != null || post.comments != null) {
-                    Row {
-                        post.likes?.let { likes ->
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    painter = painterResource(com.crayon.wisl.R.drawable.ic_heart_filled),
-                                    contentDescription = "좋아요",
-                                    tint = Main_Navy,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = likes.toString(),
-                                    fontSize = 14.sp,
-                                    color = Dark_Navy_01,
-                                    fontWeight = FontWeight.Medium
-                                )
-                            }
-                        }
-                        if (post.likes != null && post.comments != null) {
-                            Spacer(modifier = Modifier.width(12.dp))
-                        }
-                        post.comments?.let { comments ->
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    painter = painterResource(com.crayon.wisl.R.drawable.ic_comment),
-                                    contentDescription = "댓글",
-                                    tint = Main_Navy,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = comments.toString(),
-                                    fontSize = 14.sp,
-                                    color = Dark_Navy_01,
-                                    fontWeight = FontWeight.Medium
-                                )
-                            }
-                        }
+                Row {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            painter = painterResource(com.crayon.wisl.R.drawable.ic_heart_filled),
+                            contentDescription = "좋아요",
+                            tint = Main_Navy,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = post.likeCount.toString(),
+                            fontSize = 14.sp,
+                            color = Dark_Navy_01,
+                            fontWeight = FontWeight.Medium
+                        )
                     }
-                } else {
-                    Spacer(modifier = Modifier.width(1.dp))
                 }
 
                 Button(
-                    onClick = { /* 홈·리뷰 */ },
+                    onClick = { /* 카테고리 */ },
                     colors = ButtonDefaults.buttonColors(containerColor = Main_Navy),
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     shape = RoundedCornerShape(20.dp),
                     modifier = Modifier.height(36.dp)
                 ) {
-                    Text(
-                        text = post.category,
-                        fontSize = 12.sp,
-                        color = White,
-                        fontWeight = FontWeight.Medium
-                    )
+                    Text(text = post.category, fontSize = 12.sp, color = White, fontWeight = FontWeight.Medium)
                 }
             }
         }
     }
 }
 
-
+@RequiresApi(Build.VERSION_CODES.O)
 @Composable
 fun IdeaPostCard(
-    post: IdeaPost,
+    post: Idea,
     onClick: (String) -> Unit = {}
 ) {
     Column(
@@ -836,12 +742,12 @@ fun IdeaPostCard(
                 Spacer(modifier = Modifier.width(8.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = post.author,
+                        text = post.authorInfo.nickname,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         color = Dark_Navy_01
                     )
-                    Text(text = post.timeAgo, fontSize = 14.sp, color = Gray_01)
+                    Text(text = formatTimeAgo(post.createdAt), fontSize = 14.sp, color = Gray_01)
                 }
             }
 
@@ -852,12 +758,7 @@ fun IdeaPostCard(
                 shape = RoundedCornerShape(20.dp),
                 modifier = Modifier.height(36.dp)
             ) {
-                Text(
-                    text = post.category,
-                    fontSize = 12.sp,
-                    color = White,
-                    fontWeight = FontWeight.Medium
-                )
+                Text(text = post.category, fontSize = 12.sp, color = White, fontWeight = FontWeight.Medium)
             }
         }
 
@@ -867,25 +768,13 @@ fun IdeaPostCard(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Column(
-                modifier = Modifier.weight(1f)
-            ) {
-                Text(
-                    text = post.title,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Dark_Navy_01
-                )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = post.title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Dark_Navy_01)
                 Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = post.content,
-                    fontSize = 14.sp,
-                    color = Gray_01,
-                    maxLines = 2
-                )
+                Text(text = post.content, fontSize = 14.sp, color = Gray_01, maxLines = 2)
             }
 
-            post.imageUrl?.let { imageUrl ->
+            post.thumbnailUrl?.let { imageUrl ->
                 Spacer(modifier = Modifier.width(12.dp))
                 AsyncImage(
                     model = imageUrl,
@@ -900,45 +789,30 @@ fun IdeaPostCard(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        if (post.likes != null || post.comments != null) {
-            Row {
-                post.likes?.let { likes ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            painter = painterResource(com.crayon.wisl.R.drawable.ic_heart_filled),
-                            contentDescription = "좋아요",
-                            tint = Main_Navy,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(text = likes.toString(), fontSize = 13.sp, color = Dark_Navy_01)
-                    }
-                }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                painter = painterResource(com.crayon.wisl.R.drawable.ic_heart_filled),
+                contentDescription = "좋아요",
+                tint = Main_Navy,
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(text = post.likeCount.toString(), fontSize = 13.sp, color = Dark_Navy_01)
 
-                if (post.likes != null && post.comments != null) {
-                    Spacer(modifier = Modifier.width(12.dp))
-                }
-
-                post.comments?.let { comments ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            painter = painterResource(com.crayon.wisl.R.drawable.ic_comment),
-                            contentDescription = "댓글",
-                            tint = Main_Navy,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(text = comments.toString(), fontSize = 13.sp, color = Dark_Navy_01)
-                    }
-                }
+            if (post.imageCount > 0) {
+                Spacer(modifier = Modifier.width(12.dp))
+                Icon(
+                    painter = painterResource(com.crayon.wisl.R.drawable.ic_profile_img_1),
+                    contentDescription = "이미지 개수",
+                    tint = Main_Navy,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(text = post.imageCount.toString(), fontSize = 13.sp, color = Dark_Navy_01)
             }
-            Spacer(modifier = Modifier.height(12.dp))
         }
+        Spacer(modifier = Modifier.height(12.dp))
 
-        HorizontalDivider(
-            modifier = Modifier.fillMaxWidth(),
-            thickness = 1.dp,
-            color = Light_Gray
-        )
+        HorizontalDivider(modifier = Modifier.fillMaxWidth(), thickness = 1.dp, color = Light_Gray)
     }
 }

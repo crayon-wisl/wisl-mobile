@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- 특정 도메인만 허용 (권장) -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">prod-gateway-85395-112047478-b7d341225bc4.kr.lb.naverncp.com</domain>
+    </domain-config>
+
+    <!-- 또는 모든 도메인 허용 (보안상 권장하지 않음) -->
+    <!-- <base-config cleartextTrafficPermitted="true" /> -->
+</network-security-config>

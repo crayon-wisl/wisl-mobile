@@ -49,6 +49,7 @@ import com.crayon.wisl.ui.screens.sampleFundingDetail
 import com.crayon.wisl.viewmodel.AlarmViewModel
 import com.crayon.wisl.viewmodel.ChatViewModel
 import com.crayon.wisl.viewmodel.HomeViewModel
+import com.crayon.wisl.viewmodel.IdeaRegisterViewModel
 import com.crayon.wisl.viewmodel.PlanningDetailViewModel
 import com.crayon.wisl.viewmodel.LoginViewModel
 
@@ -128,7 +129,7 @@ fun AppNavHost(
 
     NavHost(
         navController = navController,
-        startDestination = Funding,
+        startDestination = Login,
         modifier = modifier
     ) {
         composable<Login> {
@@ -348,22 +349,30 @@ fun AppNavHost(
         }
 
         composable<IdeaRegister> {
+            val viewModel: IdeaRegisterViewModel = hiltViewModel()
             IdeaRegisterScreen(
+                viewModel = viewModel,
+                onSuccess = { ideaId ->
+                    // 등록 성공 후 홈으로 이동
+                    navController.navigate(Home) {
+                        popUpTo(Home) { inclusive = false }
+                        launchSingleTop = true
+                    }
+                },
+                showMessage = { message ->
+                    // TODO: 토스트나 스낵바로 메시지 표시
+                    android.util.Log.d("IdeaRegister", message)
+                },
                 isRegisterEnabled = { enabled ->
+                    // 사용되지 않는 파라미터 (deprecated)
+                },
+                onRegisterEnabledChanged = { enabled ->
                     onRegisterStateChanged(enabled)
+                },
+                provideRegisterAction = { action ->
+                    onRegisterClickChanged(action ?: {})
                 }
             )
-            // 등록 콜백을 TopBar에 연결
-            onRegisterClickChanged {
-                // 등록 로직 (API 호출 등)
-                // TODO: 실제 등록 처리
-
-                // 홈으로 이동
-                navController.navigate(Home) {
-                    popUpTo(Home) { inclusive = false }
-                    launchSingleTop = true
-                }
-            }
         }
 
         composable<IdeaDetail> {

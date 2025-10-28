@@ -36,6 +36,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,11 +58,18 @@ import com.crayon.wisl.ui.theme.Gray_01
 import com.crayon.wisl.ui.theme.Light_Gray
 import com.crayon.wisl.ui.theme.Main_Navy
 import com.crayon.wisl.ui.theme.White
+import com.crayon.wisl.viewmodel.IdeaRegisterState
+import com.crayon.wisl.viewmodel.IdeaRegisterViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun IdeaRegisterScreen(
-    isRegisterEnabled: (Boolean) -> Unit  // 등록 가능 여부를 전달
+    viewModel: IdeaRegisterViewModel,
+    onSuccess: (ideaId: Int) -> Unit,            // ⬅️ 등록 성공 후 이동/토스트 등
+    showMessage: (String) -> Unit,               // ⬅️ 에러/안내 노출
+    isRegisterEnabled: (Boolean) -> Unit,  // 등록 가능 여부를 전달
+    onRegisterEnabledChanged: (Boolean) -> Unit,
+    provideRegisterAction: ((() -> Unit)?) -> Unit
 ) {
     var title by remember { mutableStateOf("") }
     var content by remember { mutableStateOf("") }
@@ -81,8 +90,44 @@ fun IdeaRegisterScreen(
         }
     }
 
-    // 상태 전달
-    isRegisterEnabled(isFormValid)
+    // 등록 상태 감시
+    val uiState by viewModel.state.collectAsState()
+
+    // 등록 액션 정의
+    val onClickRegister: () -> Unit = {
+        if (isFormValid) {
+            val uris = selectedImage?.let { listOf(it) } ?: emptyList()
+            viewModel.registerIdea(title.trim(), content.trim(), selectedCategory, uris)
+        } else {
+            showMessage("필수 항목을 입력해 주세요.")
+        }
+    }
+
+    // 상태 변경 시 등록 가능 여부 전달 & 등록 액션 제공
+    LaunchedEffect(isFormValid) {
+        onRegisterEnabledChanged(isFormValid)
+        provideRegisterAction(if (isFormValid) onClickRegister else null)
+    }
+
+    // 이미지/입력값 변경 시에도 등록 액션 업데이트
+    LaunchedEffect(title, content, selectedCategory, selectedImage) {
+        provideRegisterAction(if (isFormValid) onClickRegister else null)
+    }
+
+    // ViewModel 상태 감시
+    LaunchedEffect(uiState) {
+        when (val s = uiState) {
+            is IdeaRegisterState.Success -> {
+                showMessage("등록되었습니다.")
+                onSuccess(s.ideaId)
+                viewModel.reset()
+            }
+            is IdeaRegisterState.Error -> {
+                showMessage(s.message)
+            }
+            else -> Unit
+        }
+    }
 
     Column(
         modifier = Modifier

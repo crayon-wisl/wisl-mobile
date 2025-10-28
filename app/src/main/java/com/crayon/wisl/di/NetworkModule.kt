@@ -4,6 +4,7 @@ import com.crayon.wisl.BuildConfig
 import com.crayon.wisl.api.AlarmApi
 import com.crayon.wisl.api.AuthApi
 import com.crayon.wisl.api.ChatApi
+import com.crayon.wisl.api.IdeaApi
 import com.crayon.wisl.api.PlanApi
 import com.crayon.wisl.api.PlanningApi
 import com.crayon.wisl.api.ProposalApi
@@ -28,7 +29,7 @@ import kotlin.jvm.java
 @InstallIn(SingletonComponent::class)
 object NetworkModule {
 
-    private const val BASE_URL = "https://your-backend-server.com/" // TODO: 실제 서버 URL로 변경
+    private const val BASE_URL = "http://prod-gateway-85395-112047478-b7d341225bc4.kr.lb.naverncp.com" // TODO: 실제 서버 URL로 변경
 
     @Provides
     @Singleton
@@ -121,5 +122,11 @@ object NetworkModule {
     @Singleton
     fun provideUserApi(retrofit: Retrofit): UserApi {
         return retrofit.create(UserApi::class.java)
+    }
+
+    @Provides
+    @Singleton
+    fun provideIdeaApi(retrofit: Retrofit): IdeaApi {
+        return retrofit.create(IdeaApi::class.java)
     }
 }
