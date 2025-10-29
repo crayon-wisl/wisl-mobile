@@ -47,6 +47,7 @@ import com.crayon.wisl.viewmodel.EmailCheckState
 import com.crayon.wisl.viewmodel.NicknameCheckState
 import com.crayon.wisl.viewmodel.SignUpState
 import com.crayon.wisl.viewmodel.SignUpViewModel
+import com.crayon.wisl.viewmodel.VerificationState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
@@ -81,6 +82,9 @@ fun SignUpScreen(
     var nicknameCheckInProgress by remember { mutableStateOf(false) }
 
     val emailCheckState by viewModel.emailCheckState.collectAsState()
+    val verificationState by viewModel.verificationState.collectAsState()
+    val nicknameCheckState by viewModel.nicknameCheckState.collectAsState()
+    val signUpState by viewModel.signUpState.collectAsState()
 
     var selectedGender by remember { mutableStateOf<String?>(null) }
     var showAgeButtons by remember { mutableStateOf(false) }
@@ -88,19 +92,6 @@ fun SignUpScreen(
     var showSignupButton by remember { mutableStateOf(false) }
 
     val ageGroups = listOf("20대", "30대", "40대", "50대", "60대")
-
-    // 이메일 형식
-    fun isEmailFormatValid(target: String) =
-        target.matches(Regex("[a-zA-Z0-9._-]+@[a-z]+\\.+[a-z]+"))
-
-    // 닉네임 형식
-    fun isNicknameFormatValid(target: String) =
-        target.length in 2..10 && target.matches(Regex("[가-힣a-zA-Z0-9]+"))
-
-    val isPasswordValid = remember(password) { password.length >= 8 }
-    val isPasswordConfirmValid = remember(password, passwordConfirm) {
-        passwordConfirm.isNotEmpty() && password == passwordConfirm
-    }
 
     val shakeOffset = remember { Animatable(0f) }
     val coroutineScope = rememberCoroutineScope()
@@ -117,15 +108,20 @@ fun SignUpScreen(
         backgroundColor = Main_Navy.copy(alpha = 0.4f)
     )
 
-    val nicknameCheckState by viewModel.nicknameCheckState.collectAsState()
+    // 이메일 형식
+    fun isEmailFormatValid(target: String) =
+        target.matches(Regex("^[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$"))
 
-    val signUpState by viewModel.signUpState.collectAsState()
+    // 닉네임 형식
+    fun isNicknameFormatValid(target: String) =
+        target.matches(Regex("^[가-힣a-zA-Z0-9]{2,10}$"))
 
-    // === Fake 설정 ===
-    val useFakeChecks = true // 더미 스위치
-    val DUMMY_PASS_EMAIL = "a@test.com" // 더미 이메일
-    val DUMMY_PASS_NICKNAME = "test" // 더미 닉네임 추가
+    val isPasswordValid = remember(password) { password.length >= 8 }
+    val isPasswordConfirmValid = remember(password, passwordConfirm) {
+        passwordConfirm.isNotEmpty() && password == passwordConfirm
+    }
 
+    // 회원가입 상태 반응
     LaunchedEffect(signUpState) {
         when (signUpState) {
             is SignUpState.Success -> {
@@ -135,13 +131,34 @@ fun SignUpScreen(
             is SignUpState.Error -> {
                 val error = (signUpState as SignUpState.Error).message
                 Log.e("SignUpScreen", "회원가입 실패: $error")
-                // TODO: 에러 토스트 메시지 표시
             }
             else -> {}
         }
     }
 
-    // ---------- 이메일 디바운스 + 더미 패스 ----------
+    // 인증번호 검증 상태 반응
+    LaunchedEffect(verificationState) {
+        when (verificationState) {
+            VerificationState.Verified -> {
+                showVerificationError = false
+                currentStep = 2
+                viewModel.resetVerificationState()
+            }
+            VerificationState.VerifyError -> {
+                showVerificationError = true
+                coroutineScope.launch {
+                    shakeOffset.animateTo(15f, tween(50))
+                    shakeOffset.animateTo(-15f, tween(50))
+                    shakeOffset.animateTo(10f, tween(50))
+                    shakeOffset.animateTo(-10f, tween(50))
+                    shakeOffset.animateTo(0f, tween(50))
+                }
+            }
+            else -> {}
+        }
+    }
+
+    // 이메일 디바운스 체크
     LaunchedEffect(Unit) {
         snapshotFlow { email.trim() }
             .debounce(500)
@@ -149,7 +166,6 @@ fun SignUpScreen(
             .collectLatest { typed ->
                 if (currentStep != 1) return@collectLatest
 
-                // 공백 → 초기화
                 if (typed.isBlank()) {
                     showEmailError = false
                     showRequestButton = false
@@ -158,33 +174,21 @@ fun SignUpScreen(
                     return@collectLatest
                 }
 
-                // 형식 선검사 (로컬)
                 if (!isEmailFormatValid(typed)) {
                     showEmailError = true
                     showRequestButton = false
                     showVerificationField = false
                     viewModel.resetEmailCheck()
-                    // 흔들림
-                    shakeOffset.animateTo(15f, tween(50))
-                    shakeOffset.animateTo(-15f, tween(50))
-                    shakeOffset.animateTo(10f, tween(50))
-                    shakeOffset.animateTo(-10f, tween(50))
-                    shakeOffset.animateTo(0f, tween(50))
+                    coroutineScope.launch {
+                        shakeOffset.animateTo(15f, tween(50))
+                        shakeOffset.animateTo(-15f, tween(50))
+                        shakeOffset.animateTo(10f, tween(50))
+                        shakeOffset.animateTo(-10f, tween(50))
+                        shakeOffset.animateTo(0f, tween(50))
+                    }
                     return@collectLatest
                 }
 
-                // 더미 이메일이면 즉시 "성공 통과" 상태로 전이
-                if (useFakeChecks && typed.equals(DUMMY_PASS_EMAIL, ignoreCase = true)) {
-                    showEmailError = false
-                    showRequestButton = true
-                    showVerificationField = true
-                    keyboardController?.hide()
-                    focusManager.clearFocus()
-                    viewModel.resetEmailCheck() // 뷰모델 상태는 Idle로 정리
-                    return@collectLatest
-                }
-
-                // 더미가 아니면 원래대로 API 연동
                 viewModel.checkEmail(typed)
             }
     }
@@ -216,30 +220,32 @@ fun SignUpScreen(
         }
     }
 
-    // 이메일 상태 반응 (서버로 갔을 때)
+    // 이메일 상태 반응
     LaunchedEffect(emailCheckState) {
         when (emailCheckState) {
             EmailCheckState.Invalid -> {
                 showEmailError = true
-                shakeOffset.animateTo(15f, tween(50))
-                shakeOffset.animateTo(-15f, tween(50))
-                shakeOffset.animateTo(10f, tween(50))
-                shakeOffset.animateTo(-10f, tween(50))
-                shakeOffset.animateTo(0f, tween(50))
+                coroutineScope.launch {
+                    shakeOffset.animateTo(15f, tween(50))
+                    shakeOffset.animateTo(-15f, tween(50))
+                    shakeOffset.animateTo(10f, tween(50))
+                    shakeOffset.animateTo(-10f, tween(50))
+                    shakeOffset.animateTo(0f, tween(50))
+                }
             }
             EmailCheckState.Unavailable, EmailCheckState.Error -> {
                 showEmailError = true
-                shakeOffset.animateTo(15f, tween(50))
-                shakeOffset.animateTo(-15f, tween(50))
-                shakeOffset.animateTo(10f, tween(50))
-                shakeOffset.animateTo(-10f, tween(50))
-                shakeOffset.animateTo(0f, tween(50))
+                coroutineScope.launch {
+                    shakeOffset.animateTo(15f, tween(50))
+                    shakeOffset.animateTo(-15f, tween(50))
+                    shakeOffset.animateTo(10f, tween(50))
+                    shakeOffset.animateTo(-10f, tween(50))
+                    shakeOffset.animateTo(0f, tween(50))
+                }
             }
             EmailCheckState.Available -> {
-                // 서버가 Available 주면 정상 플로우
                 showEmailError = false
                 showRequestButton = true
-                showVerificationField = true
                 keyboardController?.hide()
                 focusManager.clearFocus()
             }
@@ -247,18 +253,20 @@ fun SignUpScreen(
         }
     }
 
-    // 비밀번호 단계들 (기존 로직 그대로)
+    // 비밀번호 검증
     LaunchedEffect(password) {
         if (!showPasswordField) return@LaunchedEffect
         delay(500)
         if (password.isNotEmpty() && !isPasswordValid) {
             showPasswordError = true
             showPasswordConfirmField = false
-            shakeOffset.animateTo(15f, tween(50))
-            shakeOffset.animateTo(-15f, tween(50))
-            shakeOffset.animateTo(10f, tween(50))
-            shakeOffset.animateTo(-10f, tween(50))
-            shakeOffset.animateTo(0f, tween(50))
+            coroutineScope.launch {
+                shakeOffset.animateTo(15f, tween(50))
+                shakeOffset.animateTo(-15f, tween(50))
+                shakeOffset.animateTo(10f, tween(50))
+                shakeOffset.animateTo(-10f, tween(50))
+                shakeOffset.animateTo(0f, tween(50))
+            }
         } else if (password.isNotEmpty() && isPasswordValid) {
             showPasswordError = false
             showPasswordConfirmField = true
@@ -267,16 +275,20 @@ fun SignUpScreen(
             showPasswordConfirmField = false
         }
     }
+
+    // 비밀번호 확인 검증
     LaunchedEffect(passwordConfirm, password) {
         if (!showPasswordConfirmField || passwordConfirm.isEmpty()) return@LaunchedEffect
         delay(500)
         if (!isPasswordConfirmValid) {
             showPasswordConfirmError = true
-            shakeOffset.animateTo(15f, tween(50))
-            shakeOffset.animateTo(-15f, tween(50))
-            shakeOffset.animateTo(10f, tween(50))
-            shakeOffset.animateTo(-10f, tween(50))
-            shakeOffset.animateTo(0f, tween(50))
+            coroutineScope.launch {
+                shakeOffset.animateTo(15f, tween(50))
+                shakeOffset.animateTo(-15f, tween(50))
+                shakeOffset.animateTo(10f, tween(50))
+                shakeOffset.animateTo(-10f, tween(50))
+                shakeOffset.animateTo(0f, tween(50))
+            }
         } else {
             showPasswordConfirmError = false
         }
@@ -288,30 +300,35 @@ fun SignUpScreen(
             focusManager.clearFocus()
         }
     }
+
     LaunchedEffect(showVerificationField) {
         if (showVerificationField) {
             delay(100)
             verificationFocusRequester.requestFocus()
         }
     }
+
     LaunchedEffect(currentStep) {
         if (currentStep == 2) {
             delay(100)
             nicknameFocusRequester.requestFocus()
         }
     }
+
     LaunchedEffect(showPasswordField) {
         if (showPasswordField) {
             delay(100)
             passwordFocusRequester.requestFocus()
         }
     }
+
     LaunchedEffect(showPasswordConfirmField) {
         if (showPasswordConfirmField) {
             delay(100)
             passwordConfirmFocusRequester.requestFocus()
         }
     }
+
     LaunchedEffect(isPasswordConfirmValid, showPasswordConfirmField) {
         if (showPasswordConfirmField && isPasswordConfirmValid) {
             delay(300)
@@ -351,7 +368,8 @@ fun SignUpScreen(
                                         if (showEmailError ||
                                             emailCheckState == EmailCheckState.Invalid ||
                                             emailCheckState == EmailCheckState.Unavailable ||
-                                            emailCheckState == EmailCheckState.Error) Red else Main_Navy,
+                                            emailCheckState == EmailCheckState.Error
+                                        ) Red else Main_Navy,
                                         RoundedCornerShape(14.dp)
                                     )
                                     .padding(horizontal = 16.dp, vertical = 6.dp)
@@ -369,7 +387,8 @@ fun SignUpScreen(
                                         color = if (showEmailError ||
                                             emailCheckState == EmailCheckState.Invalid ||
                                             emailCheckState == EmailCheckState.Unavailable ||
-                                            emailCheckState == EmailCheckState.Error) Red else Gray_01,
+                                            emailCheckState == EmailCheckState.Error
+                                        ) Red else Gray_01,
                                         fontWeight = FontWeight.Medium,
                                         fontSize = 13.sp
                                     )
@@ -397,7 +416,10 @@ fun SignUpScreen(
                                         .fillMaxWidth()
                                         .background(Main_Navy, RoundedCornerShape(14.dp))
                                         .clickable(
-                                            onClick = { showVerificationField = true },
+                                            onClick = {
+                                                viewModel.sendVerificationCode(email.trim())
+                                                showVerificationField = true
+                                            },
                                             indication = null,
                                             interactionSource = remember { MutableInteractionSource() }
                                         )
@@ -405,7 +427,12 @@ fun SignUpScreen(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
-                                        text = "인증번호 요청",
+                                        text = when (verificationState) {
+                                            VerificationState.Sending -> "발송 중..."
+                                            VerificationState.Sent -> "인증번호 발송됨"
+                                            VerificationState.SendError -> "발송 실패"
+                                            else -> "인증번호 요청"
+                                        },
                                         fontSize = 16.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = White
@@ -449,7 +476,7 @@ fun SignUpScreen(
                                                 Text(
                                                     text = when {
                                                         showVerificationError -> "인증번호가 일치하지 않습니다."
-                                                        showNextButton -> "인증번호"
+                                                        verificationState == VerificationState.Verified -> "인증번호"
                                                         else -> "인증번호를 입력해주세요"
                                                     },
                                                     color = if (showVerificationError) Red else Gray_01,
@@ -458,7 +485,10 @@ fun SignUpScreen(
                                                 )
                                                 BasicTextField(
                                                     value = verificationCode,
-                                                    onValueChange = { verificationCode = it },
+                                                    onValueChange = {
+                                                        verificationCode = it
+                                                        showVerificationError = false
+                                                    },
                                                     textStyle = TextStyle(
                                                         color = Main_Navy,
                                                         fontSize = 18.sp
@@ -466,32 +496,27 @@ fun SignUpScreen(
                                                     modifier = Modifier
                                                         .fillMaxWidth()
                                                         .focusRequester(verificationFocusRequester),
-                                                    enabled = !showNextButton,
+                                                    enabled = verificationState != VerificationState.Verified,
                                                     cursorBrush = SolidColor(Main_Navy)
                                                 )
                                             }
                                             Spacer(Modifier.width(8.dp))
-                                            if (!showNextButton) {
+                                            if (verificationState != VerificationState.Verified) {
                                                 Box(
                                                     modifier = Modifier
                                                         .width(60.dp)
                                                         .height(40.dp)
-                                                        .background(Main_Navy, RoundedCornerShape(6.dp))
+                                                        .background(
+                                                            Main_Navy,
+                                                            RoundedCornerShape(6.dp)
+                                                        )
                                                         .clickable(
+                                                            enabled = verificationState != VerificationState.Verifying,
                                                             onClick = {
-                                                                if (verificationCode == "12345") {
-                                                                    showVerificationError = false
-                                                                    currentStep = 2
-                                                                } else {
-                                                                    showVerificationError = true
-                                                                    coroutineScope.launch {
-                                                                        shakeOffset.animateTo(15f, tween(50))
-                                                                        shakeOffset.animateTo(-15f, tween(50))
-                                                                        shakeOffset.animateTo(10f, tween(50))
-                                                                        shakeOffset.animateTo(-10f, tween(50))
-                                                                        shakeOffset.animateTo(0f, tween(50))
-                                                                    }
-                                                                }
+                                                                viewModel.verifyCode(
+                                                                    email.trim(),
+                                                                    verificationCode.trim()
+                                                                )
                                                             },
                                                             indication = null,
                                                             interactionSource = remember { MutableInteractionSource() }
@@ -499,7 +524,7 @@ fun SignUpScreen(
                                                     contentAlignment = Alignment.Center
                                                 ) {
                                                     Text(
-                                                        text = "확인",
+                                                        text = if (verificationState == VerificationState.Verifying) "확인중" else "확인",
                                                         fontSize = 16.sp,
                                                         fontWeight = FontWeight.Medium,
                                                         color = White
@@ -511,7 +536,7 @@ fun SignUpScreen(
                                 }
 
                                 Spacer(Modifier.height(8.dp))
-                                if (!showNextButton) {
+                                if (verificationState != VerificationState.Verified) {
                                     Box(
                                         modifier = Modifier
                                             .width(112.dp)
@@ -519,9 +544,11 @@ fun SignUpScreen(
                                             .align(Alignment.End)
                                             .background(Main_Navy, RoundedCornerShape(8.dp))
                                             .clickable(
+                                                enabled = verificationState != VerificationState.Sending,
                                                 onClick = {
                                                     verificationCode = ""
                                                     showVerificationError = false
+                                                    viewModel.sendVerificationCode(email.trim())
                                                 },
                                                 indication = null,
                                                 interactionSource = remember { MutableInteractionSource() }
@@ -529,7 +556,8 @@ fun SignUpScreen(
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
-                                            text = "인증번호 재요청",
+                                            text = if (verificationState == VerificationState.Sending)
+                                                "발송 중..." else "인증번호 재요청",
                                             fontSize = 14.sp,
                                             fontWeight = FontWeight.Medium,
                                             color = White
@@ -558,7 +586,8 @@ fun SignUpScreen(
                                         if (showNicknameError ||
                                             nicknameCheckState == NicknameCheckState.Invalid ||
                                             nicknameCheckState == NicknameCheckState.Unavailable ||
-                                            nicknameCheckState == NicknameCheckState.Error) Red else Main_Navy,
+                                            nicknameCheckState == NicknameCheckState.Error
+                                        ) Red else Main_Navy,
                                         RoundedCornerShape(14.dp)
                                     )
                                     .padding(horizontal = 16.dp, vertical = 6.dp)
@@ -576,7 +605,8 @@ fun SignUpScreen(
                                         color = if (showNicknameError ||
                                             nicknameCheckState == NicknameCheckState.Invalid ||
                                             nicknameCheckState == NicknameCheckState.Unavailable ||
-                                            nicknameCheckState == NicknameCheckState.Error) Red else Gray_01,
+                                            nicknameCheckState == NicknameCheckState.Error
+                                        ) Red else Gray_01,
                                         fontWeight = FontWeight.Medium,
                                         fontSize = 13.sp
                                     )
@@ -612,16 +642,6 @@ fun SignUpScreen(
                                         onClick = {
                                             val trimmed = nickname.trim()
 
-                                            // 더미 닉네임이면 즉시 통과
-                                            if (useFakeChecks && trimmed.equals(DUMMY_PASS_NICKNAME, ignoreCase = true)) {
-                                                showNicknameError = false
-                                                showPasswordField = true
-                                                keyboardController?.hide()
-                                                focusManager.clearFocus()
-                                                return@clickable
-                                            }
-
-                                            // 형식 체크 먼저 (로컬)
                                             if (!isNicknameFormatValid(trimmed)) {
                                                 showNicknameError = true
                                                 viewModel.resetNicknameCheck()
@@ -633,7 +653,6 @@ fun SignUpScreen(
                                                     shakeOffset.animateTo(0f, tween(50))
                                                 }
                                             } else {
-                                                // 형식 OK면 API 호출
                                                 showNicknameError = false
                                                 viewModel.checkNickname(trimmed)
                                             }
@@ -653,7 +672,6 @@ fun SignUpScreen(
                             }
                         }
 
-                        // 비밀번호 / 확인 / 성별 / 연령 / 회원가입 (기존 그대로)
                         AnimatedVisibility(
                             visible = showPasswordField,
                             enter = fadeIn() + expandVertically(),
@@ -693,7 +711,10 @@ fun SignUpScreen(
                                             BasicTextField(
                                                 value = password,
                                                 onValueChange = { password = it },
-                                                textStyle = TextStyle(color = Main_Navy, fontSize = 18.sp),
+                                                textStyle = TextStyle(
+                                                    color = Main_Navy,
+                                                    fontSize = 18.sp
+                                                ),
                                                 modifier = Modifier
                                                     .fillMaxWidth()
                                                     .focusRequester(passwordFocusRequester),
@@ -741,7 +762,10 @@ fun SignUpScreen(
                                             BasicTextField(
                                                 value = passwordConfirm,
                                                 onValueChange = { passwordConfirm = it },
-                                                textStyle = TextStyle(color = Main_Navy, fontSize = 18.sp),
+                                                textStyle = TextStyle(
+                                                    color = Main_Navy,
+                                                    fontSize = 18.sp
+                                                ),
                                                 modifier = Modifier
                                                     .fillMaxWidth()
                                                     .focusRequester(passwordConfirmFocusRequester),
@@ -840,7 +864,11 @@ fun SignUpScreen(
                                                     if (selectedAge == age) Main_Navy else White,
                                                     RoundedCornerShape(12.dp)
                                                 )
-                                                .border(1.5.dp, Main_Navy, RoundedCornerShape(12.dp))
+                                                .border(
+                                                    1.5.dp,
+                                                    Main_Navy,
+                                                    RoundedCornerShape(12.dp)
+                                                )
                                                 .clickable(
                                                     interactionSource = remember { MutableInteractionSource() },
                                                     indication = null
@@ -864,7 +892,6 @@ fun SignUpScreen(
                     }
                 }
 
-                // 회원가입 버튼 클릭 부분 수정
                 if (showSignupButton && selectedAge != null) {
                     Box(
                         modifier = Modifier
@@ -873,7 +900,6 @@ fun SignUpScreen(
                             .background(Main_Navy, RoundedCornerShape(14.dp))
                             .clickable(
                                 onClick = {
-                                    // 회원가입 API 호출
                                     viewModel.signUp(
                                         email = email.trim(),
                                         password = password,

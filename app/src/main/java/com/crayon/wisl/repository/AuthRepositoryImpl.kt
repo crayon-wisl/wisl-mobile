@@ -273,4 +273,50 @@ class AuthRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun sendVerificationCode(email: String): Result<Unit> {
+        Log.d(TAG, "인증번호 발송 시도 (email=$email)")
+
+        return try {
+            val response = authApiService.sendVerificationCode(mapOf("email" to email.trim()))
+            Log.d(TAG, "인증번호 발송 응답: code=${response.code()}, message=${response.message()}")
+
+            if (response.isSuccessful) {
+                Log.d(TAG, "인증번호 발송 성공 ✅")
+                Result.success(Unit)
+            } else {
+                Log.e(TAG, "인증번호 발송 실패 ❌ code=${response.code()}, message=${response.message()}")
+                Result.failure(Exception("인증번호 발송 실패: ${response.code()} - ${response.message()}"))
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "인증번호 발송 예외 발생: ${e.message}", e)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun verifyCode(email: String, code: String): Result<Boolean> {
+        Log.d(TAG, "인증번호 검증 시도 (email=$email, code=$code)")
+
+        return try {
+            val response = authApiService.verifyCode(
+                mapOf(
+                    "email" to email.trim(),
+                    "code" to code.trim()
+                )
+            )
+            Log.d(TAG, "인증번호 검증 응답: code=${response.code()}, message=${response.message()}")
+
+            if (response.isSuccessful && response.body() != null) {
+                val success = response.body()!!["success"] ?: false
+                Log.d(TAG, "인증번호 검증 결과 ✅ success=$success")
+                Result.success(success)
+            } else {
+                Log.e(TAG, "인증번호 검증 실패 ❌ code=${response.code()}, message=${response.message()}")
+                Result.failure(Exception("인증번호 검증 실패: ${response.code()} - ${response.message()}"))
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "인증번호 검증 예외 발생: ${e.message}", e)
+            Result.failure(e)
+        }
+    }
+
 }

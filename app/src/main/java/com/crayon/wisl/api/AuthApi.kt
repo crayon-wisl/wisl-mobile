@@ -63,4 +63,14 @@ interface AuthApi {
 
     @PUT("/users/fcm-token")
     suspend fun updateFcmToken(@Body request: FcmTokenRequest): Response<Unit>
+
+    @POST("/users/auth/email/send-code")
+    suspend fun sendVerificationCode(
+        @Body request: Map<String, String> // {"email": "user@example.com"}
+    ): Response<Unit>
+
+    @POST("/users/auth/email/verify-code")
+    suspend fun verifyCode(
+        @Body request: Map<String, String> // {"email": "user@example.com", "code": "12345"}
+    ): Response<Map<String, Boolean>> // {"success": true}
 }

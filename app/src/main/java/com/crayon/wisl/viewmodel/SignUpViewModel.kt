@@ -11,6 +11,16 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
+enum class VerificationState {
+    Idle,       // 초기 상태
+    Sending,    // 인증번호 발송 중
+    Sent,       // 인증번호 발송 완료
+    SendError,  // 인증번호 발송 실패
+    Verifying,  // 인증번호 검증 중
+    Verified,   // 인증번호 검증 성공
+    VerifyError // 인증번호 검증 실패
+}
+
 enum class EmailCheckState {
     Idle,         // 아직 입력 전
     Invalid,      // 형식 오류
@@ -49,6 +59,8 @@ class SignUpViewModel @Inject constructor(
 
     private var companyNameCheckJob: Job? = null
 
+    private val _verificationState = MutableStateFlow(VerificationState.Idle)
+    val verificationState: StateFlow<VerificationState> = _verificationState
 
     private val _emailCheckState = MutableStateFlow(EmailCheckState.Idle)
     val emailCheckState: StateFlow<EmailCheckState> = _emailCheckState
@@ -66,6 +78,59 @@ class SignUpViewModel @Inject constructor(
 
     private val _signUpState = MutableStateFlow<SignUpState>(SignUpState.Idle)
     val signUpState: StateFlow<SignUpState> = _signUpState
+
+    fun sendVerificationCode(email: String) {
+        viewModelScope.launch {
+            _verificationState.value = VerificationState.Sending
+
+            val result = authRepository.sendVerificationCode(email)
+
+            _verificationState.value = result.fold(
+                onSuccess = { VerificationState.Sent },
+                onFailure = { VerificationState.SendError }
+            )
+        }
+    }
+
+    fun verifyCode(email: String, code: String) {
+        viewModelScope.launch {
+            _verificationState.value = VerificationState.Verifying
+
+            val result = authRepository.verifyCode(email, code)
+
+            _verificationState.value = result.fold(
+                onSuccess = { isValid ->
+                    if (isValid) VerificationState.Verified else VerificationState.VerifyError
+                },
+                onFailure = { VerificationState.VerifyError }
+            )
+        }
+    }
+
+    fun checkNickname(nickname: String) {
+        // 수정된 검사
+        if (nickname.isBlank() || !nicknameRegex.matches(nickname)) {
+            nicknameCheckJob?.cancel()
+            _nicknameCheckState.value = NicknameCheckState.Invalid
+            return
+        }
+
+        nicknameCheckJob?.cancel()
+        nicknameCheckJob = viewModelScope.launch {
+            _nicknameCheckState.value = NicknameCheckState.Loading
+            val result = authRepository.checkNicknameAvailable(nickname)
+            _nicknameCheckState.value = result.fold(
+                onSuccess = { available ->
+                    if (available) NicknameCheckState.Available else NicknameCheckState.Unavailable
+                },
+                onFailure = { NicknameCheckState.Error }
+            )
+        }
+    }
+
+    fun resetVerificationState() {
+        _verificationState.value = VerificationState.Idle
+    }
 
     fun resetCompanyNameCheck() {
         companyNameCheckJob?.cancel()
@@ -124,26 +189,6 @@ class SignUpViewModel @Inject constructor(
     fun resetNicknameCheck() {
         nicknameCheckJob?.cancel()
         _nicknameCheckState.value = NicknameCheckState.Idle
-    }
-
-    fun checkNickname(nickname: String) {
-        if (nickname.isBlank() || !nicknameRegex.matches(nickname)) {
-            nicknameCheckJob?.cancel()
-            _nicknameCheckState.value = NicknameCheckState.Invalid
-            return
-        }
-
-        nicknameCheckJob?.cancel()
-        nicknameCheckJob = viewModelScope.launch {
-            _nicknameCheckState.value = NicknameCheckState.Loading
-            val result = authRepository.checkNicknameAvailable(nickname)
-            _nicknameCheckState.value = result.fold(
-                onSuccess = { available ->
-                    if (available) NicknameCheckState.Available else NicknameCheckState.Unavailable
-                },
-                onFailure = { NicknameCheckState.Error }
-            )
-        }
     }
 
     fun signUp(

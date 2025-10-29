@@ -12,6 +12,8 @@ interface AuthRepository {
     suspend fun checkEmailAvailable(email: String): Result<Boolean>
 
     suspend fun checkNicknameAvailable(nickname: String): Result<Boolean>
+    suspend fun sendVerificationCode(email: String): Result<Unit>
+    suspend fun verifyCode(email: String, code: String): Result<Boolean>
 
     suspend fun signUpUser(
         email: String,

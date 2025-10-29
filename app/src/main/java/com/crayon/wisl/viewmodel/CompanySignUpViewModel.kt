@@ -26,9 +26,12 @@ class CompanySignUpViewModel @Inject constructor(
     private val _emailCheckState = MutableStateFlow(EmailCheckState.Idle)
     val emailCheckState: StateFlow<EmailCheckState> = _emailCheckState
 
-    private val emailRegex = Regex("[a-zA-Z0-9._-]+@[a-z]+\\.+[a-z]+")
+    private val emailRegex = Regex("^[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$")
 
     private var emailCheckJob: Job? = null
+
+    private val _verificationState = MutableStateFlow(VerificationState.Idle)
+    val verificationState: StateFlow<VerificationState> = _verificationState
 
     private val _signUpState = MutableStateFlow<CompanySignUpState>(CompanySignUpState.Idle)
     val signUpState: StateFlow<CompanySignUpState> = _signUpState
@@ -58,6 +61,38 @@ class CompanySignUpViewModel @Inject constructor(
         }
     }
 
+    fun sendVerificationCode(email: String) {
+        viewModelScope.launch {
+            _verificationState.value = VerificationState.Sending
+
+            val result = authRepository.sendVerificationCode(email)
+
+            _verificationState.value = result.fold(
+                onSuccess = { VerificationState.Sent },
+                onFailure = { VerificationState.SendError }
+            )
+        }
+    }
+
+    fun verifyCode(email: String, code: String) {
+        viewModelScope.launch {
+            _verificationState.value = VerificationState.Verifying
+
+            val result = authRepository.verifyCode(email, code)
+
+            _verificationState.value = result.fold(
+                onSuccess = { isValid ->
+                    if (isValid) VerificationState.Verified else VerificationState.VerifyError
+                },
+                onFailure = { VerificationState.VerifyError }
+            )
+        }
+    }
+
+    fun resetVerificationState() {
+        _verificationState.value = VerificationState.Idle
+    }
+
     fun signUp(
         email: String,
         password: String,
@@ -84,5 +119,4 @@ class CompanySignUpViewModel @Inject constructor(
     fun resetSignUpState() {
         _signUpState.value = CompanySignUpState.Idle
     }
-
 }
