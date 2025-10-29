@@ -3,6 +3,8 @@ package com.crayon.wisl.repository
 
 import com.crayon.wisl.api.SortType
 import com.crayon.wisl.api.PlanningApi
+import com.crayon.wisl.data.request.CommentRegisterRequest
+import com.crayon.wisl.data.request.PasswordCheckRequest
 import com.crayon.wisl.data.response.Category
 import com.crayon.wisl.data.response.PlanningDetailResponse
 import com.crayon.wisl.data.response.PlanningRegisterResponse
@@ -61,4 +63,43 @@ class PlanningRepositoryImpl @Inject constructor(
             pdf = pdf
         )
     }
+
+    override suspend fun toggleLike(planningId: Long) = api.toggleLike(planningId)
+
+    override suspend fun getComments(planningId: Long) = api.getComments(planningId)
+
+    override suspend fun postComment(planningId: Long, body: CommentRegisterRequest) =
+        api.postComment(planningId, body)
+
+    override suspend fun updateComment(commentId: Long, newText: String) =
+        api.updateComment(commentId, newText)
+
+    override suspend fun deleteComment(commentId: Long) =
+        api.deleteComment(commentId)
+
+    override suspend fun checkCommentPassword(commentId: Long, password: String) =
+        api.checkCommentPassword(commentId, PasswordCheckRequest(password))
+
+    override suspend fun getProposals(planningId: Long) = api.getProposalsByPlanning(planningId)
+
+    override suspend fun registerProposal(planningId: Long, title: String, pdf: MultipartBody.Part) =
+        api.registerProposal(planningId, title = title.asPart(), pdf = pdf)
+
+    override suspend fun updatePlanning(
+        planningId: Long,
+        title: String,
+        content: String,
+        category: Category,
+        pdf: MultipartBody.Part?
+    ) = api.updatePlanning(
+        planningId,
+        title = title.asPart(),
+        content = content.asPart(),
+        category = category.name.asPart(),
+        pdf = pdf
+    )
+
+    override suspend fun deletePlanning(planningId: Long) = api.deletePlanning(planningId)
+
+    override suspend fun markMatched(planningId: Long) = api.markPlanningMatched(planningId)
 }
