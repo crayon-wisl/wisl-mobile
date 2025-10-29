@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -33,6 +34,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
@@ -130,6 +132,7 @@ fun FundingRegisterScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(White)
+            .imePadding()
             .verticalScroll(scrollState)
             .padding(horizontal = 20.dp)
             .padding(bottom = 24.dp)
@@ -623,29 +626,44 @@ fun FundingRegisterScreen(
         Spacer(Modifier.height(80.dp))
     }
 
+    // 🔥 오늘 날짜
+    val today = LocalDate.now()
+
     // DatePicker 다이얼로그들
+    // 🔥 시작일: 오늘 이후만 선택 가능
     if (showStartDatePicker) {
         DatePickerDialog(
             onDateSelected = { startDate = it },
-            onDismiss = { showStartDatePicker = false }
+            onDismiss = { showStartDatePicker = false },
+            minDate = today  // 오늘 이후만
         )
     }
+
+    // 🔥 종료일: 시작일 + 3개월까지만 선택 가능
     if (showEndDatePicker) {
         DatePickerDialog(
             onDateSelected = { endDate = it },
-            onDismiss = { showEndDatePicker = false }
+            onDismiss = { showEndDatePicker = false },
+            minDate = startDate ?: today,  // 시작일 이후부터
+            maxDate = (startDate ?: today).plusMonths(3)  // 최대 3개월
         )
     }
+
+    // 🔥 결제일: 오늘 이후만 선택 가능
     if (showPaymentDatePicker) {
         DatePickerDialog(
             onDateSelected = { paymentDate = it },
-            onDismiss = { showPaymentDatePicker = false }
+            onDismiss = { showPaymentDatePicker = false },
+            minDate = today  // 오늘 이후만
         )
     }
+
+    // 🔥 예상 발송 시작일: 오늘 이후만 선택 가능
     if (showShippingDatePicker) {
         DatePickerDialog(
             onDateSelected = { shippingDate = it },
-            onDismiss = { showShippingDatePicker = false }
+            onDismiss = { showShippingDatePicker = false },
+            minDate = today  // 오늘 이후만
         )
     }
 }
@@ -787,32 +805,104 @@ fun DatePickerField(
 @Composable
 fun DatePickerDialog(
     onDateSelected: (LocalDate) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    minDate: LocalDate? = null,  // 🔥 최소 날짜
+    maxDate: LocalDate? = null   // 🔥 최대 날짜
 ) {
-    val datePickerState = rememberDatePickerState()
+    val datePickerState = rememberDatePickerState(
+        // 🔥 선택 가능한 날짜 범위 설정
+        selectableDates = object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long): Boolean {
+                val date = java.time.Instant.ofEpochMilli(utcTimeMillis)
+                    .atZone(java.time.ZoneId.systemDefault())
+                    .toLocalDate()
+
+                val isAfterMin = minDate?.let { date >= it } ?: true
+                val isBeforeMax = maxDate?.let { date <= it } ?: true
+
+                return isAfterMin && isBeforeMax
+            }
+        }
+    )
 
     androidx.compose.material3.DatePickerDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
-            TextButton(onClick = {
-                datePickerState.selectedDateMillis?.let { millis ->
-                    val date = java.time.Instant.ofEpochMilli(millis)
-                        .atZone(java.time.ZoneId.systemDefault())
-                        .toLocalDate()
-                    onDateSelected(date)
-                }
-                onDismiss()
-            }) {
-                Text("확인")
+            TextButton(
+                onClick = {
+                    datePickerState.selectedDateMillis?.let { millis ->
+                        val date = java.time.Instant.ofEpochMilli(millis)
+                            .atZone(java.time.ZoneId.systemDefault())
+                            .toLocalDate()
+                        onDateSelected(date)
+                    }
+                    onDismiss()
+                },
+                colors = ButtonDefaults.textButtonColors(
+                    contentColor = Main_Navy
+                )
+            ) {
+                Text(
+                    "확인",
+                    fontWeight = FontWeight.Bold
+                )
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                onClick = onDismiss,
+                colors = ButtonDefaults.textButtonColors(
+                    contentColor = Gray_01
+                )
+            ) {
                 Text("취소")
             }
-        }
+        },
+        shape = RoundedCornerShape(16.dp),
+        colors = DatePickerDefaults.colors(
+            containerColor = White
+        )
     ) {
-        DatePicker(state = datePickerState)
+        DatePicker(
+            state = datePickerState,
+            colors = DatePickerDefaults.colors(
+                // 배경색
+                containerColor = White,
+
+                // 선택된 날짜 색상
+                selectedDayContainerColor = Main_Navy,
+                selectedDayContentColor = White,
+
+                // 오늘 날짜
+                todayDateBorderColor = Main_Navy,
+                todayContentColor = Main_Navy,
+
+                // 일반 날짜
+                dayContentColor = Black,
+
+                // 헤더 (년/월 선택 부분)
+                headlineContentColor = Black,
+                weekdayContentColor = Gray_01,
+
+                // 연도 선택 화면
+                yearContentColor = Black,
+                currentYearContentColor = Main_Navy,
+                selectedYearContentColor = White,
+                selectedYearContainerColor = Main_Navy,
+
+                // 네비게이션 화살표
+                navigationContentColor = Main_Navy,
+
+                // 비활성화된 날짜
+                disabledDayContentColor = Light_Gray_03,
+
+                // Divider
+                dividerColor = Main_Navy.copy(alpha = 0.2f)
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(White, RoundedCornerShape(16.dp))
+        )
     }
 }
 
@@ -830,99 +920,148 @@ fun RewardItemCard(
             .padding(16.dp)
     ) {
         // 금액
-        TextField(
-            value = reward.amount,
-            onValueChange = {
-                if (it.isEmpty() || it.all { char -> char.isDigit() }) {
-                    onRewardChange(reward.copy(amount = it))
-                }
-            },
-            modifier = Modifier.fillMaxWidth(),
-            placeholder = {
-                Text(
-                    "금액을 입력하세요.",
-                    color = Gray_01,
-                    fontSize = 14.sp
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 44.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .align(Alignment.CenterStart),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                BasicTextField(
+                    value = reward.amount,
+                    onValueChange = { input ->
+                        // 콤마 제거하고 숫자만 추출
+                        val raw = input.replace(",", "")
+
+                        when {
+                            raw.isEmpty() -> {
+                                onRewardChange(reward.copy(amount = ""))
+                            }
+                            raw.all { it.isDigit() } && !raw.startsWith("0") -> {
+                                // 숫자만 있고 0으로 시작하지 않으면 저장
+                                onRewardChange(reward.copy(amount = raw))
+                            }
+                            // 그 외의 경우는 무시 (기존 값 유지)
+                        }
+                    },
+                    modifier = Modifier.weight(1f),
+                    textStyle = LocalTextStyle.current.copy(
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Black
+                    ),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Number
+                    ),
+                    decorationBox = { innerTextField ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Box() {
+                                if (reward.amount.isEmpty()) {
+                                    Text(
+                                        text = "금액을 입력하세요.",
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Gray_01,
+                                        fontSize = 14.sp
+                                    )
+                                } else {
+                                    // 천 단위 콤마 포맷팅된 텍스트 표시
+                                    Text(
+                                        text = formatNumber(reward.amount),
+                                        fontSize = 14.sp,
+                                        color = Black
+                                    )
+                                }
+                                // 실제 입력 필드는 투명하게 (커서만 보임)
+                                Box(modifier = Modifier.alpha(0f)) {
+                                    innerTextField()
+                                }
+                            }
+
+                            // "원" 표시
+                            if (reward.amount.isNotEmpty()) {
+                                Text(
+                                    text = "원",
+                                    fontSize = 14.sp,
+                                    color = Black,
+                                    modifier = Modifier.padding(start = 4.dp)
+                                )
+                            }
+                        }
+                    }
                 )
-            },
-            trailingIcon = {
-                Text(
-                    "원",
-                    color = Black,
-                    fontSize = 14.sp,
-                    modifier = Modifier.padding(end = 12.dp)
-                )
-            },
-            colors = TextFieldDefaults.colors(
-                focusedContainerColor = LLightGray,
-                unfocusedContainerColor = LLightGray,
-                disabledContainerColor = LLightGray,
-                focusedIndicatorColor = Color.Transparent,
-                unfocusedIndicatorColor = Color.Transparent,
-            ),
-            shape = RoundedCornerShape(6.dp),
-            textStyle = LocalTextStyle.current.copy(
-                fontSize = 14.sp,
-                color = Black
-            )
-        )
+            }
+        }
 
         Spacer(Modifier.height(12.dp))
 
         // 제목
-        TextField(
-            value = reward.title,
-            onValueChange = { onRewardChange(reward.copy(title = it)) },
-            modifier = Modifier.fillMaxWidth(),
-            placeholder = {
-                Text(
-                    "선물 제목을 입력하세요. (필수X)",
-                    color = Gray_01,
-                    fontSize = 14.sp
-                )
-            },
-            colors = TextFieldDefaults.colors(
-                focusedContainerColor = LLightGray,
-                unfocusedContainerColor = LLightGray,
-                disabledContainerColor = LLightGray,
-                focusedIndicatorColor = Color.Transparent,
-                unfocusedIndicatorColor = Color.Transparent,
-            ),
-            shape = RoundedCornerShape(6.dp),
-            textStyle = LocalTextStyle.current.copy(
-                fontSize = 14.sp,
-                color = Black
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 44.dp)
+        ) {
+            BasicTextField(
+                value = reward.title,
+                onValueChange = { onRewardChange(reward.copy(title = it)) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .align(Alignment.CenterStart),
+                textStyle = LocalTextStyle.current.copy(
+                    fontSize = 14.sp,
+                    color = Black
+                ),
+                decorationBox = { innerTextField ->
+                    if (reward.title.isEmpty()) {
+                        Text(
+                            text = "선물 제목을 입력하세요. (필수X)",
+                            fontWeight = FontWeight.SemiBold,
+                            color = Gray_01,
+                            fontSize = 14.sp
+                        )
+                    }
+                    innerTextField()
+                }
             )
-        )
+        }
 
         Spacer(Modifier.height(12.dp))
 
         // 상세 내용
-        TextField(
-            value = reward.description,
-            onValueChange = { onRewardChange(reward.copy(description = it)) },
-            modifier = Modifier.fillMaxWidth(),
-            placeholder = {
-                Text(
-                    "선물 상세 내용을 입력하세요. (필수X)",
-                    color = Gray_01,
-                    fontSize = 14.sp
-                )
-            },
-            colors = TextFieldDefaults.colors(
-                focusedContainerColor = LLightGray,
-                unfocusedContainerColor = LLightGray,
-                disabledContainerColor = LLightGray,
-                focusedIndicatorColor = Color.Transparent,
-                unfocusedIndicatorColor = Color.Transparent,
-            ),
-            shape = RoundedCornerShape(6.dp),
-            textStyle = LocalTextStyle.current.copy(
-                fontSize = 14.sp,
-                color = Black
-            ),
-            maxLines = 3
-        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+        ) {
+            BasicTextField(
+                value = reward.description,
+                onValueChange = { onRewardChange(reward.copy(description = it)) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .align(Alignment.TopStart),
+                textStyle = LocalTextStyle.current.copy(
+                    fontSize = 14.sp,
+                    color = Black
+                ),
+                maxLines = 4,
+                decorationBox = { innerTextField ->
+                    if (reward.description.isEmpty()) {
+                        Text(
+                            text = "선물 상세 내용을 입력하세요. (필수X)",
+                            fontWeight = FontWeight.SemiBold,
+                            color = Gray_01,
+                            fontSize = 14.sp
+                        )
+                    }
+                    innerTextField()
+                }
+            )
+        }
     }
 }
 
