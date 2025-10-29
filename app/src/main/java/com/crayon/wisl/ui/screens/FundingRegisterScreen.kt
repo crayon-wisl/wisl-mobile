@@ -3,9 +3,12 @@ package com.crayon.wisl.ui.screens
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -20,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.PlatformTextStyle
@@ -68,14 +72,13 @@ fun FundingRegisterScreen(
     var shippingDate by remember { mutableStateOf<LocalDate?>(null) }
     var rewards by remember { mutableStateOf(listOf(RewardItem())) }
 
-    var showCategorySheet by remember { mutableStateOf(false) }
+    var expandedCategoryMenu by remember { mutableStateOf(false) }
     var showStartDatePicker by remember { mutableStateOf(false) }
     var showEndDatePicker by remember { mutableStateOf(false) }
     var showPaymentDatePicker by remember { mutableStateOf(false) }
     var showShippingDatePicker by remember { mutableStateOf(false) }
 
     val scrollState = rememberScrollState()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     var targetAmount by remember { mutableStateOf("") }                     // 숫자만(콤마X) 저장
     var targetAmountTF by remember { mutableStateOf(TextFieldValue("")) }
@@ -141,6 +144,7 @@ fun FundingRegisterScreen(
                 Text(
                     text = "제목을 입력해주세요.",
                     fontSize = 18.sp,
+                    color = Gray_01,
                     fontWeight = FontWeight.SemiBold,
                 )
             },
@@ -155,8 +159,7 @@ fun FundingRegisterScreen(
                 fontSize = 18.sp,
                 color = Black
             ),
-
-            )
+        )
 
         Spacer(Modifier.height(16.dp))
 
@@ -171,6 +174,7 @@ fun FundingRegisterScreen(
                 Text(
                     "내용을 입력해주세요.",
                     color = Gray_01,
+                    fontWeight = FontWeight.SemiBold,
                     fontSize = 15.sp
                 )
             },
@@ -347,7 +351,12 @@ fun FundingRegisterScreen(
 
         CategoryPickerRow(
             selected = category,
-            onClick = { showCategorySheet = true }   // 기존 바텀시트 그대로 사용
+            expanded = expandedCategoryMenu,
+            onExpandedChange = { expandedCategoryMenu = it },
+            onCategorySelected = { selectedCategory ->
+                category = selectedCategory
+                expandedCategoryMenu = false
+            }
         )
 
         Spacer(Modifier.height(24.dp))
@@ -614,58 +623,6 @@ fun FundingRegisterScreen(
         Spacer(Modifier.height(80.dp))
     }
 
-    // 카테고리 선택 바텀시트
-    if (showCategorySheet) {
-        ModalBottomSheet(
-            onDismissRequest = { showCategorySheet = false },
-            sheetState = sheetState,
-            containerColor = White,
-            dragHandle = null,
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(24.dp)
-            ) {
-                Text(
-                    "카테고리 선택",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Black
-                )
-
-                Spacer(Modifier.height(20.dp))
-
-                val categories = listOf(
-                    "애플리케이션", "도서", "웹툰 · 만화",
-                    "디자인 · 문구", "캐릭터 · 굿즈", "홈 · 리빙", "굿즈"
-                )
-
-                categories.forEach { cat ->
-                    Text(
-                        text = cat,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                category = cat
-                                showCategorySheet = false
-                            }
-                            .padding(vertical = 16.dp),
-                        color = if (category == cat) Main_Navy else Black,
-                        fontSize = 16.sp,
-                        fontWeight = if (category == cat) FontWeight.Bold else FontWeight.Normal
-                    )
-                    if (cat != categories.last()) {
-                        HorizontalDivider(color = Light_Gray, thickness = 1.dp)
-                    }
-                }
-
-                Spacer(Modifier.height(24.dp))
-            }
-        }
-    }
-
     // DatePicker 다이얼로그들
     if (showStartDatePicker) {
         DatePickerDialog(
@@ -693,55 +650,94 @@ fun FundingRegisterScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CategoryPickerRow(
     selected: String?,
-    onClick: () -> Unit
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    onCategorySelected: (String) -> Unit
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // 왼쪽 라벨
         Text(
             text = "카테고리",
-            color = Black,
+            color = Dark_Navy_01,
             fontSize = 16.sp,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
         )
 
-        // 오른쪽 작은 드롭다운 버튼 (회색 배경, 둥근 모서리)
-        Surface(
-            modifier = Modifier
-                .defaultMinSize(minHeight = 36.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .clickable(onClick = onClick),
-            color = Light_Gray,            // 네가 쓰는 팔레트 유지
-            contentColor = Black,
-            tonalElevation = 0.dp,
-            shadowElevation = 0.dp
+        ExposedDropdownMenuBox(
+            expanded = expanded,
+            onExpandedChange = onExpandedChange
         ) {
             Row(
                 modifier = Modifier
-                    .padding(horizontal = 12.dp)
-                    .heightIn(min = 36.dp),
+                    .menuAnchor()
+                    .defaultMinSize(minHeight = 36.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(LLightGray)
+                    .clickable { onExpandedChange(true) }
+                    .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text(
                     text = selected ?: "카테고리",
                     fontSize = 14.sp,
-                    color = if (selected == null) Gray_01 else Black,
+                    color = Gray_01,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1
                 )
                 Icon(
-                    painter = painterResource(R.drawable.ic_filter), // 드롭다운 아이콘
+                    painter = painterResource(R.drawable.ic_filter),
                     contentDescription = null,
                     tint = Gray_01,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(16.dp)
                 )
+            }
+
+            val categories = listOf(
+                "애플리케이션", "도서", "웹툰 · 만화",
+                "디자인 · 문구", "캐릭터 · 굿즈", "홈 · 리빙", "굿즈"
+            )
+
+            ExposedDropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { onExpandedChange(false) },
+                modifier = Modifier.widthIn(min = 150.dp),
+                containerColor = Color.Transparent,
+                shadowElevation = 0.dp,
+                tonalElevation = 0.dp
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(9.dp),
+                    color = White,
+                    border = BorderStroke(0.5.dp, Dark_Navy_01)
+                ) {
+                    Column {
+                        categories.forEachIndexed { index, cat ->
+                            PressableMenuItem(
+                                text = cat,
+                                topRounded = index == 0,
+                                bottomRounded = index == categories.lastIndex
+                            ) {
+                                onCategorySelected(cat)
+                            }
+
+                            if (index != categories.lastIndex) {
+                                HorizontalDivider(
+                                    color = Dark_Navy_01,
+                                    thickness = 0.5.dp
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -759,11 +755,11 @@ fun DatePickerField(
 
     Box(
         modifier = modifier
-            .heightIn(min = 48.dp)
+            .heightIn(min = 22.dp)
             .clip(RoundedCornerShape(5.dp))
             .background(LLightGray)
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp),
+            .padding(8.dp),
         contentAlignment = Alignment.CenterStart
     ) {
         Row(
@@ -773,14 +769,15 @@ fun DatePickerField(
         ) {
             Text(
                 text = date?.format(dateFormatter) ?: placeholder,
-                color = if (date == null) Gray_01 else Black,
-                fontSize = 13.sp
+                color = Gray_01,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold
             )
             Icon(
-                painter = painterResource(R.drawable.ic_temp_image3), //TODO 아이콘 바꾸기
+                painter = painterResource(R.drawable.calender_icon), //TODO 아이콘 바꾸기
                 contentDescription = null,
-                tint = Gray_01,
-                modifier = Modifier.size(20.dp)
+                tint = Dark_Navy_01,
+                modifier = Modifier.size(22.dp)
             )
         }
     }
@@ -937,5 +934,59 @@ fun formatNumber(number: String): String {
         formatter.format(number.toLong())
     } catch (e: Exception) {
         number
+    }
+}
+
+@Composable
+private fun PressableMenuItem(
+    text: String,
+    topRounded: Boolean,
+    bottomRounded: Boolean,
+    onClick: () -> Unit
+) {
+    var pressed by remember { mutableStateOf(false) }
+
+    val shape = RoundedCornerShape(
+        topStart = if (topRounded) 9.dp else 0.dp,
+        topEnd = if (topRounded) 9.dp else 0.dp,
+        bottomStart = if (bottomRounded) 9.dp else 0.dp,
+        bottomEnd = if (bottomRounded) 9.dp else 0.dp
+    )
+
+    Box(
+        modifier = Modifier
+            .clip(shape)
+            .background(if (pressed) Main_Navy else Color.White)
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onPress = {
+                        pressed = true
+                        try {
+                            tryAwaitRelease()
+                        } finally {
+                            pressed = false
+                        }
+                        onClick()
+                    }
+                )
+            }
+            .padding(horizontal = 14.dp, vertical = 8.dp)
+            .fillMaxWidth(),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = if (pressed) Color.White else Dark_Navy_01,
+            style = LocalTextStyle.current.copy(
+                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                lineHeight = 13.sp,
+                lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(
+                    alignment = androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center,
+                    trim = androidx.compose.ui.text.style.LineHeightStyle.Trim.Both
+                )
+            )
+        )
     }
 }
