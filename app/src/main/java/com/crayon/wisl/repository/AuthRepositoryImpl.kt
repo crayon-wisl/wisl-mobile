@@ -31,11 +31,10 @@ class AuthRepositoryImpl @Inject constructor(
 
         return try {
             val response = authApiService.googleSocialLogin(GoogleLoginRequest(idToken))
-            Log.d(TAG, "구글 로그인 응답: code=${response.code()}, message=${response.message()}")
 
             if (response.isSuccessful && response.body() != null) {
                 val body = response.body()!!
-                Log.d(TAG, "구글 로그인 성공 ✅ accessToken=${body.accessToken}..., refreshToken=${body.refreshToken}")
+                Log.d(TAG, "구글 로그인 성공 ✅ accessToken=${body.accessToken}, refreshToken=${body.refreshToken}")
 
                 tokenManager.saveTokens(
                     accessToken = body.accessToken,

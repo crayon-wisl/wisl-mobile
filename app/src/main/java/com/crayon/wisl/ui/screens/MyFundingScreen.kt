@@ -1,12 +1,19 @@
 package com.crayon.wisl.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -17,8 +24,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
-import com.crayon.wisl.data.response.FundingItem
 import com.crayon.wisl.data.response.FundingStatus
+import com.crayon.wisl.data.response.MyFundingResponse
 import com.crayon.wisl.ui.theme.Black
 import com.crayon.wisl.ui.theme.Dark_Navy_01
 import com.crayon.wisl.ui.theme.Gray_01
@@ -26,43 +33,75 @@ import com.crayon.wisl.ui.theme.Light_Gray
 import com.crayon.wisl.ui.theme.Light_Gray_03
 import com.crayon.wisl.ui.theme.Main_Navy
 import com.crayon.wisl.ui.theme.White
-import kotlin.collections.filter
+import java.text.NumberFormat
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @Composable
 fun MyFundingScreen() {
-    // 예시 데이터
+    // TODO: ViewModel에서 실제 데이터 가져오기
+    // val viewModel: MyFundingViewModel = hiltViewModel()
+    // val fundingList by viewModel.fundingList.collectAsState()
+
+    // 예시 데이터 (실제로는 서버에서 가져옴)
     val fundingList = listOf(
-        FundingItem(
+        MyFundingResponse(
+            supportId = 1,
+            fundingId = 1,
+            category = "DIGITAL_IT",
+            image = "https://picsum.photos/200",
             title = "한동근 티셔츠 판매합니다!!!",
-            subtitle = "한동근 티셔츠 세트 (x1)",
-            amount = "9,000원",
-            date = "2025.10.20",
-            deliveryDate = "2025.10.20",
-            status = FundingStatus.SUCCESS
+            items = listOf(
+                com.crayon.wisl.data.response.FundingItemDetail(
+                    itemId = 1,
+                    title = "한동근 티셔츠 세트",
+                    content = "x1",
+                    amount = 3000
+                ),
+                com.crayon.wisl.data.response.FundingItemDetail(
+                    itemId = 2,
+                    title = "구성 요소 1",
+                    content = "x1",
+                    amount = 3000
+                ),
+                com.crayon.wisl.data.response.FundingItemDetail(
+                    itemId = 3,
+                    title = "구성 요소 2",
+                    content = "x1",
+                    amount = 3000
+                )
+            ),
+            totalAmount = 9000,
+            supportedAt = "2025-10-29T11:38:36.700Z",
+            fundingStatus = "SUCCESS",
+            deliveryDate = "2025-10-29"
         ),
-        FundingItem(
+        MyFundingResponse(
+            supportId = 2,
+            fundingId = 2,
+            category = "FASHION",
+            image = null,
             title = "한동근 티셔츠 판매합니다!!!",
-            subtitle = "한동근 티셔츠 세트 (x1)",
-            amount = "9,000원",
-            date = "2025.09.20",
-            deliveryDate = null,
-            status = FundingStatus.ONGOING
-        ),
-        FundingItem(
-            title = "한동근 티셔츠 판매합니다!!!",
-            subtitle = "한동근 티셔츠 세트 (x1)",
-            amount = "9,000원",
-            date = "2025.09.20",
-            imageUrl = "https://picsum.photos/200",
-            deliveryDate = null,
-            status = FundingStatus.FAILED
+            items = listOf(
+                com.crayon.wisl.data.response.FundingItemDetail(
+                    itemId = 4,
+                    title = "한동근 티셔츠 세트",
+                    content = "x1",
+                    amount = 9000
+                )
+            ),
+            totalAmount = 9000,
+            supportedAt = "2025-09-20T10:00:00.000Z",
+            fundingStatus = "ONGOING",
+            deliveryDate = null
         )
     )
 
     // status별로 그룹핑
-    val successFundings = fundingList.filter { it.status == FundingStatus.SUCCESS }
-    val ongoingFundings = fundingList.filter { it.status == FundingStatus.ONGOING }
-    val failedFundings = fundingList.filter { it.status == FundingStatus.FAILED }
+    val successFundings = fundingList.filter { it.fundingStatus == "SUCCESS" }
+    val ongoingFundings = fundingList.filter { it.fundingStatus == "ONGOING" || it.fundingStatus == "BEFORE_STARTING" }
+    val failedFundings = fundingList.filter { it.fundingStatus == "FAILED" }
 
     val fundingCategories = listOf(
         "후원 성공" to successFundings,
@@ -94,7 +133,7 @@ fun MyFundingScreen() {
                 items(items) { funding ->
                     FundingCard(
                         funding = funding,
-                        showCancelButton = funding.status == FundingStatus.ONGOING
+                        showCancelButton = funding.fundingStatus == "ONGOING" || funding.fundingStatus == "BEFORE_STARTING"
                     )
                 }
             }
@@ -106,9 +145,36 @@ fun MyFundingScreen() {
 
 @Composable
 fun FundingCard(
-    funding: FundingItem,
+    funding: MyFundingResponse,
     showCancelButton: Boolean = false
 ) {
+    // 펼침/접힘 상태
+    var isExpanded by remember { mutableStateOf(false) }
+    val hasMultipleItems = funding.items.size > 1
+
+    // 날짜 포맷팅 (ISO 8601 → yyyy/MM/dd)
+    val formattedDate = try {
+        val dateTime = LocalDateTime.parse(funding.supportedAt, DateTimeFormatter.ISO_DATE_TIME)
+        dateTime.format(DateTimeFormatter.ofPattern("yyyy/MM/dd"))
+    } catch (e: Exception) {
+        funding.supportedAt.substring(0, 10).replace("-", "/")
+    }
+
+    // 금액 포맷팅 (9000 → 9,000원)
+    val formattedAmount = NumberFormat.getNumberInstance(Locale.KOREA).format(funding.totalAmount) + "원"
+
+    // 카테고리 한글 변환
+    val categoryText = when (funding.category) {
+        "DIGITAL_IT" -> "디지털/IT"
+        "FASHION" -> "패션"
+        "BEAUTY" -> "뷰티"
+        "FOOD" -> "식품"
+        "SPORTS" -> "스포츠"
+        "HOME" -> "홈/리빙"
+        "CULTURE" -> "문화"
+        else -> funding.category
+    }
+
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
@@ -129,7 +195,7 @@ fun FundingCard(
                     .height(80.dp)
             ) {
                 AsyncImage(
-                    model = funding.imageUrl,
+                    model = funding.image,
                     contentDescription = "펀딩 이미지",
                     modifier = Modifier
                         .fillMaxSize()
@@ -139,7 +205,7 @@ fun FundingCard(
                     error = painterResource(id = com.crayon.wisl.R.drawable.ic_default_profile)
                 )
 
-                // 카테고리 배지 (왼쪽 위, 이미지 밖으로 살짝 벗어남)
+                // 카테고리 배지
                 Surface(
                     modifier = Modifier
                         .align(Alignment.TopStart)
@@ -148,7 +214,7 @@ fun FundingCard(
                     shape = RoundedCornerShape(20.dp)
                 ) {
                     Text(
-                        text = "카테고리",
+                        text = categoryText,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = White,
@@ -167,7 +233,7 @@ fun FundingCard(
             ) {
                 // 날짜 - 오른쪽 상단
                 Text(
-                    text = funding.date.replace(".", "/") + " 후원",
+                    text = "$formattedDate 후원",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = Light_Gray_03,
@@ -189,19 +255,67 @@ fun FundingCard(
                     overflow = TextOverflow.Ellipsis
                 )
 
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(4.dp))
 
-                // 부제목
-                Text(
-                    text = funding.subtitle,
-                    fontSize = 12.sp,
-                    color = Gray_01,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                // 아이템 리스트 (첫 번째 항목은 항상 표시)
+                Column {
+                    // 첫 번째 항목
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        val firstItem = funding.items.first()
+                        Text(
+                            text = "• ${firstItem.title} (${firstItem.content})",
+                            fontSize = 12.sp,
+                            color = Gray_01,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
 
-                Spacer(modifier = Modifier.weight(1f))
+                        // 여러 개일 경우 펼치기/접기 버튼
+                        if (hasMultipleItems) {
+                            Icon(
+                                imageVector = if (isExpanded)
+                                    Icons.Default.KeyboardArrowUp
+                                else
+                                    Icons.Default.KeyboardArrowDown,
+                                contentDescription = if (isExpanded) "접기" else "펼치기",
+                                tint = Gray_01,
+                                modifier = Modifier
+                                    .size(20.dp)
+                                    .clickable { isExpanded = !isExpanded }
+                            )
+                        }
+                    }
+
+                    // 나머지 항목들 (펼쳤을 때만 표시)
+                    AnimatedVisibility(
+                        visible = isExpanded && hasMultipleItems,
+                        enter = expandVertically(),
+                        exit = shrinkVertically()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(top = 2.dp)
+                        ) {
+                            funding.items.drop(1).forEach { item ->
+                                Text(
+                                    text = "• ${item.title} (${item.content})",
+                                    fontSize = 12.sp,
+                                    color = Gray_01,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(vertical = 1.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
 
                 // 하단: 금액과 버튼
                 Row(
@@ -213,7 +327,7 @@ fun FundingCard(
                         modifier = Modifier.weight(1f)
                     ) {
                         Text(
-                            text = funding.amount,
+                            text = formattedAmount,
                             fontSize = 16.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = Dark_Navy_01,
@@ -223,8 +337,9 @@ fun FundingCard(
 
                         // 선물 전달 완료 (있을 경우에만)
                         if (funding.deliveryDate != null) {
+                            val formattedDeliveryDate = funding.deliveryDate.replace("-", "/")
                             Text(
-                                text = "${funding.deliveryDate} 선물 전달 완료",
+                                text = "$formattedDeliveryDate 선물 전달 완료",
                                 fontSize = 10.sp,
                                 color = Main_Navy,
                                 maxLines = 1,
@@ -237,7 +352,9 @@ fun FundingCard(
                         Spacer(modifier = Modifier.width(8.dp))
 
                         TextButton(
-                            onClick = { /* 취소 동작 */ },
+                            onClick = {
+                                // TODO: 후원 취소 API 호출
+                            },
                             colors = ButtonDefaults.textButtonColors(
                                 contentColor = Dark_Navy_01,
                                 containerColor = Light_Gray

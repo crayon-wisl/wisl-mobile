@@ -224,10 +224,15 @@ fun LoginScreen(
         Spacer(modifier = Modifier.height(24.dp))
 
         // SNS 로그인 버튼들
-        Row(
+//        Row(
+//            modifier = Modifier.fillMaxWidth(),
+//            horizontalArrangement = Arrangement.Center,
+//            verticalAlignment = Alignment.CenterVertically
+//        ) {
+            // Google 로그인
+        Box(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically
+            contentAlignment = Alignment.Center
         ) {
             // Google 로그인
             Image(
@@ -245,39 +250,40 @@ fun LoginScreen(
                         }
                     }
             )
+        }
 
-            Spacer(modifier = Modifier.width(32.dp))
+//            Spacer(modifier = Modifier.width(32.dp))
 
             // Kakao 로그인
-            Image(
-                painter = painterResource(id = R.drawable.ic_kakao_logo),
-                contentDescription = "Kakao Login",
-                modifier = Modifier
-                    .size(48.dp)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) {
-                        /* Kakao 로그인 */
-                    }
-            )
+//            Image(
+//                painter = painterResource(id = R.drawable.ic_kakao_logo),
+//                contentDescription = "Kakao Login",
+//                modifier = Modifier
+//                    .size(48.dp)
+//                    .clickable(
+//                        interactionSource = remember { MutableInteractionSource() },
+//                        indication = null
+//                    ) {
+//                        /* Kakao 로그인 */
+//                    }
+//            )
 
-            Spacer(modifier = Modifier.width(32.dp))
+//            Spacer(modifier = Modifier.width(32.dp))
 
             // Naver 로그인
-            Image(
-                painter = painterResource(id = R.drawable.ic_naver_logo),
-                contentDescription = "Naver Login",
-                modifier = Modifier
-                    .size(48.dp)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) {
-                        /* Naver 로그인 */
-                    }
-            )
-        }
+//            Image(
+//                painter = painterResource(id = R.drawable.ic_naver_logo),
+//                contentDescription = "Naver Login",
+//                modifier = Modifier
+//                    .size(48.dp)
+//                    .clickable(
+//                        interactionSource = remember { MutableInteractionSource() },
+//                        indication = null
+//                    ) {
+//                        /* Naver 로그인 */
+//                    }
+//            )
+//        }
 
         Spacer(modifier = Modifier.height(40.dp))
     }
