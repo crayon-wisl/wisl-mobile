@@ -2,12 +2,19 @@ package com.crayon.wisl.navigation
 
 import android.annotation.SuppressLint
 import android.os.Build
+import android.util.Log
 import androidx.annotation.RequiresApi
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
@@ -71,6 +78,52 @@ fun AppNavHost(
     val loginViewModel: LoginViewModel = hiltViewModel()
     val chatViewModel: ChatViewModel = hiltViewModel()
 
+    // 🔥 자동 로그인 체크 추가
+    var isCheckingAuth by remember { mutableStateOf(true) }
+    var startDestination by remember { mutableStateOf<Any>(Login) }
+
+    LaunchedEffect(Unit) {
+        // 자동 로그인 체크
+        val canAutoLogin = loginViewModel.tokenManager.canAutoLogin()
+
+        if (canAutoLogin) {
+            // 토큰 정보 로그 출력
+            val accessToken = loginViewModel.tokenManager.getAccessToken()
+            val refreshToken = loginViewModel.tokenManager.getRefreshToken()
+            val isAccessValid = loginViewModel.tokenManager.isAccessTokenValid()
+            val isRefreshValid = loginViewModel.tokenManager.isRefreshTokenValid()
+
+            Log.d("AppNavHost", "========== 자동 로그인 정보 ==========")
+            Log.d("AppNavHost", "AccessToken: $accessToken")
+            Log.d("AppNavHost", "RefreshToken: $refreshToken")
+            Log.d("AppNavHost", "AccessToken 유효: $isAccessValid")
+            Log.d("AppNavHost", "RefreshToken 유효: $isRefreshValid")
+            Log.d("AppNavHost", "자동 로그인 성공 ✅ - Home으로 이동")
+            Log.d("AppNavHost", "=====================================")
+
+            // FCM 토큰 업데이트
+            loginViewModel.updateFcmToken()
+
+            startDestination = Home
+        } else {
+            Log.d("AppNavHost", "자동 로그인 실패 ❌ - Login으로 이동")
+            startDestination = Login
+        }
+
+        isCheckingAuth = false
+    }
+
+    // 🔥 자동 로그인 체크 중에는 빈 화면 표시
+    if (isCheckingAuth) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
+            CircularProgressIndicator()
+        }
+        return
+    }
+
     // AppNavHost에서 딥링크 처리 부분
     LaunchedEffect(Unit) {
         MainActivity.deepLinkIntents.collect { intent ->
@@ -130,7 +183,7 @@ fun AppNavHost(
 
     NavHost(
         navController = navController,
-        startDestination = Login,
+        startDestination = startDestination,
         modifier = modifier
     ) {
         composable<Login> {
