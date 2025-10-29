@@ -170,14 +170,14 @@ fun LoginScreen(
             // 비밀번호 찾기 - clickable로 변경
             Text(
                 text = "비밀번호 찾기",
-                color = Gray_01,
+                color = White,
                 fontSize = 14.sp,
                 modifier = Modifier
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null
                     ) {
-                        onNavigateToForgotPassword()
+//                        onNavigateToForgotPassword()
                     }
                     .padding(8.dp)
             )

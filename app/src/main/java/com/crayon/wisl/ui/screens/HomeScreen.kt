@@ -1,6 +1,7 @@
 package com.crayon.wisl.ui.screens
 
 import android.os.Build
+import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -31,92 +32,120 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
-import com.crayon.wisl.data.response.IdeaPost
-import com.crayon.wisl.data.response.PopularPost
+import com.crayon.wisl.data.response.Idea
 import com.crayon.wisl.ui.theme.Dark_Navy_01
 import com.crayon.wisl.ui.theme.Gray_01
 import com.crayon.wisl.ui.theme.Light_Gray
 import com.crayon.wisl.ui.theme.Main_Navy
 import com.crayon.wisl.ui.theme.White
-import com.crayon.wisl.viewmodel.HomeViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.crayon.wisl.data.response.Idea
 import com.crayon.wisl.util.formatTimeAgo
-import kotlinx.coroutines.flow.collectLatest
+import com.crayon.wisl.viewmodel.HomeViewModel
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.map
 
 @RequiresApi(Build.VERSION_CODES.O)
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
+@OptIn(
+    ExperimentalMaterial3Api::class,
+    ExperimentalFoundationApi::class,
+    ExperimentalLayoutApi::class
+)
 @Composable
 fun HomeScreen(
     viewModel: HomeViewModel,
     onNavigateToIdeaRegister: () -> Unit,
-    onNavigateToIdeaDetail: (String) -> Unit // 기존 시그니처 유지
+    onNavigateToIdeaDetail: (String) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showBottomSheet by remember { mutableStateOf(false) }
     var selectedSortOrder by remember { mutableStateOf<String?>("최신순") }
-    var selectedCategories by remember { mutableStateOf(setOf<String>()) }
+    var selectedCategories by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     val ideas by viewModel.ideas.collectAsStateWithLifecycle()
     val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
     val hasNext by viewModel.hasNext.collectAsStateWithLifecycle()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
+    val isInitialLoadComplete by viewModel.isInitialLoadComplete.collectAsStateWithLifecycle()
 
-    DisposableEffect(Unit) { onDispose { viewModel.clearSearchQuery() } }
+    // 화면 진입 시 초기 데이터 로드
+    LaunchedEffect(Unit) {
+        Log.d("HomeScreen", "🟢 화면 진입 - 초기 데이터 로드 시작")
+        viewModel.loadIdeas()
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            viewModel.clearSearchQuery()
+            Log.d("HomeScreen", "🔴 화면 종료")
+        }
+    }
 
     val sortOptions = listOf("최신순", "인기순")
     val categories = listOf("애플리케이션", "도서", "웹툰·만화", "디자인·문구", "캐릭터·굿즈", "홈·리빙")
 
-    // 정렬/검색/카테고리 필터를 실제 데이터에 반영
+    // 필터링 및 정렬된 아이디어 목록
     val filteredIdeaPosts by remember(ideas, selectedSortOrder, selectedCategories, searchQuery) {
-        mutableStateOf(
-            ideas
-                .asSequence()
+        derivedStateOf {
+            ideas.asSequence()
                 .filter { idea ->
-                    val q = searchQuery
-                    if (q.isNullOrBlank()) true
-                    else idea.title.contains(q, true) || idea.content.contains(q, true)
+                    searchQuery.isNullOrBlank() ||
+                            idea.title.contains(searchQuery!!, true) ||
+                            idea.content.contains(searchQuery!!, true)
                 }
-                .filter { idea -> selectedCategories.isEmpty() || idea.category in selectedCategories }
+                .filter { idea ->
+                    selectedCategories.isEmpty() || idea.category in selectedCategories
+                }
                 .let { seq ->
                     when (selectedSortOrder) {
                         "인기순" -> seq.sortedByDescending { it.likeCount }
-                        else -> seq.sortedByDescending { it.createdAt } // 최신순(서버가 ISO라면 문자열 비교로도 최신 우선 가능)
+                        else -> seq // 최신순은 이미 서버에서 정렬되어 옴
                     }
                 }
                 .toList()
-        )
+        }
     }
 
-    // "인기글" 슬라이더용 - 좋아요 상위 5개
     val popularPosts by remember(ideas) {
-        mutableStateOf(ideas.sortedByDescending { it.likeCount }.take(5))
+        derivedStateOf {
+            ideas.sortedByDescending { it.likeCount }.take(5)
+        }
     }
 
     val listState = rememberLazyListState()
 
-    // 무한스크롤 트리거
-    val scope = rememberCoroutineScope()
-    LaunchedEffect(listState, hasNext, isLoading, filteredIdeaPosts) {
-        snapshotFlow {
-            val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-            lastVisible to listState.layoutInfo.totalItemsCount
+    // 무한 스크롤 로직 개선
+    LaunchedEffect(listState, isInitialLoadComplete, hasNext, isLoading) {
+        if (!isInitialLoadComplete) {
+            Log.d("HomeScreen", "⏸️ 초기 로드 미완료 - 무한스크롤 대기")
+            return@LaunchedEffect
         }
-            .map { (last, total) -> total > 0 && last >= total - 3 } // 끝에서 3개 남았을 때
+
+        snapshotFlow {
+            val layoutInfo = listState.layoutInfo
+            val visibleItems = layoutInfo.visibleItemsInfo
+            val lastVisibleItem = visibleItems.lastOrNull()
+            val totalItems = layoutInfo.totalItemsCount
+
+            // 마지막 아이템이 보이기 시작하면 트리거
+            lastVisibleItem != null &&
+                    totalItems > 0 &&
+                    lastVisibleItem.index >= totalItems - 5 // 마지막 5개 아이템 중 하나가 보이면
+        }
             .distinctUntilChanged()
-            .filter { it } // true일 때만
-            .collectLatest {
+            .filter { shouldLoadMore -> shouldLoadMore } // true일 때만 처리
+            .collect {
                 if (!isLoading && hasNext) {
+                    Log.d("HomeScreen", "🔄 무한스크롤 트리거 (hasNext=$hasNext, isLoading=$isLoading)")
                     viewModel.loadMoreIdeas()
+                } else {
+                    Log.d("HomeScreen", "⏸️ 로딩 조건 불충족 (hasNext=$hasNext, isLoading=$isLoading)")
                 }
             }
     }
@@ -126,9 +155,9 @@ fun HomeScreen(
             modifier = Modifier.fillMaxSize(),
             state = listState
         ) {
-            // 인기글 (검색 중일 때는 숨김)
-            if (searchQuery.isNullOrEmpty() && popularPosts.isNotEmpty()) {
-                item {
+            // 인기글 섹션
+            if (searchQuery.isNullOrEmpty()) {
+                item(key = "popular_header") {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -142,47 +171,92 @@ fun HomeScreen(
                             modifier = Modifier.size(24.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("인기글", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Dark_Navy_01)
+                        Text(
+                            "인기글",
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Dark_Navy_01
+                        )
                     }
                 }
 
-                item {
-                    val pagerState = rememberPagerState(pageCount = { popularPosts.size })
-                    Column {
-                        HorizontalPager(
-                            state = pagerState,
-                            contentPadding = PaddingValues(horizontal = 16.dp),
-                            pageSpacing = 16.dp,
-                            modifier = Modifier.fillMaxWidth()
-                        ) { page ->
-                            PopularPostCard(
-                                post = popularPosts[page],
-                                onClick = { title -> onNavigateToIdeaDetail(title) }
-                            )
-                        }
+                if (popularPosts.isNotEmpty()) {
+                    item(key = "popular_pager") {
+                        val pagerState = rememberPagerState(pageCount = { popularPosts.size })
+                        Column {
+                            HorizontalPager(
+                                state = pagerState,
+                                contentPadding = PaddingValues(horizontal = 16.dp),
+                                pageSpacing = 16.dp,
+                                modifier = Modifier.fillMaxWidth()
+                            ) { page ->
+                                PopularPostCard(
+                                    post = popularPosts[page],
+                                    onClick = { title -> onNavigateToIdeaDetail(title) }
+                                )
+                            }
 
-                        Row(
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 16.dp),
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                repeat(popularPosts.size) { index ->
+                                    Box(
+                                        modifier = Modifier
+                                            .size(8.dp)
+                                            .clip(CircleShape)
+                                            .background(if (index == pagerState.currentPage) Main_Navy else Light_Gray)
+                                    )
+                                    if (index < popularPosts.size - 1) {
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else if (!isLoading) { // 로딩 중이 아닐 때만 빈 상태 표시
+                    item(key = "popular_empty") {
+                        Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 16.dp),
-                            horizontalArrangement = Arrangement.Center
+                                .height(240.dp)
+                                .padding(horizontal = 16.dp, vertical = 16.dp),
+                            contentAlignment = Alignment.Center
                         ) {
-                            repeat(popularPosts.size) { index ->
-                                Box(
-                                    modifier = Modifier
-                                        .size(8.dp)
-                                        .clip(CircleShape)
-                                        .background(if (index == pagerState.currentPage) Main_Navy else Light_Gray)
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    painter = painterResource(com.crayon.wisl.R.drawable.ic_hot),
+                                    contentDescription = null,
+                                    tint = Light_Gray,
+                                    modifier = Modifier.size(48.dp)
                                 )
-                                if (index < popularPosts.size - 1) Spacer(modifier = Modifier.width(8.dp))
+                                Spacer(modifier = Modifier.height(16.dp))
+                                Text(
+                                    text = "아직 인기글이 없습니다",
+                                    fontSize = 16.sp,
+                                    color = Gray_01,
+                                    textAlign = TextAlign.Center
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    text = "첫 인기글의 주인공이 되어보세요!",
+                                    fontSize = 14.sp,
+                                    color = Light_Gray,
+                                    textAlign = TextAlign.Center
+                                )
                             }
                         }
                     }
                 }
             }
 
-            // 헤더(필터/칩)
-            stickyHeader {
+            // 헤더 (sticky)
+            stickyHeader(key = "idea_header") {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     color = White
@@ -250,7 +324,9 @@ fun HomeScreen(
                                 selectedCategories.forEach { category ->
                                     SelectedToken(
                                         text = category,
-                                        onRemove = { selectedCategories = selectedCategories - category },
+                                        onRemove = {
+                                            selectedCategories = selectedCategories - category
+                                        },
                                         onClick = { showBottomSheet = true }
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
@@ -283,47 +359,112 @@ fun HomeScreen(
                 }
             }
 
-            // 실제 아이디어 카드 목록
-            itemsIndexed(
-                items = filteredIdeaPosts,
-                key = { _, item -> item.ideasId }
-            ) { index, post ->
-                IdeaPostCard(
-                    post = post,
-                    onClick = { title -> onNavigateToIdeaDetail(title) }
-                )
-            }
-
-            // 검색 결과 없음
-            if (filteredIdeaPosts.isEmpty() && !searchQuery.isNullOrEmpty()) {
-                item {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 48.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text("검색 결과가 없습니다", fontSize = 16.sp, color = Gray_01)
-                    }
-                }
-            }
-
-            // 하단 로딩 인디케이터 (페이징)
-            if (isLoading && filteredIdeaPosts.isNotEmpty()) {
-                item {
+            // 초기 로딩 중일 때
+            if (isLoading && ideas.isEmpty()) {
+                item(key = "initial_loading") {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp),
+                            .padding(vertical = 100.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        CircularProgressIndicator()
+                        CircularProgressIndicator(color = Main_Navy)
+                    }
+                }
+            }
+            // 아이디어 목록
+            else if (filteredIdeaPosts.isNotEmpty()) {
+                itemsIndexed(
+                    items = filteredIdeaPosts,
+                    key = { _, item -> item.ideasId }
+                ) { index, post ->
+                    IdeaPostCard(
+                        post = post,
+                        onClick = { title -> onNavigateToIdeaDetail(title) }
+                    )
+                }
+
+                // 하단 로딩 인디케이터 (추가 로딩 중)
+                if (isLoading) {
+                    item(key = "bottom_loading") {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(
+                                color = Main_Navy,
+                                modifier = Modifier.size(32.dp)
+                            )
+                        }
+                    }
+                }
+
+                // 마지막 페이지 표시
+                if (!hasNext && !isLoading) {
+                    item(key = "end_message") {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 24.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "모든 아이디어를 확인했습니다",
+                                fontSize = 14.sp,
+                                color = Gray_01
+                            )
+                        }
+                    }
+                }
+            }
+            // 데이터가 없을 때
+            else if (!isLoading) {
+                item(key = "empty_state") {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 80.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                painter = painterResource(com.crayon.wisl.R.drawable.ic_idea),
+                                contentDescription = null,
+                                tint = Light_Gray,
+                                modifier = Modifier.size(48.dp)
+                            )
+                            Spacer(modifier = Modifier.height(16.dp))
+                            Text(
+                                text = if (!searchQuery.isNullOrEmpty()) {
+                                    "검색 결과가 없습니다"
+                                } else {
+                                    "아직 등록된 아이디어가 없습니다"
+                                },
+                                fontSize = 16.sp,
+                                color = Gray_01,
+                                textAlign = TextAlign.Center
+                            )
+                            if (searchQuery.isNullOrEmpty()) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    text = "첫 아이디어를 등록해보세요!",
+                                    fontSize = 14.sp,
+                                    color = Light_Gray,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
 
-        // 필터 바텀시트
+        // 바텀시트
         if (showBottomSheet) {
             ModalBottomSheet(
                 onDismissRequest = { showBottomSheet = false },
@@ -348,7 +489,10 @@ fun HomeScreen(
                                 label = option,
                                 selected = isSelected,
                                 onClick = {
-                                    if (!isSelected) selectedSortOrder = option
+                                    if (!isSelected) {
+                                        selectedSortOrder = option
+                                        Log.d("HomeScreen", "정렬 변경: $option")
+                                    }
                                 }
                             )
                         }
@@ -375,6 +519,7 @@ fun HomeScreen(
                                     } else {
                                         selectedCategories + category
                                     }
+                                    Log.d("HomeScreen", "카테고리 토글: $category, 현재: $selectedCategories")
                                 }
                             )
                         }
@@ -392,33 +537,30 @@ fun HomeScreen(
         )
     }
 
-    // 에러 토스트/스낵바 등 필요하면 여기서 처리 가능
+    // 에러 처리
     error?.let {
-        // Snackbar 등으로 노출하고 싶다면 Scaffold로 감싼 뒤 사용
-        // 또는 viewModel.clearError() 호출 포인트 추가
+        Log.e("HomeScreen", "❌ 에러 발생: $it")
+        LaunchedEffect(it) {
+            // 필요하다면 SnackBar 등으로 사용자에게 표시
+        }
     }
 }
-
 
 @Composable
 fun FloatingAddButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    size: Dp = 56.dp,       // 필요하면 48~60 사이로 조절
-    elevation: Dp = 8.dp    // 동일한 느낌의 그림자
+    size: Dp = 56.dp,
+    elevation: Dp = 8.dp
 ) {
     val noRipple = remember { MutableInteractionSource() }
-
     Box(
         modifier = modifier
             .size(size)
             .shadow(elevation, CircleShape, clip = false)
             .clip(CircleShape)
             .background(Main_Navy)
-            .clickable(
-                interactionSource = noRipple,
-                indication = null
-            ) { onClick() },
+            .clickable(interactionSource = noRipple, indication = null) { onClick() },
         contentAlignment = Alignment.Center
     ) {
         Icon(
@@ -429,7 +571,6 @@ fun FloatingAddButton(
     }
 }
 
-
 @Composable
 private fun ChipPill(
     text: String,
@@ -437,55 +578,28 @@ private fun ChipPill(
     selected: Boolean = false,
     icon: Boolean = false
 ) {
-    val bg = Main_Navy
-    val fg = White
     val noRipple = remember { MutableInteractionSource() }
-
     Box(
         modifier = Modifier
             .defaultMinSize(minHeight = 32.dp)
             .clip(RoundedCornerShape(20.dp))
-            .background(bg)
-            .clickable(
-                interactionSource = noRipple,
-                indication = null
-            ) { onClick() }
+            .background(Main_Navy)
+            .clickable(interactionSource = noRipple, indication = null) { onClick() }
             .padding(horizontal = 12.dp, vertical = 7.dp),
         contentAlignment = Alignment.Center
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Text(text, color = fg, style = MaterialTheme.typography.labelLarge)
-//            if (icon) {
-//                Icon(
-//                    painter = painterResource(id = com.crayon.wisl.R.drawable.ic_filter),
-//                    contentDescription = "필터",
-//                    tint = fg,
-//                    modifier = Modifier.size(14.dp)
-//                )
-//            }
-        }
+        Text(text, color = White, style = MaterialTheme.typography.labelLarge)
     }
 }
 
 @Composable
-private fun SelectedToken(
-    text: String,
-    onRemove: () -> Unit = {},
-    onClick: () -> Unit = {}
-) {
+private fun SelectedToken(text: String, onRemove: () -> Unit = {}, onClick: () -> Unit = {}) {
     val noRipple = remember { MutableInteractionSource() }
-
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(18.dp))
             .background(Main_Navy)
-            .clickable(
-                interactionSource = noRipple,
-                indication = null
-            ) { onClick() }
+            .clickable(interactionSource = noRipple, indication = null) { onClick() }
             .padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
         Row(
@@ -499,34 +613,23 @@ private fun SelectedToken(
                 tint = White,
                 modifier = Modifier
                     .size(16.dp)
-                    .clickable(
-                        interactionSource = noRipple,
-                        indication = null
-                    ) { onRemove() }
+                    .clickable(interactionSource = noRipple, indication = null) { onRemove() }
             )
         }
     }
 }
 
 @Composable
-private fun SelectableSingleChip(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
+private fun SelectableSingleChip(label: String, selected: Boolean, onClick: () -> Unit) {
     val bg = if (selected) Main_Navy else Light_Gray
     val fg = if (selected) White else Dark_Navy_01
     val noRipple = remember { MutableInteractionSource() }
-
     Box(
         modifier = Modifier
             .defaultMinSize(minHeight = 32.dp)
             .clip(RoundedCornerShape(20.dp))
             .background(bg)
-            .clickable(
-                interactionSource = noRipple,
-                indication = null
-            ) { onClick() }
+            .clickable(interactionSource = noRipple, indication = null) { onClick() }
             .padding(horizontal = 12.dp, vertical = 7.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -540,24 +643,16 @@ private fun SelectableSingleChip(
 }
 
 @Composable
-private fun SelectableMultiChip(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
+private fun SelectableMultiChip(label: String, selected: Boolean, onClick: () -> Unit) {
     val bg = if (selected) Main_Navy else Light_Gray
     val fg = if (selected) White else Dark_Navy_01
     val noRipple = remember { MutableInteractionSource() }
-
     Box(
         modifier = Modifier
             .defaultMinSize(minHeight = 32.dp)
             .clip(RoundedCornerShape(20.dp))
             .background(bg)
-            .clickable(
-                interactionSource = noRipple,
-                indication = null
-            ) { onClick() }
+            .clickable(interactionSource = noRipple, indication = null) { onClick() }
             .padding(horizontal = 12.dp, vertical = 7.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -572,14 +667,9 @@ private fun SelectableMultiChip(
 
 @RequiresApi(Build.VERSION_CODES.O)
 @Composable
-fun PopularPostCard(
-    post: Idea,
-    onClick: (String) -> Unit = {},
-    modifier: Modifier = Modifier
-) {
+fun PopularPostCard(post: Idea, onClick: (String) -> Unit = {}, modifier: Modifier = Modifier) {
     val fontScale = LocalDensity.current.fontScale
     val scrollContent = fontScale >= 1.2f
-
     Card(
         modifier = modifier
             .height(240.dp)
@@ -593,7 +683,10 @@ fun PopularPostCard(
                 .fillMaxSize()
                 .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 10.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 Box(
                     modifier = Modifier
                         .size(44.dp)
@@ -620,15 +713,14 @@ fun PopularPostCard(
                     Text(text = formatTimeAgo(post.createdAt), fontSize = 12.sp, color = Gray_01)
                 }
             }
-
             Row(
                 modifier = Modifier.weight(1f),
                 verticalAlignment = if (scrollContent) Alignment.Top else Alignment.CenterVertically
             ) {
-                val textAreaModifier =
-                    if (scrollContent) Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())
-                    else Modifier.weight(1f)
-
+                val textAreaModifier = if (scrollContent) Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .verticalScroll(rememberScrollState()) else Modifier.weight(1f)
                 Column(modifier = textAreaModifier) {
                     Text(
                         text = post.title,
@@ -647,7 +739,6 @@ fun PopularPostCard(
                         overflow = if (scrollContent) TextOverflow.Visible else TextOverflow.Ellipsis
                     )
                 }
-
                 post.thumbnailUrl?.let {
                     Spacer(modifier = Modifier.width(8.dp))
                     AsyncImage(
@@ -661,42 +752,46 @@ fun PopularPostCard(
                     )
                 }
             }
-
             Spacer(modifier = Modifier.height(8.dp))
-            HorizontalDivider(modifier = Modifier.fillMaxWidth(), thickness = 1.dp, color = Light_Gray)
+            HorizontalDivider(
+                modifier = Modifier.fillMaxWidth(),
+                thickness = 1.dp,
+                color = Light_Gray
+            )
             Spacer(modifier = Modifier.height(4.dp))
-
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            painter = painterResource(com.crayon.wisl.R.drawable.ic_heart_filled),
-                            contentDescription = "좋아요",
-                            tint = Main_Navy,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = post.likeCount.toString(),
-                            fontSize = 14.sp,
-                            color = Dark_Navy_01,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        painter = painterResource(com.crayon.wisl.R.drawable.ic_heart_filled),
+                        contentDescription = "좋아요",
+                        tint = Main_Navy,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = post.likeCount.toString(),
+                        fontSize = 14.sp,
+                        color = Dark_Navy_01,
+                        fontWeight = FontWeight.Medium
+                    )
                 }
-
                 Button(
-                    onClick = { /* 카테고리 */ },
+                    onClick = {},
                     colors = ButtonDefaults.buttonColors(containerColor = Main_Navy),
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     shape = RoundedCornerShape(20.dp),
                     modifier = Modifier.height(36.dp)
                 ) {
-                    Text(text = post.category, fontSize = 12.sp, color = White, fontWeight = FontWeight.Medium)
+                    Text(
+                        text = post.category,
+                        fontSize = 12.sp,
+                        color = White,
+                        fontWeight = FontWeight.Medium
+                    )
                 }
             }
         }
@@ -705,10 +800,7 @@ fun PopularPostCard(
 
 @RequiresApi(Build.VERSION_CODES.O)
 @Composable
-fun IdeaPostCard(
-    post: Idea,
-    onClick: (String) -> Unit = {}
-) {
+fun IdeaPostCard(post: Idea, onClick: (String) -> Unit = {}) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -720,10 +812,7 @@ fun IdeaPostCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.Top
         ) {
-            Row(
-                modifier = Modifier.weight(1f),
-                verticalAlignment = Alignment.Top
-            ) {
+            Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.Top) {
                 Box(
                     modifier = Modifier
                         .size(40.dp)
@@ -750,30 +839,33 @@ fun IdeaPostCard(
                     Text(text = formatTimeAgo(post.createdAt), fontSize = 14.sp, color = Gray_01)
                 }
             }
-
             Button(
-                onClick = { /* 카테고리 */ },
+                onClick = {},
                 colors = ButtonDefaults.buttonColors(containerColor = Main_Navy),
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 shape = RoundedCornerShape(20.dp),
                 modifier = Modifier.height(36.dp)
             ) {
-                Text(text = post.category, fontSize = 12.sp, color = White, fontWeight = FontWeight.Medium)
+                Text(
+                    text = post.category,
+                    fontSize = 12.sp,
+                    color = White,
+                    fontWeight = FontWeight.Medium
+                )
             }
         }
-
         Spacer(modifier = Modifier.height(12.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(text = post.title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Dark_Navy_01)
+                Text(
+                    text = post.title,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Dark_Navy_01
+                )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(text = post.content, fontSize = 14.sp, color = Gray_01, maxLines = 2)
             }
-
             post.thumbnailUrl?.let { imageUrl ->
                 Spacer(modifier = Modifier.width(12.dp))
                 AsyncImage(
@@ -786,9 +878,7 @@ fun IdeaPostCard(
                 )
             }
         }
-
         Spacer(modifier = Modifier.height(12.dp))
-
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
                 painter = painterResource(com.crayon.wisl.R.drawable.ic_heart_filled),
@@ -798,7 +888,6 @@ fun IdeaPostCard(
             )
             Spacer(modifier = Modifier.width(4.dp))
             Text(text = post.likeCount.toString(), fontSize = 13.sp, color = Dark_Navy_01)
-
             if (post.imageCount > 0) {
                 Spacer(modifier = Modifier.width(12.dp))
                 Icon(
@@ -812,7 +901,6 @@ fun IdeaPostCard(
             }
         }
         Spacer(modifier = Modifier.height(12.dp))
-
         HorizontalDivider(modifier = Modifier.fillMaxWidth(), thickness = 1.dp, color = Light_Gray)
     }
 }

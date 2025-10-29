@@ -24,9 +24,16 @@ class TokenAuthenticator @Inject constructor(
 
     @Synchronized
     override fun authenticate(route: Route?, response: Response): Request? {
-        Log.d(TAG, "토큰 갱신 시작 (응답 코드: ${response.code})")
+        val path = response.request.url.encodedPath
+        Log.d(TAG, "토큰 갱신 시작 (응답 코드: ${response.code}, path=$path)")
 
-        // 이미 3번 재시도한 경우 중단
+        // ✅ 인증이 필요 없는 공개 API라면 갱신 시도하지 않음
+        if (AuthInterceptor.SKIP_AUTH_PATHS.any { path.startsWith(it) }) {
+            Log.d(TAG, "➡️ 공개 API 경로에서 401 발생 ($path) → 토큰 갱신 스킵")
+            return null
+        }
+
+        // 이미 여러 번 재시도 했다면 중단
         if (responseCount(response) >= MAX_RETRY_COUNT) {
             Log.e(TAG, "최대 재시도 횟수 초과")
             return null

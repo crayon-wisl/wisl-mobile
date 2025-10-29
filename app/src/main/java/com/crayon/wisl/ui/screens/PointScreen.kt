@@ -37,7 +37,9 @@ import com.crayon.wisl.ui.theme.Yellow_02
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PointScreen() {
+fun PointScreen(
+    onNavigateToPointCharge: () -> Unit
+) {
     val allPointHistoryList = remember {
         listOf(
             PointHistory("2025.01.01. 12:12", "펀딩 후원", -3000, false),
@@ -122,7 +124,9 @@ fun PointScreen() {
 
                     // 충전 버튼
                     Button(
-                        onClick = { },
+                        onClick = {
+                            onNavigateToPointCharge()
+                        },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Yellow_02
                         ),

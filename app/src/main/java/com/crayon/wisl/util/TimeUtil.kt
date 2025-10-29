@@ -35,17 +35,24 @@ fun calculateTimeAgo(createdAt: String): String {
 }
 
 @RequiresApi(Build.VERSION_CODES.O)
-fun formatTimeAgo(iso: String): String {
-    return runCatching {
-        val created = OffsetDateTime.parse(iso, DateTimeFormatter.ISO_OFFSET_DATE_TIME)
-        val now = OffsetDateTime.now(ZoneId.systemDefault())
-        val minutes = ChronoUnit.MINUTES.between(created, now)
+fun formatTimeAgo(iso: String?): String {
+    if (iso.isNullOrBlank()) return "방금 전"  // null 처리
+
+    return try {
+        val instant = Instant.parse(iso)
+        val now = Instant.now()
+        val duration = Duration.between(instant, now)
+
         when {
-            minutes < 1 -> "방금 전"
-            minutes < 60 -> "${minutes}분 전"
-            minutes < 60 * 24 -> "${minutes / 60}시간 전"
-            minutes < 60 * 24 * 7 -> "${minutes / (60 * 24)}일 전"
-            else -> created.toLocalDate().toString()
+            duration.toMinutes() < 1 -> "방금 전"
+            duration.toMinutes() < 60 -> "${duration.toMinutes()}분 전"
+            duration.toHours() < 24 -> "${duration.toHours()}시간 전"
+            duration.toDays() < 7 -> "${duration.toDays()}일 전"
+            duration.toDays() < 30 -> "${duration.toDays() / 7}주 전"
+            duration.toDays() < 365 -> "${duration.toDays() / 30}개월 전"
+            else -> "${duration.toDays() / 365}년 전"
         }
-    }.getOrElse { "방금 전" }
+    } catch (e: Exception) {
+        "방금 전"  // 파싱 실패 시 기본값
+    }
 }

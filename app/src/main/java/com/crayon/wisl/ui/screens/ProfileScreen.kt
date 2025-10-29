@@ -116,7 +116,7 @@ fun ProfileScreen(
                 Quad("불러오는 중...", "-", "-", "0" /*, null*/)
             }
             is UserInfoState.Error, UserInfoState.Idle -> {
-                Quad("-", "-", "-", "0" /*, null*/)
+                Quad("닉네임", "정보 없음", "이메일", "0" /*, null*/)
             }
         }
 

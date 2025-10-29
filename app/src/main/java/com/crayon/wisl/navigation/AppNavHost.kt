@@ -1,6 +1,7 @@
 package com.crayon.wisl.navigation
 
 import android.annotation.SuppressLint
+import android.content.Intent
 import android.os.Build
 import android.util.Log
 import androidx.annotation.RequiresApi
@@ -22,6 +23,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.crayon.wisl.MainActivity
+import com.crayon.wisl.activity.PaymentsActivity
 import com.crayon.wisl.data.response.IdeaEditDto
 import com.crayon.wisl.ui.screens.AlarmScreen
 import com.crayon.wisl.ui.screens.ChatRoomScreen
@@ -291,10 +293,10 @@ fun AppNavHost(
 
 
         composable<FundingDetail> {  backStackEntry ->
-            // ① 라우트 인자 파싱
+            // 라우트 인자 파싱
             val args = backStackEntry.toRoute<FundingDetail>()
 
-            // ② 실제 상세 데이터 로드 (여기선 샘플로 대체)
+            // 실제 상세 데이터 로드 (여기선 샘플로 대체)
             //    주의: ui.screens 쪽의 모델과 navigation 라우트명이 같으니 풀 패키지로 구분
             val detail = remember(args.id) {
                 sampleFundingDetail().copy(
@@ -343,12 +345,6 @@ fun AppNavHost(
                 onNavigateToUpdatePassword = {
                     navController.navigate(UpdatePassword)
                 },
-                onNavigateToLogin = {
-                    navController.navigate(Login) {
-                        popUpTo(0) { inclusive = true }
-                        launchSingleTop = true
-                    }
-                }
             )
         }
 
@@ -484,7 +480,18 @@ fun AppNavHost(
         }
 
         composable<Point> {
-            PointScreen()
+            val context = androidx.compose.ui.platform.LocalContext.current
+            PointScreen(
+                onNavigateToPointCharge = {
+                    // PaymentsActivity로 이동
+                    val intent = Intent(context, PaymentsActivity::class.java).apply {
+                        putExtra("articleTitle", "포인트 충전")
+                        putExtra("orderNum", "POINT_${System.currentTimeMillis()}")
+                        putExtra("amount", 1000) // 기본 충전 금액 (원하는 금액으로 변경)
+                    }
+                    context.startActivity(intent)
+                },
+            )
         }
 
         composable<MyPost> {

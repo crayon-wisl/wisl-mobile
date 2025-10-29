@@ -1,5 +1,6 @@
 package com.crayon.wisl.viewmodel
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.crayon.wisl.data.response.Idea
@@ -9,131 +10,162 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import retrofit2.HttpException
 import javax.inject.Inject
-
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val ideaRepository: IdeaRepository
 ) : ViewModel() {
 
-    // 아이디어 목록 상태
     private val _ideas = MutableStateFlow<List<Idea>>(emptyList())
     val ideas: StateFlow<List<Idea>> = _ideas.asStateFlow()
 
-    // 로딩 상태
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
-    // 에러 상태
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
 
-    // 더 불러올 데이터가 있는지
     private val _hasNext = MutableStateFlow(true)
     val hasNext: StateFlow<Boolean> = _hasNext.asStateFlow()
 
-    // 검색어 상태 관리
     private val _searchQuery = MutableStateFlow<String?>(null)
     val searchQuery: StateFlow<String?> = _searchQuery.asStateFlow()
 
-    // 선택된 카테고리 상태 관리
-    private val _selectedCategory = MutableStateFlow<String?>(null)
-    val selectedCategory: StateFlow<String?> = _selectedCategory.asStateFlow()
+    private val _isInitialLoadComplete = MutableStateFlow(false)
+    val isInitialLoadComplete: StateFlow<Boolean> = _isInitialLoadComplete.asStateFlow()
 
-    init {
+    // init 블록 제거 - 화면에서 명시적으로 호출하도록 변경
+
+    /**
+     * 초기 데이터 로드 (lastIdeaId 없이)
+     */
+    fun loadIdeas() {
+        // 이미 로딩 중이거나 초기 로드가 완료된 경우 중복 호출 방지
+        if (_isLoading.value || _isInitialLoadComplete.value) {
+            Log.d("HomeViewModel", "⏸️ loadIdeas 중복 호출 차단 (isLoading=${_isLoading.value}, isComplete=${_isInitialLoadComplete.value})")
+            return
+        }
+
+        viewModelScope.launch {
+            _isLoading.value = true
+            _error.value = null
+
+            try {
+                Log.d("HomeViewModel", "📡 초기 아이디어 로드 시작")
+                val result = ideaRepository.getIdeas(lastIdeaId = null, size = 10)
+
+                result.onSuccess { response ->
+                    Log.d("HomeViewModel", "✅ 초기 로드 성공: ${response.ideas.size}개, hasNext=${response.hasNext}")
+                    _ideas.value = response.ideas
+                    _hasNext.value = response.hasNext
+                    _isInitialLoadComplete.value = true
+                }.onFailure { throwable ->
+                    Log.e("HomeViewModel", "❌ 초기 로드 실패: ${throwable.message}")
+                    handleFailure(throwable)
+                }
+            } catch (e: Exception) {
+                Log.e("HomeViewModel", "❌ 초기 로드 예외: ${e.message}")
+                _error.value = "아이디어를 불러오는데 실패했습니다."
+            } finally {
+                _isLoading.value = false
+            }
+        }
+    }
+
+    /**
+     * 추가 데이터 로드 (무한 스크롤용)
+     */
+    fun loadMoreIdeas() {
+        // 초기 로드 미완료 시 차단
+        if (!_isInitialLoadComplete.value) {
+            Log.d("HomeViewModel", "⏸️ 초기 로드 미완료 - 추가 로드 차단")
+            return
+        }
+
+        // 이미 로딩 중이면 차단
+        if (_isLoading.value) {
+            Log.d("HomeViewModel", "⏸️ 이미 로딩 중 - 추가 로드 차단")
+            return
+        }
+
+        // 더 이상 데이터가 없으면 차단
+        if (!_hasNext.value) {
+            Log.d("HomeViewModel", "⏸️ 더 이상 데이터 없음 - 추가 로드 차단")
+            return
+        }
+
+        viewModelScope.launch {
+            _isLoading.value = true
+
+            try {
+                val currentList = _ideas.value
+                val lastIdeaId = currentList.lastOrNull()?.ideasId
+
+                Log.d("HomeViewModel", "📡 추가 로드 시작 (lastIdeaId=$lastIdeaId, 현재 ${currentList.size}개)")
+
+                val result = ideaRepository.getIdeas(lastIdeaId = lastIdeaId, size = 10)
+
+                result.onSuccess { response ->
+                    if (response.ideas.isEmpty()) {
+                        Log.d("HomeViewModel", "📭 빈 응답 - 더 이상 데이터 없음")
+                        _hasNext.value = false
+                    } else {
+                        // 중복 제거하면서 병합
+                        val newIdeas = response.ideas.filter { newIdea ->
+                            currentList.none { it.ideasId == newIdea.ideasId }
+                        }
+                        val merged = currentList + newIdeas
+
+                        Log.d("HomeViewModel", "✅ 추가 로드 성공: 새로운 ${newIdeas.size}개 (총 ${merged.size}개), hasNext=${response.hasNext}")
+
+                        _ideas.value = merged
+                        _hasNext.value = response.hasNext
+                    }
+                }.onFailure { throwable ->
+                    Log.e("HomeViewModel", "❌ 추가 로드 실패: ${throwable.message}")
+                    handleFailure(throwable)
+                }
+            } catch (e: Exception) {
+                Log.e("HomeViewModel", "❌ 추가 로드 예외: ${e.message}")
+                _error.value = "추가 데이터를 불러오는데 실패했습니다."
+            } finally {
+                _isLoading.value = false
+            }
+        }
+    }
+
+    private fun handleFailure(throwable: Throwable) {
+        when {
+            throwable is HttpException && throwable.code() == 404 -> {
+                Log.d("HomeViewModel", "📭 404 에러 - 더 이상 데이터 없음")
+                _hasNext.value = false
+                // 404는 에러로 표시하지 않음
+            }
+            else -> {
+                _error.value = throwable.message ?: "데이터를 불러오는데 실패했습니다."
+            }
+        }
+    }
+
+    fun refresh() {
+        Log.d("HomeViewModel", "🔄 새로고침 시작")
+        _ideas.value = emptyList()
+        _hasNext.value = true
+        _error.value = null
+        _isInitialLoadComplete.value = false
         loadIdeas()
     }
 
-    /**
-     * 아이디어 목록 불러오기 (초기 로딩 또는 새로고침)
-     */
-    fun loadIdeas() {
-        viewModelScope.launch {
-            _isLoading.value = true
-            _error.value = null
-
-            ideaRepository.getIdeas(lastIdeaId = null, size = 10)
-                .onSuccess { response ->
-                    _ideas.value = response.ideas
-                    _hasNext.value = response.hasNext
-                }
-                .onFailure { throwable ->
-                    _error.value = throwable.message ?: "아이디어 목록을 불러오는데 실패했습니다."
-                }
-
-            _isLoading.value = false
-        }
-    }
-
-    /**
-     * 더 많은 아이디어 불러오기 (페이징)
-     */
-    fun loadMoreIdeas() {
-        if (_isLoading.value || !_hasNext.value) return
-
-        viewModelScope.launch {
-            _isLoading.value = true
-            _error.value = null
-
-            val lastIdeaId = _ideas.value.lastOrNull()?.ideasId
-
-            ideaRepository.getIdeas(lastIdeaId = lastIdeaId, size = 10)
-                .onSuccess { response ->
-                    _ideas.value = _ideas.value + response.ideas
-                    _hasNext.value = response.hasNext
-                }
-                .onFailure { throwable ->
-                    _error.value = throwable.message ?: "아이디어 목록을 불러오는데 실패했습니다."
-                }
-
-            _isLoading.value = false
-        }
-    }
-
-    /**
-     * 검색어 설정
-     */
     fun setSearchQuery(query: String) {
         _searchQuery.value = query
     }
 
-    /**
-     * 검색어 초기화
-     */
     fun clearSearchQuery() {
         _searchQuery.value = null
     }
 
-    /**
-     * 카테고리 선택/해제
-     */
-    fun toggleCategory(category: String) {
-        _selectedCategory.value = if (_selectedCategory.value == category) {
-            null
-        } else {
-            category
-        }
-    }
-
-    /**
-     * 카테고리 초기화
-     */
-    fun clearCategory() {
-        _selectedCategory.value = null
-    }
-
-    /**
-     * 모든 필터 초기화
-     */
-    fun clearAllFilters() {
-        _searchQuery.value = null
-        _selectedCategory.value = null
-    }
-
-    /**
-     * 에러 메시지 초기화
-     */
     fun clearError() {
         _error.value = null
     }

@@ -9,13 +9,13 @@ import retrofit2.http.POST
 import retrofit2.http.Query
 
 interface IdeaApi {
-    @GET("/ideas")
+    @GET("/ideas/ideas")
     suspend fun getIdeas(
         @Query("lastIdeaId") lastIdeaId: Int? = null,
         @Query("size") size: Int = 10
     ): IdeaResponse
 
-    @POST("/ideas")
+    @POST("/ideas/ideas")
     suspend fun createIdea(
         @Body body: IdeaRegisterRequest
     ): IdeaRegisterResponse

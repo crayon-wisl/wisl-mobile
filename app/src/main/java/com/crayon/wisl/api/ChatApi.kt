@@ -10,21 +10,21 @@ import retrofit2.http.Query
 
 interface ChatApi {
 
-    @GET("/chat-rooms")
+    @GET("/chattings/chat-rooms")
     suspend fun getChatRooms(): List<ChatRoom>
 
-    @DELETE("/chat-rooms/{roomId}")
+    @DELETE("/chattings/chat-rooms/{roomId}")
     suspend fun exitChatRoom(@Path("roomId") roomId: Int)
 
-    @GET("/chat-rooms/{roomId}")
+    @GET("/chattings/chat-rooms/{roomId}")
     suspend fun getRoomMessages(
         @Path("roomId") roomId: Int,
         @Query("size") size: Int = 20
     ): ChatMessageResponse
 
-    @PATCH("/chat-rooms/{roomId}/mark-as-read")
+    @PATCH("/chattings/chat-rooms/{roomId}/mark-as-read")
     suspend fun markRoomAsRead(@Path("roomId") roomId: Int): Unit
 
-    @PATCH("/chat-rooms/{roomId}")
+    @PATCH("/chattings/chat-rooms/{roomId}")
     suspend fun completeContract(@Path("roomId") roomId: Int): Unit
 }

@@ -103,6 +103,7 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+        viewBinding = true
     }
 }
 
@@ -184,6 +185,14 @@ dependencies {
     implementation("com.google.protobuf:protobuf-javalite:3.25.3")
 
     implementation("javax.annotation:javax.annotation-api:1.3.2")
+
+    val toss_version = "0.1.14"
+
+    // toss payments sdk
+    implementation ("com.github.tosspayments:payment-sdk-android:$toss_version")
+
+    // 필수: 웹뷰 관련 (토스 페이먼츠에서 사용)
+    implementation("androidx.webkit:webkit:1.7.0")
 
 }
 

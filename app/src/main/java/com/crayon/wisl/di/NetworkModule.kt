@@ -1,7 +1,9 @@
 package com.crayon.wisl.di
 
+import android.content.Context
 import com.crayon.wisl.BuildConfig
 import com.crayon.wisl.api.AlarmApi
+import com.crayon.wisl.api.ApiService
 import com.crayon.wisl.api.AuthApi
 import com.crayon.wisl.api.ChatApi
 import com.crayon.wisl.api.IdeaApi
@@ -128,5 +130,11 @@ object NetworkModule {
     @Singleton
     fun provideIdeaApi(retrofit: Retrofit): IdeaApi {
         return retrofit.create(IdeaApi::class.java)
+    }
+
+    @Provides
+    @Singleton
+    fun provideApiService(retrofit: Retrofit): ApiService {
+        return retrofit.create(ApiService::class.java)
     }
 }
