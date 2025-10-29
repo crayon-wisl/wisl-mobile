@@ -61,6 +61,8 @@ object UpdatePassword
 @Serializable
 data class FundingDetail(val id: String, val title: String)
 @Serializable
+object FundingRegister
+@Serializable
 object FundingCheckout
 
 @Serializable

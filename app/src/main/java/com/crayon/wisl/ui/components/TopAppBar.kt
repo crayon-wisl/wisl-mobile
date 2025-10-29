@@ -282,6 +282,7 @@ fun getTopBarTitle(navController: NavHostController): String {
         dest.hasRoute(MyComments::class) -> "댓글단 글 목록"
         dest.hasRoute(MyFunding::class) -> "펀딩 후원 목록"
         dest.hasRoute(Funding::class) -> "펀딩"
+        dest.hasRoute(FundingRegister::class) -> "펀딩 등록"
         dest.hasRoute(MyContracts::class) -> "계약서 목록"
         dest.hasRoute(UpdatePassword::class) -> "비밀번호 변경"
         dest.hasRoute(FundingCheckout::class) -> "프로젝트 후원하기"
@@ -353,6 +354,16 @@ fun TopBarActions(
                 enabled = isRegisterEnabled,
                 onClick = onRegisterClick,
                 fontSize = 13
+            )
+        }
+
+        // 펀딩 등록: 등록 버튼
+        dest?.hasRoute(FundingRegister::class) == true -> {
+            NoRippleTextButton(
+                text = "등록",
+                enabled = isRegisterEnabled,
+                onClick = onRegisterClick,
+                fontSize = 16
             )
         }
 

@@ -23,6 +23,7 @@ import com.crayon.wisl.ui.screens.CompanySignUpScreen
 import com.crayon.wisl.ui.screens.ForgotPasswordScreen
 import com.crayon.wisl.ui.screens.FundingCheckoutScreen
 import com.crayon.wisl.ui.screens.FundingDetailScreen
+import com.crayon.wisl.ui.screens.FundingRegisterScreen
 import com.crayon.wisl.ui.screens.FundingScreen
 import com.crayon.wisl.ui.screens.HomeScreen
 import com.crayon.wisl.ui.screens.IdeaDetailScreen
@@ -214,6 +215,7 @@ fun AppNavHost(
 
         composable<Funding> {
             FundingScreen(
+                onClickAdd = { navController.navigate(FundingRegister) },
                 onClickItem = { item ->
                     // navigation 라우트로 타입-세이프 이동
                     navController.navigate(
@@ -223,6 +225,14 @@ fun AppNavHost(
                         )
                     )
                 }
+            )
+        }
+
+        composable<FundingRegister> {
+            FundingRegisterScreen(
+                onBack = { navController.popBackStack() },
+                onRegisterStateChanged = { enabled -> onRegisterStateChanged(enabled) },
+                onRegisterClickChanged = { callback -> onRegisterClickChanged(callback) }
             )
         }
 
