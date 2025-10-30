@@ -32,8 +32,8 @@ class PlanningRepositoryImpl @Inject constructor(
         sort: SortType
     ): Page {
         val res = api.getPlannings(
-            category = categories?.toList(),
-            status = statuses?.toList(),
+            category = categories?.map { it.name },
+            status = statuses?.map { it.name },
             cursor = cursor,
             title = title,
             size = size,

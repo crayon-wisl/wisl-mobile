@@ -11,6 +11,7 @@ import com.crayon.wisl.data.response.CommentRegisterResponse
 import com.crayon.wisl.data.response.PlanningDetailResponse
 import com.crayon.wisl.data.response.ProposalRegisterResponse
 import com.crayon.wisl.repository.PlanningRepository
+import com.crayon.wisl.repository.ProposalRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,7 +36,8 @@ data class ProposalDetailState(
 
 @HiltViewModel
 class PlanningDetailViewModel @Inject constructor(
-    private val repo: PlanningRepository
+    private val repo: PlanningRepository,
+    private val proposalRepo: ProposalRepository
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(ProposalDetailState())
@@ -95,6 +97,26 @@ class PlanningDetailViewModel @Inject constructor(
         runCatching { repo.postComment(planningId, body) }
             .onSuccess { refreshComments(planningId) }
             .onFailure { e -> toast("댓글 등록 실패: ${e.message}") }
+    }
+
+    /** 제안 수락 */
+    fun acceptProposal(proposalId: Long, planningId: Long) = viewModelScope.launch {
+        runCatching { proposalRepo.acceptProposal(proposalId) }
+            .onSuccess {
+                toast("제안이 수락되었습니다.")
+                refreshProposals(planningId)  // 최신 목록 반영
+            }
+            .onFailure { e -> toast("수락 실패: ${e.message}") }
+    }
+
+    /** 제안 거절 */
+    fun rejectProposal(proposalId: Long, planningId: Long) = viewModelScope.launch {
+        runCatching { proposalRepo.rejectProposal(proposalId) }
+            .onSuccess {
+                toast("제안이 거절되었습니다.")
+                refreshProposals(planningId)
+            }
+            .onFailure { e -> toast("거절 실패: ${e.message}") }
     }
 
     fun updateComment(commentId: Long, newText: String) = viewModelScope.launch {

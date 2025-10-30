@@ -137,6 +137,11 @@ fun ProposalScreen(
         }
     }
 
+    // 화면 진입 시 초기 데이터 로드
+    LaunchedEffect(Unit) {
+        vm.refresh()
+    }
+
     val listState = rememberLazyListState()
     // 바닥 근처 도달 시 다음 페이지
     LaunchedEffect(listState.firstVisibleItemIndex, listState.layoutInfo.totalItemsCount) {
@@ -202,21 +207,115 @@ fun ProposalScreen(
                     contentPadding = PaddingValues(bottom = innerPadding.calculateBottomPadding()),
                     modifier = Modifier.fillMaxSize()
                 ) {
+                    // 로딩 중이고 데이터가 없을 때
+                    if (state.loading && state.items.isEmpty()) {
+                        item(key = "loading") {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 100.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator(color = Main_Navy)
+                            }
+                        }
+                    }
+                    // 에러가 있을 때
+                    else if (state.error != null) {
+                        item(key = "error") {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 80.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Text(
+                                        text = "데이터를 불러올 수 없습니다",
+                                        fontSize = 16.sp,
+                                        color = Gray_01,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    Spacer(Modifier.height(8.dp))
+                                    Text(
+                                        text = state.error ?: "",
+                                        fontSize = 14.sp,
+                                        color = Light_Gray,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    // 데이터가 없을 때
+                    else if (state.items.isEmpty()) {
+                        item(key = "empty") {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 80.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_idea),
+                                        contentDescription = null,
+                                        tint = Light_Gray,
+                                        modifier = Modifier.size(48.dp)
+                                    )
+                                    Spacer(Modifier.height(16.dp))
+                                    Text(
+                                        text = "아직 등록된 기획안이 없습니다",
+                                        fontSize = 16.sp,
+                                        color = Gray_01,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    Spacer(Modifier.height(8.dp))
+                                    Text(
+                                        text = "첫 기획안을 등록해보세요!",
+                                        fontSize = 14.sp,
+                                        color = Light_Gray,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    // 데이터가 있을 때
+                    else {
+                        val lastIndex = state.items.lastIndex
 
-                    val lastIndex = state.items.lastIndex
+                        itemsIndexed(state.items, key = { _, it -> it.id }) { index, item ->
+                            val topPad = if (index == 0) 14.dp else 14.dp
+                            ProposalRow(
+                                item = item,
+                                topPadding = topPad,
+                                onClick = { onClickItem(item) }
+                            )
+                            if (index != lastIndex) {
+                                HorizontalDivider(thickness = 1.dp, color = Gray_01)
+                            }
+                        }
 
-                    itemsIndexed(
-                        items = state.items,
-                        key = { index, item -> "${item.id}_$index" }  // id와 index 조합으로 고유한 키 생성
-                    ) { index, item ->
-                        val topPad = if (index == 0) 14.dp else 14.dp
-                        ProposalRow(
-                            item = item,
-                            topPadding = topPad,
-                            onClick = { onClickItem(item) }
-                        )
-                        if (index != lastIndex) {
-                            HorizontalDivider(thickness = 1.dp, color = Gray_01)
+                        // 더 로딩 중일 때 하단 인디케이터
+                        if (state.loading) {
+                            item(key = "bottom_loading") {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    CircularProgressIndicator(
+                                        color = Main_Navy,
+                                        modifier = Modifier.size(32.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                 }

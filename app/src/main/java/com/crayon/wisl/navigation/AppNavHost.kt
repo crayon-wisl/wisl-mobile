@@ -238,15 +238,8 @@ fun AppNavHost(
             val args = backStackEntry.toRoute<ProposalDetail>()
             val id = args.id
 
-            val vm: PlanningDetailViewModel = hiltViewModel()
-            val state by vm.state.collectAsState()
-
-            LaunchedEffect(id) {
-                vm.loadDetail(id)
-            }
-
             ProposalDetailScreen(
-                item = state.item,
+                planningId = id,
                 onBack = { navController.popBackStack() },
                 onOpenOffer = { offer ->
                     navController.navigate(ProposalOffer(id = offer.id, author = offer.author))

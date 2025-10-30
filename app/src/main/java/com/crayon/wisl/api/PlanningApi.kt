@@ -22,24 +22,24 @@ import retrofit2.http.Query
 
 
 interface PlanningApi {
-    @GET("/plannings")
+    @GET("/plannings/plannings")
     suspend fun getPlannings(
-        @Query("category") category: List<Category>? = null,
-        @Query("status") status: List<PlanningStatus>? = null,
+        @Query("category") category: List<String>? = null,
+        @Query("status") status: List<String>? = null,
         @Query("cursor") cursor: String? = null,
         @Query("title") title: String? = null,
         @Query("size") size: Int = 10,
         @Query("sortType") sortType: SortType = SortType.LATEST
     ): SliceResponsePlanningsScrollResponse
 
-    @GET("/plannings/{planningId}")
+    @GET("/plannings/plannings/{planningId}")
     suspend fun getPlanningDetail(
         @Path("planningId") id: Long
     ): PlanningDetailResponse
 
     // com/crayon/wisl/api/PlanningApi.kt
     @Multipart
-    @POST("/plannings")
+    @POST("/plannings/plannings")
     suspend fun registerPlanning(
         @Part("title") title: RequestBody,
         @Part("content") content: RequestBody,
@@ -48,40 +48,40 @@ interface PlanningApi {
     ): PlanningRegisterResponse
 
     // ---- 추가: 좋아요 토글 ----
-    @POST("/plannings/{planningId}/likes")
+    @POST("/plannings/plannings/{planningId}/likes")
     suspend fun toggleLike(@Path("planningId") id: Long): LikeResponse
 
     // ---- 추가: 댓글 ----
-    @GET("/plannings/{planningId}/comments")
+    @GET("/plannings/plannings/{planningId}/comments")
     suspend fun getComments(@Path("planningId") id: Long): List<CommentRegisterResponse>
 
-    @POST("/plannings/{planningId}/comment")
+    @POST("/plannings/plannings/{planningId}/comment")
     suspend fun postComment(
         @Path("planningId") id: Long,
         @Body body: CommentRegisterRequest
     ): CommentRegisterResponse
 
-    @PATCH("/plannings/comments/{commentId}")
+    @PATCH("/plannings/plannings/comments/{commentId}")
     suspend fun updateComment(
         @Path("commentId") commentId: Long,
         @Body newText: String
     ): CommentUpdateResponse
 
-    @DELETE("/plannings/comments/{commentId}")
+    @DELETE("/plannings/plannings/comments/{commentId}")
     suspend fun deleteComment(@Path("commentId") commentId: Long)
 
-    @POST("/plannings/comments/{commentId}")
+    @POST("/plannings/plannings/comments/{commentId}")
     suspend fun checkCommentPassword(
         @Path("commentId") commentId: Long,
         @Body body: PasswordCheckRequest
     ): Boolean
 
     // ---- 추가: 제안서 (기획안 하위) ----
-    @GET("/plannings/{planningId}/proposals")
+    @GET("/plannings/plannings/{planningId}/proposals")
     suspend fun getProposalsByPlanning(@Path("planningId") planningId: Long): List<ProposalRegisterResponse>
 
     @Multipart
-    @POST("/plannings/{planningId}/proposals")
+    @POST("/plannings/plannings/{planningId}/proposals")
     suspend fun registerProposal(
         @Path("planningId") planningId: Long,
         @Part("title") title: RequestBody,
@@ -89,7 +89,7 @@ interface PlanningApi {
     ): ProposalRegisterResponse
 
     // ---- 추가: 기획안 수정/삭제/상태 ----
-    @Multipart @PUT("/plannings/{planningId}")
+    @Multipart @PUT("/plannings/plannings/{planningId}")
     suspend fun updatePlanning(
         @Path("planningId") planningId: Long,
         @Part("title") title: RequestBody,
@@ -98,10 +98,10 @@ interface PlanningApi {
         @Part pdf: MultipartBody.Part? = null // 파일 변경 없으면 null
     ): PlanningRegisterResponse
 
-    @DELETE("/plannings/{planningId}")
+    @DELETE("/plannings/plannings/{planningId}")
     suspend fun deletePlanning(@Path("planningId") planningId: Long)
 
-    @PATCH("/plannings/{planningId}")
+    @PATCH("/plannings/plannings/{planningId}")
     suspend fun markPlanningMatched(@Path("planningId") planningId: Long)
 }
 

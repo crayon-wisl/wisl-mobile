@@ -1,4 +1,4 @@
-package com.crayon.wisl.data.response
+package com.crayon.wisl.data.request
 
 import kotlinx.serialization.Serializable
 
