@@ -102,4 +102,6 @@ class PlanningRepositoryImpl @Inject constructor(
     override suspend fun deletePlanning(planningId: Long) = api.deletePlanning(planningId)
 
     override suspend fun markMatched(planningId: Long) = api.markPlanningMatched(planningId)
+
+    override suspend fun getPlanningCommentHistory() = api.getPlanningCommentHistory()
 }

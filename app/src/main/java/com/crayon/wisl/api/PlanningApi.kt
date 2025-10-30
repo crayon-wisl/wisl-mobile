@@ -103,6 +103,9 @@ interface PlanningApi {
 
     @PATCH("/plannings/plannings/{planningId}")
     suspend fun markPlanningMatched(@Path("planningId") planningId: Long)
+
+    @GET("/plannings/plannings/comments/history")
+    suspend fun getPlanningCommentHistory(): List<PlanningCommentHistoryResponse>
 }
 
 enum class SortType { LATEST, POPULAR }
