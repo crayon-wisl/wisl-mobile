@@ -140,7 +140,8 @@ data class FundingPlanningResponse(
     val planningId: Long,
     val planningTitle: String,
     val planner: String,
-    val status: FundingPlanningStatus
+    val status: FundingPlanningStatus,
+    val plannerId: Long
 )
 
 @Serializable

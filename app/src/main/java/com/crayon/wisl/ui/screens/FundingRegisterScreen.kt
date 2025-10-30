@@ -2,8 +2,11 @@ package com.crayon.wisl.ui.screens
 
 import android.content.ContentResolver
 import android.net.Uri
+import android.os.Build
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -38,6 +41,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -46,11 +50,11 @@ import com.crayon.wisl.R
 import com.crayon.wisl.data.response.Category
 import com.crayon.wisl.ui.theme.*
 import com.crayon.wisl.viewmodel.FundingRegisterViewModel
-import kotlinx.serialization.SerialName
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
+import okio.BufferedSink
 import java.text.DecimalFormat
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -66,6 +70,7 @@ data class RewardItem(
     var rewardDetail: String = ""
 )
 
+@RequiresApi(Build.VERSION_CODES.O)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FundingRegisterScreen(
@@ -73,15 +78,25 @@ fun FundingRegisterScreen(
     onRegisterStateChanged: (Boolean) -> Unit = {},
     onRegisterClickChanged: (() -> Unit) -> Unit = {}
 ) {
-    val vm: FundingRegisterViewModel = hiltViewModel()
     val context = LocalContext.current
     val resolver = context.contentResolver
+
+    // ViewModel (하나만 사용)
+    val registerVm: FundingRegisterViewModel = hiltViewModel()
+
+    // 최초 1회: 계약 완료 기획안 로드
+    LaunchedEffect(Unit) { registerVm.loadContractedPlannings() }
+
+    // 선택된 계약 기획안/목록/로딩
+    val selectedPlanning by registerVm.selectedPlanning.collectAsState()
+    val contracted by registerVm.contracted.collectAsState()
+    val loadingContracted by registerVm.loading.collectAsState()
 
     var title by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var thumbnailUri by remember { mutableStateOf<Uri?>(null) }
 
-    // ✅ Category를 String이 아니라 enum으로 들고간다 (Planning과 동일 패턴)
+    // ✅ Category는 enum
     var category by remember { mutableStateOf<Category?>(null) }
 
     var pdfUri by remember { mutableStateOf<Uri?>(null) }
@@ -118,7 +133,7 @@ fun FundingRegisterScreen(
         }
     }
 
-    // 등록 버튼 활성화 조건
+    // 등록 버튼 활성화 조건 (+ 계약 기획안 필수)
     val isValid = title.isNotBlank() &&
             description.isNotBlank() &&
             thumbnailUri != null &&
@@ -128,71 +143,64 @@ fun FundingRegisterScreen(
             endDate != null &&
             paymentDate != null &&
             shippingDate != null &&
-            rewards.isNotEmpty()
+            rewards.isNotEmpty() &&
+            selectedPlanning != null
 
     LaunchedEffect(isValid) { onRegisterStateChanged(isValid) }
 
-    // 등록 버튼 클릭 연결 (UI 변화 없음)
+    // 등록 버튼 클릭 연결: 여기서 RequestBody/Multipart 모두 생성
     LaunchedEffect(Unit) {
         onRegisterClickChanged {
             if (!isValid) return@onRegisterClickChanged
-            // 👉 API 파라미터 변환 (UI는 그대로, 내부만 가공)
-            val titlePart = title.toPart()
-            val contentPart = description.toPart()
-            val categoryPart = category!!.name.toPart() // 서버는 enum.name 수신 (Planning과 동일)
-            val targetAmountPart = targetAmount.toPart()
 
-            // 날짜는 yyyy-MM-dd로 전송(서버 포맷 맞춰 필요시 수정)
-            val fmt = DateTimeFormatter.ofPattern("yyyy-MM-dd")
-            val startPart = startDate!!.format(fmt).toPart()
-            val endPart = endDate!!.format(fmt).toPart()
-            val payPart = paymentDate!!.format(fmt).toPart()
-            val shipPart = shippingDate!!.format(fmt).toPart()
-
-            // 파일 멀티파트
-            val thumbPart = thumbnailUri!!.toMultipart(
-                resolver = resolver,
-                partName = "thumbnail",
-                fileName = resolver.getFileName(thumbnailUri!!) ?: "thumbnail.jpg"
-            )
-            val pdfPart = (pdfUri ?: Uri.EMPTY).let { uri ->
-                if (uri == Uri.EMPTY) {
-                    // 서버가 필수라면 빈 파일 대신 에러 처리 필요
-                    // 여기서는 안전하게 더미 0바이트 전송
-                    emptyFilePart("fundingFile", "empty.pdf")
-                } else {
-                    uri.toMultipart(
-                        resolver = resolver,
-                        partName = "fundingFile",
-                        fileName = resolver.getFileName(uri) ?: "content.pdf"
-                    )
-                }
+            // 필수 파일 체크
+            val thumb = thumbnailUri
+            if (thumb == null) {
+                Toast.makeText(context, "대표 이미지를 선택하세요.", Toast.LENGTH_SHORT).show()
+                return@onRegisterClickChanged
             }
+            // 텍스트 파라미터
+            val titleRb = title.toPart()
+            val contentRb = description.toPart()
+            val categoryRb = (category ?: Category.DIGITAL_IT).name.toPart()
+            val targetAmountRb = targetAmount.toPart()
 
-            // TODO: 실제 값으로 치환(현재는 UI에 입력창이 없으므로 더미)
-            val plannerIdPart = 1L.toPart()
-            val planningIdPart = 1L.toPart()
+            val fmt = DateTimeFormatter.ISO_DATE
+            val fundingStartDateRb = startDate!!.format(fmt).toPart()
+            val fundingEndDateRb = endDate!!.format(fmt).toPart()
+            val paymentDateRb = paymentDate!!.format(fmt).toPart()
+            val deliveryDateRb = shippingDate!!.format(fmt).toPart()
 
-            vm.register(
-                title = titlePart,
-                content = contentPart,
-                category = categoryPart,
+            // 파일 파라미터
+            val thumbPart = thumb.toMultipart(resolver, "thumbnail", resolver.getFileName(thumb) ?: "thumbnail.jpg")
+            val pdfPart =
+                pdfUri?.toMultipart(resolver, "fundingFile", pdfName ?: "attachment.pdf")
+                    ?: emptyFilePart("fundingFile", "empty.bin")
+
+            // ViewModel 내부에서 selectedPlanning(planningId, plannerId)을 읽어 RequestBody로 변환해서 전달
+            registerVm.register(
+                title = titleRb,
+                content = contentRb,
+                category = categoryRb,
                 thumbnail = thumbPart,
-                targetAmount = targetAmountPart,
+                targetAmount = targetAmountRb,
                 fundingFile = pdfPart,
-                fundingStartDate = startPart,
-                fundingEndDate = endPart,
-                paymentDate = payPart,
-                deliveryDate = shipPart,
-                plannerId = plannerIdPart,
-                planningId = planningIdPart,
-                onDone = { onBack() },
-                onError = { /* 스낵바/토스트 연결 지점 */ }
+                fundingStartDate = fundingStartDateRb,
+                fundingEndDate = fundingEndDateRb,
+                paymentDate = paymentDateRb,
+                deliveryDate = deliveryDateRb,
+                onDone = { id ->
+                    Toast.makeText(context, "등록 완료 (#$id)", Toast.LENGTH_SHORT).show()
+                    onBack()
+                },
+                onError = { msg ->
+                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                }
             )
         }
     }
 
-    // ---------------- UI (변경 없음, 단 category는 enum.displayName으로 표기) ----------------
+    // ---------------- UI ----------------
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -316,7 +324,7 @@ fun FundingRegisterScreen(
 
         Spacer(Modifier.height(16.dp))
 
-        // 목표 금액 (UI 그대로)
+        // 목표 금액
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -412,16 +420,130 @@ fun FundingRegisterScreen(
 
         Spacer(Modifier.height(16.dp))
 
-        // ✅ CategoryPickerRow: enum 사용(표시는 displayName) - UI 모양은 동일
+        // ✅ 카테고리 (enum 기반)
         CategoryPickerRow(
             selected = category,
             expanded = expandedCategoryMenu,
             onExpandedChange = { expandedCategoryMenu = it },
-            onCategorySelected = { selectedCategory ->
-                category = selectedCategory
-                expandedCategoryMenu = false
-            }
+            onCategorySelected = { selected -> category = selected }
         )
+
+        Spacer(Modifier.height(16.dp))
+
+        // ✅ 계약 기획안 선택 (== CategoryPickerRow 밖으로 이동)
+        Text(
+            text = "계약 기획안",
+            color = Dark_Navy_01,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+        )
+        Spacer(Modifier.height(8.dp))
+
+        var showPlanningSheet by remember { mutableStateOf(false) }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(5.dp))
+                .background(LLightGray)
+                .clickable { showPlanningSheet = true }
+                .padding(horizontal = 12.dp, vertical = 12.dp)
+        ) {
+            Text(
+                text = selectedPlanning?.let { "(${it.planningId}) ${it.planningTitle} · ${it.planner}" }
+                    ?: "선택해주세요.",
+                color = Gray_01,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1
+            )
+        }
+
+        if (showPlanningSheet) {
+            val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            ModalBottomSheet(
+                onDismissRequest = { showPlanningSheet = false },
+                sheetState = sheetState,
+                containerColor = White,
+                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                dragHandle = null
+            ) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                ) {
+                    Text("계약 완료한 기획안", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Dark_Navy_01)
+                    Spacer(Modifier.height(12.dp))
+
+                    when {
+                        loadingContracted -> {
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 32.dp),
+                                contentAlignment = Alignment.Center
+                            ) { CircularProgressIndicator(color = Main_Navy) }
+                        }
+                        contracted.isEmpty() -> {
+                            Text("표시할 기획안이 없습니다.", color = Gray_01)
+                        }
+                        else -> {
+                            androidx.compose.foundation.lazy.LazyColumn(
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                items(contracted.size) { idx ->
+                                    val it = contracted[idx]
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(LLightGray)
+                                            .clickable {
+                                                registerVm.selectPlanning(it)
+                                                showPlanningSheet = false
+                                            }
+                                            .padding(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text(
+                                                "(${it.planningId}) ${it.planningTitle}",
+                                                fontSize = 14.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = Black,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Spacer(Modifier.height(4.dp))
+                                            Text(
+                                                "${it.planner} (#${it.plannerId})",
+                                                fontSize = 12.sp,
+                                                color = Gray_01,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        val isSel = selectedPlanning?.planningId == it.planningId
+                                        RadioButton(
+                                            selected = isSel,
+                                            onClick = {
+                                                registerVm.selectPlanning(it)
+                                                showPlanningSheet = false
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(16.dp))
+                }
+            }
+        }
 
         Spacer(Modifier.height(24.dp))
 
@@ -627,7 +749,7 @@ fun FundingRegisterScreen(
 
         Spacer(Modifier.height(16.dp))
 
-        // 선물 구성 (UI 동일)
+        // 선물 구성
         Text(
             text = "선물 구성",
             color = Black,
@@ -643,9 +765,7 @@ fun FundingRegisterScreen(
                 onRewardChange = { updated ->
                     rewards = rewards.toMutableList().apply { set(index, updated) }
                 },
-                onDelete = {
-                    rewards = rewards.toMutableList().apply { removeAt(index) }
-                }
+                onDelete = { rewards = rewards.toMutableList().apply { removeAt(index) } }
             )
             Spacer(Modifier.height(12.dp))
         }
@@ -676,7 +796,7 @@ fun FundingRegisterScreen(
     // 🔥 오늘 날짜
     val today = LocalDate.now()
 
-    // DatePicker 다이얼로그들 (UI 그대로)
+    // DatePicker 다이얼로그들
     if (showStartDatePicker) {
         DatePickerDialog(
             onDateSelected = { startDate = it },
@@ -800,7 +920,7 @@ fun CategoryPickerRow(
 }
 
 // ------------------------------------------------------------
-// 나머지 공용/보조 함수들 (UI 컴포넌트/포맷팅/멀티파트 변환)
+// 공용/보조 함수들
 // ------------------------------------------------------------
 
 // 천 단위 콤마
@@ -825,7 +945,7 @@ private fun ContentResolver.getFileName(uri: Uri): String? {
     }
 }
 
-// ✅ okio.source 없이 InputStream → BufferedSink 복사(호환성 최고)
+// InputStream → Multipart
 private fun Uri.toMultipart(
     resolver: ContentResolver,
     partName: String,
@@ -834,7 +954,7 @@ private fun Uri.toMultipart(
     val mime = resolver.getType(this) ?: "application/octet-stream"
     val rb = object : RequestBody() {
         override fun contentType() = mime.toMediaTypeOrNull()
-        override fun writeTo(sink: okio.BufferedSink) {
+        override fun writeTo(sink: BufferedSink) {
             val buf = ByteArray(DEFAULT_BUFFER_SIZE)
             resolver.openInputStream(this@toMultipart)?.use { ins ->
                 while (true) {
@@ -854,8 +974,7 @@ private fun emptyFilePart(partName: String, fileName: String): MultipartBody.Par
     return MultipartBody.Part.createFormData(partName, fileName, rb)
 }
 
-// -------- (기존 DatePicker/RewardItemCard/PressableMenuItem 등 UI 구성요소는 네 코드 그대로 사용) --------
-
+@RequiresApi(Build.VERSION_CODES.O)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DatePickerField(
@@ -895,6 +1014,7 @@ fun DatePickerField(
     }
 }
 
+@RequiresApi(Build.VERSION_CODES.O)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DatePickerDialog(
@@ -905,6 +1025,7 @@ fun DatePickerDialog(
 ) {
     val datePickerState = rememberDatePickerState(
         selectableDates = object : SelectableDates {
+            @RequiresApi(Build.VERSION_CODES.O)
             override fun isSelectableDate(utcTimeMillis: Long): Boolean {
                 val date = java.time.Instant.ofEpochMilli(utcTimeMillis)
                     .atZone(java.time.ZoneId.systemDefault())
@@ -916,7 +1037,7 @@ fun DatePickerDialog(
         }
     )
 
-    androidx.compose.material3.DatePickerDialog(
+    DatePickerDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
             TextButton(
