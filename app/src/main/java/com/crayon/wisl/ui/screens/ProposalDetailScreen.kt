@@ -352,6 +352,8 @@
             containerColor = White,
             bottomBar = {
                 DetailBottomBar(
+                    likeCount = state.item?.likeNum ?: 0,
+                    shareCount = state.item?.shareNum ?: 0,
                     onPropose = { showSheet = true }
                 )
             }
@@ -662,17 +664,15 @@
 
             Spacer(Modifier.height(8.dp))
 
-            // 좋아요/제안 수: 상세 응답 숫자 사용
+            // 제안 수 표시
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(painterResource(R.drawable.ic_heart_filled), null, tint = Main_Navy)
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    (item?.likeNum ?: 0).toString(),
+                    (item?.suggestNum ?: 0).toString(),
                     fontWeight = FontWeight.SemiBold, color = Main_Navy, fontSize = 15.sp
                 )
                 Text("개 기업 제안 중", fontWeight = FontWeight.SemiBold, color = Black, fontSize = 15.sp)
-                Spacer(Modifier.width(6.dp))
-                Text((item?.suggestNum ?: 0).toString(), fontWeight = FontWeight.SemiBold, color = Main_Navy, fontSize = 15.sp)
             }
         }
     }
@@ -1588,7 +1588,11 @@
     /* ──────────────────────────────────────────────────────────────── */
 
     @Composable
-    private fun DetailBottomBar(onPropose: () -> Unit) {
+    private fun DetailBottomBar(
+        likeCount: Int,
+        shareCount: Int,
+        onPropose: () -> Unit
+    ) {
         Surface(color = White, shadowElevation = 8.dp) {
             Column {
                 HorizontalDivider(
@@ -1609,8 +1613,8 @@
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(23.dp)
                     ) {
-                        BottomAction(icon = R.drawable.ic_heart_empty, label = "132")
-                        BottomAction(icon = R.drawable.ic_share, label = "32")
+                        BottomAction(icon = R.drawable.ic_heart_empty, label = likeCount.toString())
+                        BottomAction(icon = R.drawable.ic_share, label = shareCount.toString())
                     }
 
                     Spacer(Modifier.width(26.dp)) // 아이콘과 버튼 사이 간격

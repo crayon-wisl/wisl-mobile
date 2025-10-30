@@ -68,7 +68,8 @@ data class ProposalItem(
     val category: String,
     val title: String,
     val summary: String,
-    val status: ProposalStatus
+    val status: ProposalStatus,
+    val proposalNum: Int
 )
 
 fun ProposalStatus.label(): String = when (this) {
@@ -90,7 +91,8 @@ fun PlanningResponse.toUi(): ProposalItem = ProposalItem(
     category = category.displayName,
     title = title,
     summary = description,
-    status = status.toUi()
+    status = status.toUi(),
+    proposalNum = proposalNum
 )
 
 /* ===================== Screen ===================== */
@@ -139,7 +141,7 @@ fun ProposalScreen(
 
     // 화면 진입 시 초기 데이터 로드
     LaunchedEffect(Unit) {
-        vm.refresh()
+        planningVm.refresh()
     }
 
     val listState = rememberLazyListState()
@@ -721,7 +723,7 @@ private fun ProposalRow(
                 tint = Navy_02
             )
             Spacer(Modifier.width(6.dp))
-            Text("5", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Dark_Navy_01)
+            Text(item.proposalNum.toString(), fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Dark_Navy_01)
             Text("개 기업 제안 중", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Main_Navy)
             Spacer(Modifier.width(10.dp))
             StatusChip(item.status)

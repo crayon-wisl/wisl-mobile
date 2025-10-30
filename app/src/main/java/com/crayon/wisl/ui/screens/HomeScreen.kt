@@ -463,7 +463,7 @@ fun HomeScreen(
                 itemsIndexed(
                     items = filteredIdeaPosts,
                     key = { index, item ->
-                        val id = item.ideasId
+                        val id = item.ideaId
                         "idea-${if (id > 0) id else "tmp-${item.hashCode()}-$index"}"
                     }
                 ) { index, post ->
