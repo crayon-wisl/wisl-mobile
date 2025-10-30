@@ -312,6 +312,7 @@
         LaunchedEffect(planningId) {
             viewModel.loadDetail(planningId)
             viewModel.refreshProposals(planningId)
+            viewModel.refreshComments(planningId)
         }
 
         // Toast 메시지 처리
@@ -382,17 +383,39 @@
 
                             // 리스트만 그리게 변경
                             Box(Modifier.fillMaxWidth().weight(1f)) {
-                                val demo = listOf(
-                                    Inquiry("1","송진우", R.drawable.ic_temp_image2, "이게 팔려요????", "1일 전", "2025.10.18", false, null),
-                                    Inquiry("2","송진우", R.drawable.ic_temp_image2, "비밀글입니다.", "1일 전", "2025.10.18", true, "1234")
-                                )
+                                // API 데이터를 Inquiry 형식으로 변환
+                                val inquiries = state.comments.map { comment ->
+                                    Inquiry(
+                                        id = comment.commentId.toString(),
+                                        author = comment.userName,
+                                        avatarRes = R.drawable.ic_temp_image2, // TODO: profileUrl 처리
+                                        content = comment.comment,
+                                        timeAgo = comment.createdAt, // TODO: "n일 전" 포맷
+                                        dateBadge = comment.createdAt.take(10), // "2025-10-30"
+                                        isSecret = comment.hasPassword,
+                                        password4 = null // 서버는 실제 비번 안 내려줌
+                                    )
+                                }
                                 // ⬇오버레이와 FAB은 내부에서 안 그리도록 flag 전달
                                 InquirySection(
-                                    list = demo,
-                                    onSend = { _,_,_ -> },
+                                    list = inquiries,
+                                    onSend = { text, isSecret, password4 ->
+                                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                                            viewModel.postComment(planningId, text, password4, null)
+                                        }
+                                    },
                                     drawOverlayInside = false,   // NEW
                                     onRequestOpenComposer = { composerOpen = true },  // NEW
-                                    onRequestCloseComposer = { composerOpen = false } // NEW
+                                    onRequestCloseComposer = { composerOpen = false }, // NEW
+                                    onCheckPassword = { commentId, password, onSuccess ->
+                                        viewModel.checkCommentPassword(commentId.toLong(), password, onSuccess)
+                                    },
+                                    onEditComment = { commentId ->
+                                        // TODO: 수정 다이얼로그 표시
+                                    },
+                                    onDeleteComment = { commentId ->
+                                        viewModel.deleteComment(commentId.toLong())
+                                    }
                                 )
                             }
                         }
@@ -500,14 +523,31 @@
                                 item(key = "planning_pdf") {
                                     Spacer(Modifier.height(8.dp))
                                     val pdfs: List<PdfSource> = state.item?.planningFile?.let { fileUrl ->
+                                        android.util.Log.d("ProposalDetail", "planningFile: $fileUrl")
                                         val fullUrl = if (fileUrl.startsWith("http://") || fileUrl.startsWith("https://")) {
                                             fileUrl
                                         } else {
                                             "http://prod-gateway-85395-112047478-b7d341225bc4.kr.lb.naverncp.com/$fileUrl"
                                         }
+                                        android.util.Log.d("ProposalDetail", "fullUrl: $fullUrl")
                                         listOf(PdfSource.Remote(fullUrl))
-                                    } ?: emptyList()
-                                    PdfListViewer(sources = pdfs)
+                                    } ?: run {
+                                        android.util.Log.d("ProposalDetail", "planningFile is null, state.item: ${state.item}")
+                                        emptyList()
+                                    }
+
+                                    if (pdfs.isEmpty()) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(32.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text("PDF 파일이 없습니다", color = Gray_01, fontSize = 14.sp)
+                                        }
+                                    } else {
+                                        PdfListViewer(sources = pdfs)
+                                    }
                                 }
                             }
                             2 -> { // 제안
@@ -764,7 +804,10 @@
         onSend: (text: String, isSecret: Boolean, password4: String?) -> Unit = { _,_,_ -> },
         drawOverlayInside: Boolean = true,
         onRequestOpenComposer: () -> Unit = {},
-        onRequestCloseComposer: () -> Unit = {}
+        onRequestCloseComposer: () -> Unit = {},
+        onCheckPassword: (commentId: String, password: String, onSuccess: () -> Unit) -> Unit = { _, _, _ -> },
+        onEditComment: (commentId: String) -> Unit = {},
+        onDeleteComment: (commentId: String) -> Unit = {}
     ) {
         var composerOpen by remember { mutableStateOf(false) }
         var text by remember { mutableStateOf("") }
@@ -797,7 +840,9 @@
                         canRead = canRead,
                         onSecretClick = { if (q.isSecret && !canRead) needPwFor = q },
                         onMenuClick = { onMenuClick(q) },
-                        onReplyClick = { onReplyClick(q) }
+                        onReplyClick = { onReplyClick(q) },
+                        onEdit = { onEditComment(q.id) },
+                        onDelete = { onDeleteComment(q.id) }
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     HorizontalDivider(color = Color(0xFFF4F4F4), modifier = Modifier.height(1.dp).fillMaxWidth())
@@ -872,7 +917,7 @@
                 onDismiss = { needPwFor = null },
                 onConfirm = { typed ->
                     val target = needPwFor!!
-                    if (target.password4 != null && typed == target.password4) {
+                    onCheckPassword(target.id, typed) {
                         unlocked[target.id] = true
                         needPwFor = null
                     }
@@ -901,7 +946,9 @@
         canRead: Boolean,
         onSecretClick: () -> Unit,
         onMenuClick: () -> Unit,
-        onReplyClick: () -> Unit
+        onReplyClick: () -> Unit,
+        onEdit: () -> Unit = {},
+        onDelete: () -> Unit = {}
     ) {
 
         var expanded by remember { mutableStateOf(false) }
@@ -1029,10 +1076,12 @@
                                 Column() {
                                     PressableMenuItem("수정", topRounded = true, bottomRounded = false) {
                                         expanded = false
+                                        onEdit()
                                     }
                                     HorizontalDivider(thickness = 0.5.dp, color = Dark_Navy_01)
                                     PressableMenuItem("삭제", topRounded = false, bottomRounded = true) {
                                         expanded = false
+                                        onDelete()
                                     }
                                 }
                             }
