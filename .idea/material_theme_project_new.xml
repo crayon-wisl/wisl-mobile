@@ -3,7 +3,9 @@
   <component name="MaterialThemeProjectNewConfig">
     <option name="metadata">
       <MTProjectMetadataState>
-        <option name="userId" value="-47c92c05:19a2b4ac261:-7ffa" />
+        <option name="migrated" value="true" />
+        <option name="pristineConfig" value="false" />
+        <option name="userId" value="-7032eaab:193d3b7dc75:-7ffd" />
       </MTProjectMetadataState>
     </option>
   </component>

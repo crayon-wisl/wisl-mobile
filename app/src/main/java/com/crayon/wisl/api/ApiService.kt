@@ -6,6 +6,7 @@ import com.crayon.wisl.data.response.PaymentPrepareRequest
 import com.crayon.wisl.data.response.PaymentPrepareResponse
 import retrofit2.Response
 import retrofit2.http.Body
+import retrofit2.http.Headers
 import retrofit2.http.POST
 
 interface ApiService {

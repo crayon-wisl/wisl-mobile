@@ -29,7 +29,8 @@ data class PaymentPrepareRequest(
 // 결제 준비 응답
 data class PaymentPrepareResponse(
     val orderId: String,
-    val paymentUrl: String  // Int가 아니라 String으로 수정
+    val orderName: String,
+    val amount: Int
 )
 
 // ============================================
