@@ -39,9 +39,8 @@ fun BottomNavigationBar(navController: NavHostController) {
             val isMyLikesTab = currentDestination?.hasRoute(MyLikes::class) == true
             val isMyCommentsTab = currentDestination?.hasRoute(MyComments::class) == true
             val isMyFundingTab = currentDestination?.hasRoute(MyFunding::class) == true
-            val isMyConstractsTab = currentDestination?.hasRoute(MyContracts::class) == true
 
-            val selected = if ((isProfileEdit || isPoint || isMyPost || isMyLikesTab || isMyCommentsTab || isMyFundingTab || isMyConstractsTab) && isProfileTab) {
+            val selected = if ((isProfileEdit || isPoint || isMyPost || isMyLikesTab || isMyCommentsTab || isMyFundingTab) && isProfileTab) {
                 true
             } else {
                 currentDestination
@@ -60,7 +59,7 @@ fun BottomNavigationBar(navController: NavHostController) {
                         indication = null, // 👈 ripple 제거
                         interactionSource = remember { MutableInteractionSource() }
                     ) {
-                        if (isProfileEdit || isPoint || isMyPost || isMyLikesTab || isMyCommentsTab || isMyFundingTab || isMyConstractsTab) {
+                        if (isProfileEdit || isPoint || isMyPost || isMyLikesTab || isMyCommentsTab || isMyFundingTab) {
                             navController.popBackStack()
                         }
                         navController.navigate(topLevelRoute.route) {
@@ -102,7 +101,6 @@ fun shouldShowBottomBar(navController: NavHostController): Boolean {
     val isMyLikes = currentDestination?.hasRoute(MyLikes::class) == true
     val isMyComments = currentDestination?.hasRoute(MyComments::class) == true
     val isMyFunding = currentDestination?.hasRoute(MyFunding::class) == true
-    val isMyConstracts = currentDestination?.hasRoute(MyContracts::class) == true
 
     val isTopLevel = currentDestination?.hierarchy?.any { destination ->
         topLevelRoutes.any { topLevelRoute ->
@@ -110,5 +108,5 @@ fun shouldShowBottomBar(navController: NavHostController): Boolean {
         }
     } == true
 
-    return isTopLevel || isProfileEdit || isPoint || isMyPost || isMyLikes || isMyComments || isMyFunding || isMyConstracts
+    return isTopLevel || isProfileEdit || isPoint || isMyPost || isMyLikes || isMyComments || isMyFunding
 }

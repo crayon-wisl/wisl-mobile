@@ -97,6 +97,65 @@ class IdeaRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun getMyLikedIdeas(
+        lastLikeId: Int?,
+        size: Int
+    ): Result<com.crayon.wisl.data.response.LikedIdeasResponse> {
+        Log.d(TAG, "====================================")
+        Log.d(TAG, "📥 좋아요한 아이디어 목록 조회 요청")
+        Log.d(TAG, "   - lastLikeId: $lastLikeId")
+        Log.d(TAG, "   - size: $size")
+        Log.d(TAG, "====================================")
+
+        return try {
+            val response = ideaApi.getMyLikedIdeas(lastLikeId, size)
+
+            if (response.isSuccessful && response.body() != null) {
+                val body = response.body()!!
+                Log.d(TAG, "✅ 좋아요한 아이디어 목록 조회 성공")
+                Log.d(TAG, "   - 총 아이디어 개수: ${body.ideas.size}")
+                Log.d(TAG, "   - hasNext: ${body.hasNext}")
+                Log.d(TAG, "====================================")
+                Result.success(body)
+            } else {
+                Log.e(TAG, "❌ 좋아요한 아이디어 목록 조회 실패: ${response.code()}")
+                Log.e(TAG, "====================================")
+                Result.failure(Exception("좋아요한 아이디어 조회 실패: ${response.code()}"))
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "❌ 좋아요한 아이디어 목록 조회 예외: ${e.message}", e)
+            Log.e(TAG, "====================================")
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun getMyCommentedIdeas(): Result<com.crayon.wisl.data.response.LikedIdeasResponse> {
+        Log.d(TAG, "====================================")
+        Log.d(TAG, "📥 댓글단 아이디어 목록 조회 요청")
+        Log.d(TAG, "====================================")
+
+        return try {
+            val response = ideaApi.getMyCommentedIdeas()
+
+            if (response.isSuccessful && response.body() != null) {
+                val body = response.body()!!
+                Log.d(TAG, "✅ 댓글단 아이디어 목록 조회 성공")
+                Log.d(TAG, "   - 총 아이디어 개수: ${body.ideas.size}")
+                Log.d(TAG, "   - hasNext: ${body.hasNext}")
+                Log.d(TAG, "====================================")
+                Result.success(body)
+            } else {
+                Log.e(TAG, "❌ 댓글단 아이디어 목록 조회 실패: ${response.code()}")
+                Log.e(TAG, "====================================")
+                Result.failure(Exception("댓글단 아이디어 조회 실패: ${response.code()}"))
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "❌ 댓글단 아이디어 목록 조회 예외: ${e.message}", e)
+            Log.e(TAG, "====================================")
+            Result.failure(e)
+        }
+    }
+
     override suspend fun createIdea(
         request: IdeaRegisterRequest,
         imageParts: List<MultipartBody.Part>

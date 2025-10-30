@@ -6,6 +6,7 @@ import com.crayon.wisl.data.response.IdeaDetailCommentResponse
 import com.crayon.wisl.data.response.IdeaDetailResponse
 import com.crayon.wisl.data.response.IdeaRegisterResponse
 import com.crayon.wisl.data.response.IdeaResponse
+import com.crayon.wisl.data.response.LikedIdeasResponse
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
 import retrofit2.Response
@@ -23,6 +24,15 @@ interface IdeaApi {
         @Query("lastIdeaId") lastIdeaId: Int? = null,
         @Query("size") size: Int = 10
     ): Response<IdeaResponse>
+
+    @GET("/ideas/ideas/my-likes")
+    suspend fun getMyLikedIdeas(
+        @Query("lastLikeId") lastLikeId: Int? = null,
+        @Query("size") size: Int = 10
+    ): Response<LikedIdeasResponse>
+
+    @GET("/ideas/ideas/my-commented")
+    suspend fun getMyCommentedIdeas(): Response<LikedIdeasResponse>
 
     // ✅ @RequestPart("data") + @RequestPart("images") 형식
     @Multipart
