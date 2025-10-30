@@ -26,19 +26,23 @@ class FundingRepositoryImpl @Inject constructor(
         size: Int,
         sort: SortType
     ): FundingRepository.Page {
+        val categoryParam = categories?.takeIf { it.isNotEmpty() }?.map { it.name }
+        val titleParam = title?.takeIf { it.isNotBlank() }
+
         val res = api.getFundings(
-            category = categories?.toList(),
+            category = categoryParam,
             cursor = cursor,
-            title = title,
+            title = titleParam,
             size = size,
             sortType = sort
         )
         return FundingRepository.Page(
-            items = res.content.fundings,
+            items = res.content.fundings,   // ← DTO 구조에 맞게
             nextCursor = res.nextCursor,
             hasNext = res.hasNext
         )
     }
+
 
     override suspend fun fetchDetail(id: Long): FundingDetailResponse = api.getFundingDetail(id)
 

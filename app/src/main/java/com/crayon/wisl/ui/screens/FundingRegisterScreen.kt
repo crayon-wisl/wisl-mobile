@@ -451,7 +451,7 @@ fun FundingRegisterScreen(
                 .padding(horizontal = 12.dp, vertical = 12.dp)
         ) {
             Text(
-                text = selectedPlanning?.let { "(${it.planningId}) ${it.planningTitle} · ${it.planner}" }
+                text = selectedPlanning?.let { "${it.planningTitle} · ${it.planner}" }
                     ?: "선택해주세요.",
                 color = Gray_01,
                 fontSize = 14.sp,
@@ -510,7 +510,7 @@ fun FundingRegisterScreen(
                                     ) {
                                         Column(Modifier.weight(1f)) {
                                             Text(
-                                                "(${it.planningId}) ${it.planningTitle}",
+                                                "(${it.planningTitle}",
                                                 fontSize = 14.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 color = Black,
@@ -519,7 +519,7 @@ fun FundingRegisterScreen(
                                             )
                                             Spacer(Modifier.height(4.dp))
                                             Text(
-                                                "${it.planner} (#${it.plannerId})",
+                                                "${it.planner}",
                                                 fontSize = 12.sp,
                                                 color = Gray_01,
                                                 maxLines = 1,

@@ -1,5 +1,6 @@
 package com.crayon.wisl.ui.screens
 
+import android.util.Log
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -86,6 +87,14 @@ fun FundingScreen(
     // 정렬/카테고리(표시는 displayName)
     var sort by remember { mutableStateOf(sortLabel(state.sort)) }
     var categories by remember { mutableStateOf(state.categories.map(::labelOf).toSet()) }
+
+    // FundingScreen() 내부 최상단 side-effect들 근처에 추가
+    LaunchedEffect(Unit) {
+        Log.d("Funding", "FundingScreen: 첫번쨰")
+        viewModel.refresh()
+
+    }
+
 
     // 선택 토큰(정렬 + 카테고리)
     val selectedTokens = remember(sort, categories) {
@@ -393,7 +402,10 @@ private fun FundingFilterSheet(
                         .defaultMinSize(minHeight = 32.dp)
                         .clip(RoundedCornerShape(20.dp))
                         .background(if (sel) Dark_Navy_03 else Light_Gray)
-                        .clickable(interactionSource = noRipple, indication = null) { onToggleCategory(c) }
+                        .clickable(
+                            interactionSource = noRipple,
+                            indication = null
+                        ) { onToggleCategory(c) }
                         .padding(horizontal = 12.dp, vertical = 5.dp),
                     contentAlignment = Alignment.Center
                 ) {

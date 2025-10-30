@@ -3,6 +3,7 @@ package com.crayon.wisl.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.crayon.wisl.data.response.FundingPlanningResponse
+import com.crayon.wisl.data.response.FundingPlanningStatus
 import com.crayon.wisl.repository.FundingRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,8 +34,19 @@ class FundingRegisterViewModel @Inject constructor(
         if (_contracted.value.isNotEmpty() || _loading.value) return@launch
         _loading.value = true
         runCatching { repo.getContractedPlannings() }
-            .onSuccess { _contracted.value = it }
-            .onFailure { _contracted.value = emptyList() }
+            .onSuccess { list ->
+                val onlyAvailable = list.filter { it.status == FundingPlanningStatus.AVAILABLE }
+                _contracted.value = onlyAvailable
+
+                // 만약 이미 선택돼 있던 항목이 AVAILABLE이 아니면 선택 해제
+                val sel = _selectedPlanning.value
+                if (sel != null && sel.status != FundingPlanningStatus.AVAILABLE) {
+                    _selectedPlanning.value = null
+                }
+            }
+            .onFailure {
+                _contracted.value = emptyList()
+            }
         _loading.value = false
     }
 

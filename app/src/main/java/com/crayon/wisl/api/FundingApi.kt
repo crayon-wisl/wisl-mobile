@@ -23,7 +23,7 @@ interface FundingApi {
     // List fundings with filters
     @GET("/fundings/fundings")
     suspend fun getFundings(
-        @Query("category") category: List<Category>? = null,
+        @Query("category") category: List<String>? = null,
         @Query("cursor") cursor: String? = null,
         @Query("title") title: String? = null,
         @Query("size") size: Int = 10,

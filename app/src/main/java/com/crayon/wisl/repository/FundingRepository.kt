@@ -21,7 +21,7 @@ interface FundingRepository {
         title: String?,
         size: Int,
         sort: SortType
-    ): Page
+    ): FundingRepository.Page
 
     suspend fun fetchDetail(id: Long): FundingDetailResponse
 
