@@ -18,6 +18,12 @@ interface IdeaApi {
         @Query("size") size: Int = 10
     ): IdeaResponse
 
+    @GET("/ideas/ideas/my")
+    suspend fun getMyIdeas(
+        @Query("lastIdeaId") lastIdeaId: Int? = null,
+        @Query("size") size: Int = 10
+    ): Response<IdeaResponse>
+
     // ✅ @RequestPart("data") + @RequestPart("images") 형식
     @Multipart
     @POST("/ideas/ideas")

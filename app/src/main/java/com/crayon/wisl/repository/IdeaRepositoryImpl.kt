@@ -57,6 +57,46 @@ class IdeaRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun getMyIdeas(
+        lastIdeaId: Int?,
+        size: Int
+    ): Result<IdeaResponse> {
+        Log.d(TAG, "====================================")
+        Log.d(TAG, "📥 내 아이디어 목록 조회 요청")
+        Log.d(TAG, "   - lastIdeaId: $lastIdeaId")
+        Log.d(TAG, "   - size: $size")
+        Log.d(TAG, "====================================")
+
+        return try {
+            val response = ideaApi.getMyIdeas(lastIdeaId, size)
+
+            if (response.isSuccessful && response.body() != null) {
+                val body = response.body()!!
+                Log.d(TAG, "✅ 내 아이디어 목록 조회 성공")
+                Log.d(TAG, "   - 총 아이디어 개수: ${body.ideas.size}")
+                Log.d(TAG, "   - hasNext: ${body.hasNext}")
+
+                body.ideas.forEachIndexed { index, idea ->
+                    Log.d(TAG, "   [${index + 1}] ID: ${idea.ideaId}")
+                    Log.d(TAG, "       제목: ${idea.title}")
+                    Log.d(TAG, "       카테고리: ${idea.category}")
+                    Log.d(TAG, "       좋아요: ${idea.likedCount}")
+                }
+
+                Log.d(TAG, "====================================")
+                Result.success(body)
+            } else {
+                Log.e(TAG, "❌ 내 아이디어 목록 조회 실패: ${response.code()}")
+                Log.e(TAG, "====================================")
+                Result.failure(Exception("내 아이디어 조회 실패: ${response.code()}"))
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "❌ 내 아이디어 목록 조회 예외: ${e.message}", e)
+            Log.e(TAG, "====================================")
+            Result.failure(e)
+        }
+    }
+
     override suspend fun createIdea(
         request: IdeaRegisterRequest,
         imageParts: List<MultipartBody.Part>

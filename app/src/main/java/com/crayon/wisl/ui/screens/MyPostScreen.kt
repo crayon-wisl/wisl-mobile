@@ -39,6 +39,8 @@ import com.crayon.wisl.viewmodel.MyPostViewModel
 import com.crayon.wisl.viewmodel.PlanListState
 import androidx.compose.foundation.layout.FlowRow
 import com.crayon.wisl.viewmodel.ProposalsState
+import com.crayon.wisl.viewmodel.FundingsState
+import com.crayon.wisl.viewmodel.IdeasState
 
 @Composable
 fun MyPostScreen(
@@ -48,10 +50,12 @@ fun MyPostScreen(
     var selectedTab by remember { mutableStateOf(0) }
     val tabs = listOf("아이디어", "기획안", "제안서", "펀딩")
 
-    // 화면 최초 진입 시 기획안 목록 로드
+    // 화면 최초 진입 시 아이디어/기획안/제안서/펀딩 목록 로드
     LaunchedEffect(Unit) {
+        viewModel.loadMyIdeas()
         viewModel.loadPlanList()
         viewModel.loadProposals()
+        viewModel.loadFundingHistory()
     }
 
     // 샘플 데이터 (아이디어/제안서/펀딩은 기존 그대로)
@@ -79,8 +83,10 @@ fun MyPostScreen(
         Funding(4, "한동근 티셔츠 판매합니다!!!", "카테고리", "10,000,000", "10,000,000", 65, "44명 펀딩 중", "2025.09.20", "https://picsum.photos/203")
     )
 
+    val ideasState by viewModel.ideasState.collectAsState()
     val planListState by viewModel.planListState.collectAsState()
     val proposalsState by viewModel.proposalsState.collectAsState()
+    val fundingsState by viewModel.fundingsState.collectAsState()
 
     Column(
         modifier = Modifier
@@ -127,13 +133,30 @@ fun MyPostScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             when (selectedTab) {
-                // 아이디어: 샘플 사용
+                // 아이디어: API 사용
                 0 -> {
-                    items(posts) { post ->
-                        PostItem(
-                            post = post,
-                            onClick = { id, title -> onNavigateToIdeaDetail(id, title) }
-                        )
+                    when (val s = ideasState) {
+                        is IdeasState.Loading -> {
+                            item { CircularProgressIndicator(modifier = Modifier.padding(16.dp)) }
+                        }
+                        is IdeasState.Error -> {
+                            item {
+                                Text(
+                                    text = s.message,
+                                    color = Red,
+                                    fontSize = 14.sp,
+                                    modifier = Modifier.padding(16.dp)
+                                )
+                            }
+                        }
+                        is IdeasState.Success -> {
+                            items(s.items) { idea ->
+                                IdeaPostItem(
+                                    idea = idea,
+                                    onClick = { id, title -> onNavigateToIdeaDetail(id, title) }
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -193,12 +216,148 @@ fun MyPostScreen(
                     }
                 }
 
-                // 펀딩: 샘플 사용
+                // 펀딩: API 사용
                 3 -> {
-                    items(fundings) { funding ->
-                        FundingPostItem(
-                            funding = funding,
-                            onClick = { /* 펀딩 상세로 이동 */ }
+                    when (val s = fundingsState) {
+                        is FundingsState.Loading -> {
+                            item { CircularProgressIndicator(modifier = Modifier.padding(16.dp)) }
+                        }
+                        is FundingsState.Error -> {
+                            item {
+                                Text(
+                                    text = s.message,
+                                    color = Red,
+                                    fontSize = 14.sp,
+                                    modifier = Modifier.padding(16.dp)
+                                )
+                            }
+                        }
+                        is FundingsState.Success -> {
+                            items(s.items) { item ->
+                                FundingHistoryItem(
+                                    funding = item,
+                                    onClick = { /* 펀딩 상세로 이동 */ }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun IdeaPostItem(
+    idea: com.crayon.wisl.data.response.Idea,
+    onClick: (Int, String) -> Unit = { _, _ -> }
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().clickable { onClick(idea.ideaId, idea.title) },
+        shape = RoundedCornerShape(20.dp),
+        color = White,
+        shadowElevation = 4.dp
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AsyncImage(
+                model = idea.thumbnailUrl,
+                contentDescription = "아이디어 이미지",
+                modifier = Modifier
+                    .size(64.dp)
+                    .clip(RoundedCornerShape(8.dp)),
+                contentScale = ContentScale.Crop,
+                placeholder = painterResource(id = com.crayon.wisl.R.drawable.ic_default_profile),
+                error = painterResource(id = com.crayon.wisl.R.drawable.ic_default_profile)
+            )
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = idea.title,
+                    modifier = Modifier.fillMaxWidth(),
+                    fontSize = 16.sp,
+                    color = Dark_Navy_01,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalArrangement = Arrangement.Center,
+                    maxItemsInEachRow = 2
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                painter = painterResource(id = com.crayon.wisl.R.drawable.ic_heart_filled),
+                                contentDescription = "좋아요",
+                                tint = Yellow_02,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = idea.displayLikes,
+                                fontSize = 12.sp,
+                                color = Yellow_02,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                painter = painterResource(id = com.crayon.wisl.R.drawable.ic_post_comment),
+                                contentDescription = "댓글",
+                                tint = Yellow_02,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = idea.displayComments,
+                                fontSize = 12.sp,
+                                color = Yellow_02,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.Center,
+                        maxItemsInEachRow = 2
+                    ) {
+                        Surface(color = Main_Navy, shape = RoundedCornerShape(16.dp)) {
+                            Text(
+                                text = idea.displayCategory,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
+                                fontSize = 10.sp,
+                                color = White,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Text(
+                            text = idea.displayDate,
+                            fontSize = 12.sp,
+                            color = Gray_01,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -349,7 +508,7 @@ fun PlanPostItem(
             ) {
                 Surface(color = Main_Navy, shape = RoundedCornerShape(16.dp)) {
                     Text(
-                        text = plan.category,
+                        text = plan.displayCategory,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
                         fontSize = 10.sp,
                         color = White,
@@ -479,7 +638,7 @@ fun ProposalPostItem(
                 ) {
                     Surface(color = Main_Navy, shape = RoundedCornerShape(20.dp)) {
                         Text(
-                            text = planning.category,
+                            text = planning.displayCategory,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
                             fontSize = 11.sp,
                             color = White,
@@ -588,6 +747,148 @@ fun ProposalPostItem(
     }
 }
 
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun FundingHistoryItem(
+    funding: com.crayon.wisl.data.response.FundingHistoryResponse,
+    onClick: () -> Unit = {}
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        shape = RoundedCornerShape(20.dp),
+        color = White,
+        shadowElevation = 4.dp
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top
+            ) {
+                AsyncImage(
+                    model = funding.thumbnailImage,
+                    contentDescription = "펀딩 이미지",
+                    modifier = Modifier
+                        .size(80.dp)
+                        .clip(RoundedCornerShape(12.dp)),
+                    contentScale = ContentScale.Crop,
+                    placeholder = painterResource(id = com.crayon.wisl.R.drawable.ic_default_profile),
+                    error = painterResource(id = com.crayon.wisl.R.drawable.ic_default_profile)
+                )
+
+                Spacer(modifier = Modifier.width(12.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalArrangement = Arrangement.Center,
+                        maxItemsInEachRow = 2
+                    ) {
+                        Surface(color = Main_Navy, shape = RoundedCornerShape(16.dp)) {
+                            Text(
+                                text = funding.displayCategory,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
+                                fontSize = 10.sp,
+                                color = White,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Text(
+                            text = funding.displayDate,
+                            fontSize = 12.sp,
+                            color = Gray_01,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    Text(
+                        text = funding.title,
+                        fontSize = 16.sp,
+                        color = Dark_Navy_01,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = true,
+                        overflow = TextOverflow.Ellipsis
+                    )
+
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            painter = painterResource(id = com.crayon.wisl.R.drawable.ic_heart_filled),
+                            contentDescription = "참여자",
+                            tint = Yellow_02,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = funding.displaySupportCount,
+                            fontSize = 12.sp,
+                            color = Yellow_02,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.Center,
+                maxItemsInEachRow = 2
+            ) {
+                Text(
+                    text = "${funding.displayAmount}원",
+                    fontSize = 16.sp,
+                    color = Dark_Navy_01,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "${funding.targetPercent}%",
+                    fontSize = 16.sp,
+                    color = Red,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(Light_Gray_03)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(funding.targetPercent / 100f)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(Red)
+                )
+            }
+        }
+    }
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

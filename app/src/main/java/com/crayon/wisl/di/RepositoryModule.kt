@@ -6,6 +6,8 @@ import com.crayon.wisl.repository.AuthRepository
 import com.crayon.wisl.repository.AuthRepositoryImpl
 import com.crayon.wisl.repository.ChatRepository
 import com.crayon.wisl.repository.ChatRepositoryImpl
+import com.crayon.wisl.repository.FundingRepository
+import com.crayon.wisl.repository.FundingRepositoryImpl
 import com.crayon.wisl.repository.IdeaRepository
 import com.crayon.wisl.repository.IdeaRepositoryImpl
 import com.crayon.wisl.repository.PaymentRepository
@@ -80,4 +82,10 @@ abstract class RepositoryModule {
     abstract fun bindPaymentRepository(
         paymentRepositoryImpl: PaymentRepositoryImpl
     ): PaymentRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindFundingRepository(
+        fundingRepositoryImpl: FundingRepositoryImpl
+    ): FundingRepository
 }

@@ -14,6 +14,11 @@ interface IdeaRepository {
         size: Int
     ): Result<IdeaResponse>
 
+    suspend fun getMyIdeas(
+        lastIdeaId: Int?,
+        size: Int
+    ): Result<IdeaResponse>
+
     // ✅ request 객체 + 이미지 파트
     suspend fun createIdea(
         request: IdeaRegisterRequest,

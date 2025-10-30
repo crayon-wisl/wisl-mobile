@@ -7,7 +7,7 @@ import retrofit2.Response
 import retrofit2.http.GET
 
 interface PlanApi {
-    @GET("/plannings/history")
+    @GET("/plannings/plannings/history")
     suspend fun getPlanHistory(): Response<List<PlanListResponse>>
 
     @GET("/plannings/likes/history")
