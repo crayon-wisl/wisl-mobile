@@ -57,6 +57,7 @@
     import androidx.compose.ui.text.input.KeyboardType
     import androidx.compose.ui.text.input.PasswordVisualTransformation
     import androidx.compose.ui.text.style.LineHeightStyle
+    import androidx.compose.ui.text.style.TextAlign
     import androidx.compose.ui.text.style.TextDecoration
     import androidx.compose.ui.text.style.TextOverflow
     import androidx.compose.ui.unit.Dp
@@ -67,15 +68,21 @@
     import androidx.compose.ui.window.PopupProperties
     import androidx.compose.ui.zIndex
     import androidx.core.content.FileProvider
+    import androidx.hilt.navigation.compose.hiltViewModel
     import com.crayon.wisl.R
     import com.crayon.wisl.data.response.PlanningDetailResponse
     import com.crayon.wisl.data.response.PlanningStatus
+    import com.crayon.wisl.data.response.ProposalRegisterResponse
     import com.crayon.wisl.navigation.ProposalOffer
     import com.crayon.wisl.ui.theme.*
+    import com.crayon.wisl.viewmodel.PlanningDetailViewModel
     import kotlinx.coroutines.Dispatchers
     import kotlinx.coroutines.withContext
     import okhttp3.OkHttpClient
     import okhttp3.Request
+    import okhttp3.MediaType.Companion.toMediaTypeOrNull
+    import okhttp3.MultipartBody
+    import okhttp3.RequestBody.Companion.asRequestBody
     import java.io.File
 
     /* ──────────────────────────────────────────────────────────────── */
@@ -144,12 +151,15 @@
         var bitmaps by remember(uri) { mutableStateOf<List<Bitmap>>(emptyList()) }
         // 렌더링 & 정리
         DisposableEffect(uri) {
-            val cr = ctx.contentResolver
-            val pfd: ParcelFileDescriptor? = cr.openFileDescriptor(uri, "r")
-            val renderer = pfd?.let { PdfRenderer(it) }
+            var renderer: PdfRenderer? = null
+            var pfd: ParcelFileDescriptor? = null
             val rendered = mutableListOf<Bitmap>()
+
             try {
-                if (renderer != null) {
+                val cr = ctx.contentResolver
+                pfd = cr.openFileDescriptor(uri, "r")
+                if (pfd != null) {
+                    renderer = PdfRenderer(pfd)
                     for (i in 0 until renderer.pageCount) {
                         val page = renderer.openPage(i)
                         val w = (page.width * 2)      // 해상도 배수
@@ -159,16 +169,18 @@
                         page.close()
                         rendered.add(bmp)
                     }
+                    bitmaps = rendered
                 }
-                bitmaps = rendered
-            } finally {
-                onDispose {
-                    renderer?.close()
-                    pfd?.close()
-                    rendered.forEach { it.recycle() }
-                }
+            } catch (e: Exception) {
+                android.util.Log.e("LocalPdfRenderer", "PDF 렌더링 실패: ${e.message}", e)
+                // 에러 발생 시 빈 리스트로 유지
             }
-            onDispose { /* 위 finally에서 정리됨 */ }
+
+            onDispose {
+                rendered.forEach { it.recycle() }
+                renderer?.close()
+                pfd?.close()
+            }
         }
 
         Column(
@@ -192,38 +204,94 @@
     private fun RemotePdfToLocal(url: String, modifier: Modifier = Modifier) {
         val ctx = LocalContext.current
         var cachedUri by remember(url) { mutableStateOf<Uri?>(null) }
+        var isLoading by remember(url) { mutableStateOf(true) }
+        var error by remember(url) { mutableStateOf<String?>(null) }
 
         LaunchedEffect(url) {
+            isLoading = true
+            error = null
             cachedUri = withContext(Dispatchers.IO) {
-                val client = OkHttpClient()
-                val req = Request.Builder().url(url).get().build()
-                client.newCall(req).execute().use { res ->
-                    if (!res.isSuccessful) return@withContext null
-                    val file = File(ctx.cacheDir, "pdf-${url.hashCode()}.pdf")
-                    res.body?.byteStream()?.use { input ->
-                        file.outputStream().use { output -> input.copyTo(output) }
+                try {
+                    android.util.Log.d("RemotePdfToLocal", "PDF 다운로드 시작: $url")
+                    val client = OkHttpClient()
+                    val req = Request.Builder().url(url).get().build()
+                    client.newCall(req).execute().use { res ->
+                        android.util.Log.d("RemotePdfToLocal", "응답 코드: ${res.code}, Content-Type: ${res.header("Content-Type")}")
+
+                        if (!res.isSuccessful) {
+                            error = "PDF 다운로드 실패: ${res.code}"
+                            return@withContext null
+                        }
+
+                        val file = File(ctx.cacheDir, "pdf-${url.hashCode()}.pdf")
+                        var bytesWritten = 0L
+                        res.body?.byteStream()?.use { input ->
+                            file.outputStream().use { output ->
+                                bytesWritten = input.copyTo(output)
+                            }
+                        }
+
+                        android.util.Log.d("RemotePdfToLocal", "PDF 저장 완료: ${file.absolutePath}, 크기: $bytesWritten bytes")
+
+                        // 파일이 너무 작으면 유효한 PDF가 아님
+                        if (bytesWritten < 100) {
+                            error = "유효하지 않은 PDF 파일"
+                            file.delete()
+                            return@withContext null
+                        }
+
+                        // FileProvider 권장
+                        FileProvider.getUriForFile(
+                            ctx,
+                            "${ctx.packageName}.provider",
+                            file
+                        )
                     }
-                    // FileProvider 권장
-                    FileProvider.getUriForFile(
-                        ctx,
-                        "${ctx.packageName}.provider",
-                        file
-                    )
+                } catch (e: Exception) {
+                    android.util.Log.e("RemotePdfToLocal", "PDF 다운로드/저장 실패: ${e.message}", e)
+                    error = "PDF를 불러올 수 없습니다"
+                    null
+                } finally {
+                    isLoading = false
                 }
             }
         }
 
-        if (cachedUri != null) {
-            LocalPdfRenderer(uri = cachedUri!!, modifier = modifier)
-        } else {
-            // 로딩 플레이스홀더
-            Box(
-                modifier = modifier
-                    .background(Color(0xFFF5F7FA))
-                    .heightIn(min = 220.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                CircularProgressIndicator()
+        when {
+            cachedUri != null -> {
+                LocalPdfRenderer(uri = cachedUri!!, modifier = modifier)
+            }
+            error != null -> {
+                // 에러 표시
+                Box(
+                    modifier = modifier
+                        .background(Color(0xFFF5F7FA))
+                        .heightIn(min = 220.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = error ?: "",
+                            fontSize = 14.sp,
+                            color = Gray_01,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            }
+            isLoading -> {
+                // 로딩 플레이스홀더
+                Box(
+                    modifier = modifier
+                        .background(Color(0xFFF5F7FA))
+                        .heightIn(min = 220.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator()
+                }
             }
         }
     }
@@ -232,10 +300,27 @@
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     fun ProposalDetailScreen(
-        item: PlanningDetailResponse?,
+        planningId: Long,
         onBack: () -> Unit,
-        onOpenOffer: (CompanyProposal) -> Unit
+        onOpenOffer: (CompanyProposal) -> Unit,
+        viewModel: PlanningDetailViewModel = hiltViewModel()
     ) {
+        val state by viewModel.state.collectAsState()
+        val context = LocalContext.current
+
+        // 초기 데이터 로딩
+        LaunchedEffect(planningId) {
+            viewModel.loadDetail(planningId)
+            viewModel.refreshProposals(planningId)
+        }
+
+        // Toast 메시지 처리
+        LaunchedEffect(Unit) {
+            viewModel.toastFlow.collect { message ->
+                android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+
         var tabIndex by remember { mutableStateOf(0) }          // 0: 기획, 1: 문의, 2: 제안
         var showSheet by remember { mutableStateOf(false) }
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -289,7 +374,7 @@
                     ) {
                         // 내용(헤더/작성자/탭/리스트)은 기존대로
                         Column(Modifier.fillMaxSize()) {
-                            HeaderBlock(item)
+                            HeaderBlock(state.item)
                             AuthorCard()
                             Spacer(Modifier.height(20.dp))
                             HorizontalDivider(color = Color(0xFFF4F4F4), thickness = 5.dp)
@@ -397,7 +482,7 @@
                         contentPadding = PaddingValues(bottom = 16.dp)
                     ) {
                         /* 헤더(카테고리/상태) */
-                        item { HeaderBlock(item = item) }
+                        item { HeaderBlock(item = state.item) }
 
                         /* 작성자 카드 */
                         item { AuthorCard() }
@@ -412,18 +497,38 @@
                         /* 탭 컨텐츠 */
                         when (tabIndex) {
                             0 -> { // 기획
-                                item {
+                                item(key = "planning_pdf") {
                                     Spacer(Modifier.height(8.dp))
-                                    val pdfs: List<PdfSource> =
-                                        item?.planningFile?.let { listOf(PdfSource.Remote(it)) } ?: emptyList()
+                                    val pdfs: List<PdfSource> = state.item?.planningFile?.let { fileUrl ->
+                                        val fullUrl = if (fileUrl.startsWith("http://") || fileUrl.startsWith("https://")) {
+                                            fileUrl
+                                        } else {
+                                            "http://prod-gateway-85395-112047478-b7d341225bc4.kr.lb.naverncp.com/$fileUrl"
+                                        }
+                                        listOf(PdfSource.Remote(fullUrl))
+                                    } ?: emptyList()
                                     PdfListViewer(sources = pdfs)
                                 }
                             }
                             2 -> { // 제안
-                                items(sampleProposalsFromCompany, key = { it.id }) { p ->
-                                    CompanyProposalRow(
-                                        p,
-                                        onOpenOffer = { offer -> onOpenOffer(offer) }   // ← 콜백 사용
+                                // ViewModel의 실제 제안 데이터 사용
+                                items(state.proposals, key = { it.id }) { proposal ->
+                                    ProposalRowItem(
+                                        proposal = proposal,
+                                        onOpenOffer = { onOpenOffer(CompanyProposal(
+                                            id = proposal.id.toString(),
+                                            author = "기업명",
+                                            title = proposal.title,
+                                            timeAgo = "최근",
+                                            status = proposal.status,
+                                            isMine = true
+                                        )) },
+                                        onAccept = {
+                                            viewModel.acceptProposal(proposal.id, planningId)
+                                        },
+                                        onReject = {
+                                            viewModel.rejectProposal(proposal.id, planningId)
+                                        }
                                     )
                                 }
                                 item { Spacer(Modifier.height(84.dp)) }
@@ -444,8 +549,25 @@
                 shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
             ) {
                 ProposeSheet(
-                    onSubmit = { title, body ->
-                        // TODO: 서버 전송
+                    onSubmit = { title, pdfUri ->
+                        // PDF URI를 MultipartBody.Part로 변환
+                        pdfUri?.let { uri ->
+                            try {
+                                val inputStream = context.contentResolver.openInputStream(uri)
+                                val file = File(context.cacheDir, "proposal_${System.currentTimeMillis()}.pdf")
+                                inputStream?.use { input ->
+                                    file.outputStream().use { output ->
+                                        input.copyTo(output)
+                                    }
+                                }
+                                val requestFile = file.asRequestBody("application/pdf".toMediaTypeOrNull())
+                                val pdfPart = MultipartBody.Part.createFormData("pdf", file.name, requestFile)
+
+                                viewModel.registerProposal(planningId, title, pdfPart)
+                            } catch (e: Exception) {
+                                android.widget.Toast.makeText(context, "PDF 업로드 실패: ${e.message}", android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        }
                         showSheet = false
                     }
                 )
@@ -1183,6 +1305,134 @@
 
 
     @Composable
+    private fun ProposalRowItem(
+        proposal: ProposalRegisterResponse,
+        onOpenOffer: () -> Unit,
+        onAccept: () -> Unit,
+        onReject: () -> Unit
+    ) {
+        var expanded by remember { mutableStateOf(false) }
+        val isWaiting = proposal.status == "WAITING"
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            // 아바타
+            Image(
+                painter = painterResource(R.drawable.ic_temp_image),
+                contentDescription = null,
+                modifier = Modifier.size(50.dp).clip(CircleShape),
+                contentScale = ContentScale.Crop
+            )
+
+            Spacer(Modifier.width(12.dp))
+
+            // 가운데: 작성자 + PDF 칩
+            Column(modifier = Modifier.weight(1f)) {
+                Text("기업명", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = Black,
+                    style = TextStyle(platformStyle = PlatformTextStyle(false),
+                        lineHeight = 14.sp,
+                        lineHeightStyle = LineHeightStyle(
+                            alignment = LineHeightStyle.Alignment.Center,
+                            trim = LineHeightStyle.Trim.Both
+                        )))
+                Spacer(Modifier.height(6.dp))
+
+                // PDF 칩
+                PdfChip(
+                    text = proposal.title,
+                    filled = true,
+                    enabled = true,
+                    onClick = onOpenOffer
+                )
+
+                // 수락/거절 상태 표시
+                if (proposal.status == "ACCEPTED") {
+                    Spacer(Modifier.height(4.dp))
+                    Text("✓ 수락됨", color = Color(0xFF4CAF50), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                } else if (proposal.status == "REJECTED") {
+                    Spacer(Modifier.height(4.dp))
+                    Text("✗ 거절됨", color = Color(0xFFF44336), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                }
+            }
+
+            Spacer(Modifier.width(8.dp))
+
+            // 오른쪽: 점3개 또는 수락/거절 버튼
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.heightIn(min = 56.dp)
+            ) {
+                if (isWaiting) {
+                    // WAITING 상태: 수락/거절 버튼
+                    Button(
+                        onClick = onAccept,
+                        colors = ButtonDefaults.buttonColors(containerColor = Main_Navy),
+                        shape = RoundedCornerShape(4.dp),
+                        modifier = Modifier.height(24.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                    ) {
+                        Text("수락", fontSize = 10.sp, color = White)
+                    }
+                    Button(
+                        onClick = onReject,
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE0E0E0)),
+                        shape = RoundedCornerShape(4.dp),
+                        modifier = Modifier.height(24.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                    ) {
+                        Text("거절", fontSize = 10.sp, color = Dark_Navy_01)
+                    }
+                } else {
+                    Box(Modifier.wrapContentSize()) {
+                        Surface(shape = RoundedCornerShape(6.dp), color = LLightGray) {
+                            IconButton(onClick = { expanded = true }, modifier = Modifier.size(22.dp)) {
+                                Icon(painterResource(R.drawable.ic_threepoint), contentDescription = "메뉴", tint = Main_Navy)
+                            }
+                        }
+
+                        DropdownMenu(
+                            expanded = expanded,
+                            onDismissRequest = { expanded = false },
+                            modifier = Modifier.align(Alignment.TopEnd),
+                            containerColor = Color.Transparent,
+                            shadowElevation = 0.dp,
+                            tonalElevation = 0.dp
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(9.dp),
+                                color = Color.White,
+                                border = BorderStroke(0.5.dp, Dark_Navy_01)
+                            ) {
+                                Column {
+                                    PressableMenuItem("삭제", topRounded = true, bottomRounded = true) {
+                                        expanded = false
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(8.dp))
+                Text("최근", fontSize = 10.sp, color = Gray_01, fontWeight = FontWeight.Medium,
+                    style = TextStyle(platformStyle = PlatformTextStyle(false),
+                        lineHeight = 10.sp,
+                        lineHeightStyle = LineHeightStyle(
+                            alignment = LineHeightStyle.Alignment.Center,
+                            trim = LineHeightStyle.Trim.Both
+                        )))
+            }
+        }
+        // 행 간 구분선
+        HorizontalDivider(color = Color(0xFFF0F0F0))
+    }
+
+    @Composable
     private fun CompanyProposalRow(    p: CompanyProposal,
                                        onOpenOffer: ((CompanyProposal) -> Unit)? = null) {
         var expanded by remember { mutableStateOf(false) }
@@ -1365,12 +1615,11 @@
 
     @Composable
     private fun ProposeSheet(
-        onSubmit: (title: String, body: String) -> Unit
+        onSubmit: (title: String, pdfUri: Uri?) -> Unit
     ) {
         val ctx = LocalContext.current
 
         var title by remember { mutableStateOf("") }
-        var body by remember { mutableStateOf("") }
 
         // PDF 상태
         var pdfUri by remember { mutableStateOf<Uri?>(null) }
@@ -1503,17 +1752,17 @@
             HorizontalDivider(color = Light_Gray, thickness = 0.5.dp)
             Spacer(Modifier.height(8.dp))
 
-            // 제안하기 버튼 (예: 제목 && PDF 선택 시 활성화 하려면 enabled 조건 추가)
+            // 제안하기 버튼
             Box(Modifier.padding(horizontal = 20.dp)) {
                 Button(
-                    onClick = { onSubmit(title, body) },
+                    onClick = { onSubmit(title, pdfUri) },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(7.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Main_Navy,
                         contentColor = White
-                    )
-                    // enabled = title.isNotBlank() && pdfUri != null
+                    ),
+                    enabled = title.isNotBlank() && pdfUri != null
                 ) {
                     Text(
                         text = "제안하기",
