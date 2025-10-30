@@ -10,6 +10,8 @@ import com.crayon.wisl.repository.FundingRepository
 import com.crayon.wisl.repository.FundingRepositoryImpl
 import com.crayon.wisl.repository.IdeaRepository
 import com.crayon.wisl.repository.IdeaRepositoryImpl
+import com.crayon.wisl.repository.FundingRepository
+import com.crayon.wisl.repository.FundingRepositoryImpl
 import com.crayon.wisl.repository.PaymentRepository
 import com.crayon.wisl.repository.PaymentRepositoryImpl
 import com.crayon.wisl.repository.PlanRepository

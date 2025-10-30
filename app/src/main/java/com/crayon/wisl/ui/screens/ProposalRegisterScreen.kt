@@ -335,11 +335,6 @@ fun ProposalRegisterScreen(
 
 
         Spacer(Modifier.height(15.dp))
-
-        Text("창작자 소개", color = Dark_Navy_01, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-        Spacer(Modifier.height(7.dp))
-        AuthorCard(true) // ← 기존 카드 재사용 (보기 전용)
-        Spacer(Modifier.height(24.dp))
     }
 
     // 카테고리 바텀시트: 카테고리만, 단일 선택, 선택 즉시 닫힘

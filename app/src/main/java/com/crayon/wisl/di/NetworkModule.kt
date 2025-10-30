@@ -8,6 +8,7 @@ import com.crayon.wisl.api.AuthApi
 import com.crayon.wisl.api.ChatApi
 import com.crayon.wisl.api.FundingApi
 import com.crayon.wisl.api.IdeaApi
+import com.crayon.wisl.api.FundingApi
 import com.crayon.wisl.api.PlanApi
 import com.crayon.wisl.api.PlanningApi
 import com.crayon.wisl.api.ProposalApi

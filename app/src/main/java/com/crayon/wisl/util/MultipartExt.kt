@@ -3,6 +3,7 @@ package com.crayon.wisl.util
 // utils/MultipartExt.kt
 import android.content.Context
 import android.net.Uri
+import okhttp3.MediaType
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
@@ -22,5 +23,14 @@ fun Uri.asPdfPart(ctx: Context, formKey: String = "pdf", fileName: String = "pro
     val cache = File(ctx.cacheDir, fileName)
     FileOutputStream(cache).use { out -> input.copyTo(out) }
     val body = cache.asRequestBody(mediaPdf)
+    return MultipartBody.Part.createFormData(formKey, fileName, body)
+}
+
+fun Uri.asImagePart(ctx: Context, formKey: String = "thumbnail", fileName: String = "image.jpg"): MultipartBody.Part {
+    val input = ctx.contentResolver.openInputStream(this)!!
+    val cache = File(ctx.cacheDir, fileName)
+    FileOutputStream(cache).use { out -> input.copyTo(out) }
+    val mime: MediaType = (ctx.contentResolver.getType(this) ?: "image/jpeg").toMediaType()
+    val body = cache.asRequestBody(mime)
     return MultipartBody.Part.createFormData(formKey, fileName, body)
 }
