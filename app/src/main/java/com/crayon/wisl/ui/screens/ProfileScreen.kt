@@ -100,8 +100,14 @@ fun ProfileScreen(
                     u.businessNumber.orDash()
                 } else {
                     // USER: "남성 20대" 같은 형식 (없으면 '소셜 로그인')
+                    val genderKo = when (u.gender) {
+                        "MALE" -> "남성"
+                        "FEMALE" -> "여성"
+                        else -> u.gender
+                    }
+
                     val genderAge = listOfNotNull(
-                        u.gender?.takeIf { it.isNotBlank() },
+                        genderKo?.takeIf { it.isNotBlank() },
                         u.age?.takeIf { it.isNotBlank() }
                     ).joinToString(" ")
 
