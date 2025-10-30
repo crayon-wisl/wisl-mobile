@@ -68,7 +68,7 @@ interface PlanningApi {
     ): CommentUpdateResponse
 
     @DELETE("/plannings/plannings/comments/{commentId}")
-    suspend fun deleteComment(@Path("commentId") commentId: Long)
+    suspend fun deleteComment(@Path("commentId") commentId: Long): retrofit2.Response<Unit>
 
     @POST("/plannings/plannings/comments/{commentId}")
     suspend fun checkCommentPassword(

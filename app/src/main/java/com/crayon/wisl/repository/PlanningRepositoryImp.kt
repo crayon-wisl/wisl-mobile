@@ -102,8 +102,22 @@ class PlanningRepositoryImpl @Inject constructor(
     override suspend fun updateComment(commentId: Long, newText: String) =
         api.updateComment(commentId, newText)
 
-    override suspend fun deleteComment(commentId: Long) =
-        api.deleteComment(commentId)
+    override suspend fun deleteComment(commentId: Long) {
+        Log.d("PlanningRepo", "====================================")
+        Log.d("PlanningRepo", "🗑️ 댓글 삭제 API 호출: DELETE /plannings/plannings/comments/$commentId")
+
+        val response = api.deleteComment(commentId)
+
+        if (response.isSuccessful) {
+            Log.d("PlanningRepo", "✅ 댓글 삭제 성공 - HTTP ${response.code()}")
+            Log.d("PlanningRepo", "====================================")
+        } else {
+            Log.e("PlanningRepo", "❌ 댓글 삭제 실패 - HTTP ${response.code()}")
+            Log.e("PlanningRepo", "   - 에러: ${response.errorBody()?.string()}")
+            Log.e("PlanningRepo", "====================================")
+            throw Exception("댓글 삭제 실패: ${response.code()}")
+        }
+    }
 
     override suspend fun checkCommentPassword(commentId: Long, password: String) =
         api.checkCommentPassword(commentId, PasswordCheckRequest(password))

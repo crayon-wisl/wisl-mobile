@@ -158,9 +158,23 @@ class PlanningDetailViewModel @Inject constructor(
     }
 
     fun deleteComment(commentId: Long) = viewModelScope.launch {
+        android.util.Log.d("PlanningDetailVM", "====================================")
+        android.util.Log.d("PlanningDetailVM", "🗑️ 댓글 삭제 시작")
+        android.util.Log.d("PlanningDetailVM", "   - commentId: $commentId")
+        android.util.Log.d("PlanningDetailVM", "====================================")
+
         runCatching { repo.deleteComment(commentId) }
-            .onSuccess { _state.value.item?.id?.let { refreshComments(it) } }
-            .onFailure { e -> toast("댓글 삭제 실패: ${e.message}") }
+            .onSuccess {
+                android.util.Log.d("PlanningDetailVM", "✅ 댓글 삭제 성공")
+                android.util.Log.d("PlanningDetailVM", "====================================")
+                _state.value.item?.id?.let { refreshComments(it) }
+                toast("댓글이 삭제되었습니다")
+            }
+            .onFailure { e ->
+                android.util.Log.e("PlanningDetailVM", "❌ 댓글 삭제 실패: ${e.message}")
+                android.util.Log.e("PlanningDetailVM", "====================================", e)
+                toast("댓글 삭제 실패: ${e.message}")
+            }
     }
 
     fun checkCommentPassword(
