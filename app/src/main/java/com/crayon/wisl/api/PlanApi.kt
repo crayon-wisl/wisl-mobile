@@ -2,6 +2,7 @@ package com.crayon.wisl.api
 
 import com.crayon.wisl.data.response.PlanLikeResponse
 import com.crayon.wisl.data.response.PlanListResponse
+import com.crayon.wisl.data.response.PlanningsResponse
 import retrofit2.Response
 import retrofit2.http.GET
 
@@ -11,4 +12,7 @@ interface PlanApi {
 
     @GET("/plannings/likes/history")
     suspend fun getLikedPlanHistory(): Response<List<PlanLikeResponse>>
+
+    @GET("/plannings/plannings")
+    suspend fun getAllPlannings(): Response<PlanningsResponse>
 }

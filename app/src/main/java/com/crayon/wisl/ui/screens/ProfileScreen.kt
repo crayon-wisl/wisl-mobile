@@ -29,7 +29,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.crayon.wisl.ui.theme.Dark_Navy_01
 import com.crayon.wisl.ui.theme.Light_Gray
 import com.crayon.wisl.ui.theme.Light_Gray_03
@@ -81,7 +80,7 @@ fun ProfileScreen(
     }
 
     // ====== UI에 바인딩할 표시값 계산 ======
-    val (displayName, rightSmallLabel, displayEmail, displayPoint /*, profileImageUrl*/) =
+    val (displayName, rightSmallLabel, displayEmail, displayPoint) =
         when (val s = userInfoState) {
             is UserInfoState.Success -> {
                 val u = s.userInfo
@@ -90,33 +89,36 @@ fun ProfileScreen(
                 val name = if (isCompany) {
                     u.companyName.orDash()
                 } else {
-                    u.nickname.orDash()
+                    // 닉네임이 없으면 이메일 앞부분 사용
+                    u.nickname?.takeIf { it.isNotBlank() }
+                        ?: u.email.split("@").firstOrNull()?.takeIf { it.isNotBlank() }
+                        ?: "사용자"
                 }
 
                 val right = if (isCompany) {
                     // COMPANY: gender/age 자리엔 사업자번호
                     u.businessNumber.orDash()
                 } else {
-                    // USER: "남성 20대" 같은 형식 (없으면 ‘-’)
-                    listOfNotNull(
+                    // USER: "남성 20대" 같은 형식 (없으면 '소셜 로그인')
+                    val genderAge = listOfNotNull(
                         u.gender?.takeIf { it.isNotBlank() },
                         u.age?.takeIf { it.isNotBlank() }
-                    ).joinToString(" ").ifBlank { "-" }
+                    ).joinToString(" ")
+
+                    if (genderAge.isBlank()) "소셜 로그인" else genderAge
                 }
 
                 val email = u.email
                 val pointText = u.point.formatWithComma()
 
-                // val imageUrl = u.profileImage // Coil 쓰면 이 값을 사용
-
-                Quad(name, right, email, pointText /*, imageUrl*/)
+                Quad(name, right, email, pointText)
             }
             is UserInfoState.Loading -> {
                 // 로딩 중엔 자리값
-                Quad("불러오는 중...", "-", "-", "0" /*, null*/)
+                Quad("불러오는 중...", "-", "-", "0")
             }
             is UserInfoState.Error, UserInfoState.Idle -> {
-                Quad("닉네임", "정보 없음", "이메일", "0" /*, null*/)
+                Quad("닉네임", "정보 없음", "이메일", "0")
             }
         }
 
@@ -157,13 +159,6 @@ fun ProfileScreen(
                             tint = Color.Unspecified,
                             modifier = Modifier.size(52.dp)
                         )
-
-                        // ※ Coil로 URL 이미지를 쓰고 싶다면:
-                        // AsyncImage(
-                        //   model = profileImageUrl,
-                        //   contentDescription = "Profile Image",
-                        //   modifier = Modifier.size(60.dp).clip(CircleShape)
-                        // )
                     }
 
                     Spacer(modifier = Modifier.width(16.dp))
@@ -204,7 +199,7 @@ fun ProfileScreen(
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
-                Divider(color = White, thickness = 1.dp)
+                HorizontalDivider(color = White, thickness = 1.dp)
                 Spacer(modifier = Modifier.height(12.dp))
 
                 // ----- 포인트 섹션 -----
@@ -261,7 +256,7 @@ fun ProfileScreen(
             modifier = Modifier.padding(start = 16.dp)
         )
         Spacer(modifier = Modifier.height(4.dp))
-        Divider(color = Dark_Navy_01, thickness = 1.dp)
+        HorizontalDivider(color = Dark_Navy_01, thickness = 1.dp)
         Spacer(modifier = Modifier.height(12.dp))
 
         Card(
@@ -288,7 +283,7 @@ fun ProfileScreen(
             modifier = Modifier.padding(start = 16.dp)
         )
         Spacer(modifier = Modifier.height(4.dp))
-        Divider(color = Dark_Navy_01, thickness = 1.dp)
+        HorizontalDivider(color = Dark_Navy_01, thickness = 1.dp)
         Spacer(modifier = Modifier.height(12.dp))
 
         Card(
@@ -332,7 +327,6 @@ private fun Int.formatWithComma(): String =
 
 private data class Quad(
     val a: String, val b: String, val c: String, val d: String
-    // , val e: String?   // profileImageUrl 사용 시 확장
 )
 
 
@@ -377,7 +371,7 @@ private fun LogoutDialog(
                     )
                 }
 
-                Divider(color = Main_Navy, thickness = 1.dp)
+                HorizontalDivider(color = Main_Navy, thickness = 1.dp)
 
                 // 버튼 영역
                 Row(
@@ -409,7 +403,7 @@ private fun LogoutDialog(
                     }
 
                     // 세로 구분선
-                    Divider(
+                    VerticalDivider(
                         color = Main_Navy,
                         modifier = Modifier
                             .fillMaxHeight()
@@ -431,7 +425,7 @@ private fun LogoutDialog(
                             ) {
                                 onConfirm()
                                 viewModel.logout()
-                              },
+                            },
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -487,7 +481,7 @@ private fun AccountDeletionDialog(
                     )
                 }
 
-                Divider(color = Main_Navy, thickness = 1.dp)
+                HorizontalDivider(color = Main_Navy, thickness = 1.dp)
 
                 // 버튼 영역
                 Row(
@@ -519,7 +513,7 @@ private fun AccountDeletionDialog(
                     }
 
                     // 세로 구분선
-                    Divider(
+                    VerticalDivider(
                         color = Main_Navy,
                         modifier = Modifier
                             .fillMaxHeight()
@@ -553,6 +547,7 @@ private fun AccountDeletionDialog(
         }
     }
 }
+
 @Composable
 private fun MenuItemRow(text: String, onClick: () -> Unit = {}) {
     Row(

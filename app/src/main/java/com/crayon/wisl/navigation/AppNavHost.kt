@@ -18,9 +18,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.toRoute
 import com.crayon.wisl.MainActivity
 import com.crayon.wisl.activity.PaymentsActivity
@@ -56,9 +58,11 @@ import com.crayon.wisl.ui.screens.SignUpScreen
 import com.crayon.wisl.ui.screens.UpdatePasswordScreen
 import com.crayon.wisl.ui.screens.UserTypeSelectionScreen
 import com.crayon.wisl.ui.screens.sampleFundingDetail
+import com.crayon.wisl.ui.theme.Main_Navy
 import com.crayon.wisl.viewmodel.AlarmViewModel
 import com.crayon.wisl.viewmodel.ChatViewModel
 import com.crayon.wisl.viewmodel.HomeViewModel
+import com.crayon.wisl.viewmodel.IdeaDetailViewModel
 import com.crayon.wisl.viewmodel.IdeaRegisterViewModel
 import com.crayon.wisl.viewmodel.PlanningDetailViewModel
 import com.crayon.wisl.viewmodel.LoginViewModel
@@ -209,8 +213,8 @@ fun AppNavHost(
                 onNavigateToIdeaRegister = {
                     navController.navigate(IdeaRegister)
                 },
-                onNavigateToIdeaDetail = { title ->
-                    navController.navigate(IdeaDetail(title = title))
+                onNavigateToIdeaDetail = { ideaId, title ->  // ✅ title도 전달
+                    navController.navigate(IdeaDetail(ideaId = ideaId, title = title))
                 }
             )
         }
@@ -220,6 +224,12 @@ fun AppNavHost(
                 onClickAdd = { navController.navigate(ProposalRegister) },
                 onClickItem = { item ->
                     navController.navigate(ProposalDetail(id = item.id, title = item.title))
+                },
+                onNavigateToHome = {
+                    navController.navigate(Home) {
+                        popUpTo(Home) { inclusive = false }
+                        launchSingleTop = true
+                    }
                 }
             )
         }
@@ -345,6 +355,12 @@ fun AppNavHost(
                 onNavigateToUpdatePassword = {
                     navController.navigate(UpdatePassword)
                 },
+                onNavigateToLogin = {
+                    navController.navigate(Login) {
+                        popUpTo(0) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
             )
         }
 
@@ -434,12 +450,38 @@ fun AppNavHost(
             )
         }
 
-        composable<IdeaDetail> {
-            IdeaDetailScreen(
-                onNavigateToIdeaEdit = {
-                    navController.navigate(IdeaEdit)
+        composable<IdeaDetail> { backStackEntry ->
+            val args = backStackEntry.toRoute<IdeaDetail>()
+            val ideaId = args.ideaId
+
+            val viewModel: IdeaDetailViewModel = hiltViewModel()
+            val ideaDetail by viewModel.ideaDetail.collectAsStateWithLifecycle()
+            val comments by viewModel.comments.collectAsStateWithLifecycle()
+            val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
+
+            LaunchedEffect(ideaId) {
+                Log.d("AppNavHost", "📍 아이디어 상세 화면 진입 (ideaId=$ideaId)")
+                viewModel.loadIdeaDetail(ideaId)
+            }
+
+            if (isLoading) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(color = Main_Navy)
                 }
-            )
+            } else {
+                ideaDetail?.let { detail ->
+                    IdeaDetailScreen(
+                        ideaDetail = detail,
+                        comments = comments,  // ✅ 댓글 전달
+                        onNavigateToIdeaEdit = {
+                            navController.navigate(IdeaEdit)
+                        }
+                    )
+                }
+            }
         }
 
         composable<IdeaEdit> {
@@ -496,8 +538,8 @@ fun AppNavHost(
 
         composable<MyPost> {
             MyPostScreen(
-                onNavigateToIdeaDetail = { title ->
-                    navController.navigate(IdeaDetail(title = title))
+                onNavigateToIdeaDetail = { ideaId, title ->
+                    navController.navigate(IdeaDetail(ideaId = ideaId, title = title))
                 }
             )
         }

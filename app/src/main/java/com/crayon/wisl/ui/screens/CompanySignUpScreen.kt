@@ -1,6 +1,7 @@
 package com.crayon.wisl.ui.screens
 
 import android.util.Log
+import android.widget.Toast
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.TextRange
 import androidx.compose.animation.AnimatedVisibility
@@ -31,6 +32,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
@@ -100,6 +102,8 @@ fun CompanySignUpScreen(
     val passwordFocusRequester = remember { FocusRequester() }
     val passwordConfirmFocusRequester = remember { FocusRequester() }
 
+    val context = LocalContext.current  // ✅ 추가
+
     val customTextSelectionColors = TextSelectionColors(
         handleColor = Main_Navy,
         backgroundColor = Main_Navy.copy(alpha = 0.4f)
@@ -151,6 +155,20 @@ fun CompanySignUpScreen(
         }
     }
 
+    LaunchedEffect(verificationState) {
+        when (verificationState) {
+            VerificationState.SendError -> {
+                Toast.makeText(
+                    context,
+                    "잠시 후 다시 시도해주세요.",
+                    Toast.LENGTH_SHORT
+                ).show()
+                viewModel.resetVerificationState()
+            }
+            else -> {}
+        }
+    }
+
     // 인증번호 검증 상태 반응
     LaunchedEffect(verificationState) {
         when (verificationState) {
@@ -169,6 +187,14 @@ fun CompanySignUpScreen(
                     shakeOffset.animateTo(-10f, tween(50))
                     shakeOffset.animateTo(0f, tween(50))
                 }
+            }
+            VerificationState.SendError -> {  // ✅ 추가
+                Toast.makeText(
+                    context,
+                    "잠시 후 다시 시도해주세요.",
+                    Toast.LENGTH_SHORT
+                ).show()
+                viewModel.resetVerificationState()
             }
             else -> {}
         }
@@ -452,7 +478,6 @@ fun CompanySignUpScreen(
                                         .clickable(
                                             onClick = {
                                                 viewModel.sendVerificationCode(email.trim())
-                                                showVerificationField = true
                                             },
                                             indication = null,
                                             interactionSource = remember { MutableInteractionSource() }

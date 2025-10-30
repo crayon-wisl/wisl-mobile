@@ -36,10 +36,18 @@ fun calculateTimeAgo(createdAt: String): String {
 
 @RequiresApi(Build.VERSION_CODES.O)
 fun formatTimeAgo(iso: String?): String {
-    if (iso.isNullOrBlank()) return "방금 전"  // null 처리
+    if (iso.isNullOrBlank()) return "방금 전"
 
     return try {
-        val instant = Instant.parse(iso)
+        // 타임존 정보가 없으면 Z를 추가 (UTC로 간주)
+        val normalizedIso = when {
+            iso.endsWith("Z") -> iso
+            iso.contains("+") -> iso
+            iso.lastIndexOf("-") > 10 -> iso  // 타임존이 있는 경우
+            else -> iso + "Z"  // 타임존이 없으면 UTC로 간주
+        }
+
+        val instant = Instant.parse(normalizedIso)
         val now = Instant.now()
         val duration = Duration.between(instant, now)
 
@@ -53,6 +61,7 @@ fun formatTimeAgo(iso: String?): String {
             else -> "${duration.toDays() / 365}년 전"
         }
     } catch (e: Exception) {
-        "방금 전"  // 파싱 실패 시 기본값
+        e.printStackTrace()
+        "방금 전"
     }
 }

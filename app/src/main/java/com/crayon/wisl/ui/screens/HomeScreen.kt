@@ -1,5 +1,6 @@
 package com.crayon.wisl.ui.screens
 
+import android.R.attr.onClick
 import android.os.Build
 import android.util.Log
 import androidx.annotation.RequiresApi
@@ -45,6 +46,7 @@ import com.crayon.wisl.ui.theme.Light_Gray
 import com.crayon.wisl.ui.theme.Main_Navy
 import com.crayon.wisl.ui.theme.White
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.crayon.wisl.navigation.IdeaDetail
 import com.crayon.wisl.util.formatTimeAgo
 import com.crayon.wisl.viewmodel.HomeViewModel
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -60,7 +62,7 @@ import kotlinx.coroutines.flow.filter
 fun HomeScreen(
     viewModel: HomeViewModel,
     onNavigateToIdeaRegister: () -> Unit,
-    onNavigateToIdeaDetail: (String) -> Unit
+    onNavigateToIdeaDetail: (Int, String) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showBottomSheet by remember { mutableStateOf(false) }
@@ -76,10 +78,17 @@ fun HomeScreen(
 
     // 화면 진입 시 초기 데이터 로드
     LaunchedEffect(Unit) {
-        Log.d("HomeScreen", "🟢 화면 진입 - 초기 데이터 로드 시작")
-        viewModel.loadIdeas()
+        Log.d("HomeScreen", "🟢 화면 진입/재진입")
+        if (isInitialLoadComplete) {
+            // 이미 로드된 적이 있으면 새로고침
+            Log.d("HomeScreen", "🔄 데이터 새로고침")
+            viewModel.refresh()
+        } else {
+            // 처음이면 초기 로드
+            Log.d("HomeScreen", "📡 초기 데이터 로드")
+            viewModel.loadIdeas()
+        }
     }
-
     DisposableEffect(Unit) {
         onDispose {
             viewModel.clearSearchQuery()
@@ -104,7 +113,7 @@ fun HomeScreen(
                 }
                 .let { seq ->
                     when (selectedSortOrder) {
-                        "인기순" -> seq.sortedByDescending { it.likeCount }
+                        "인기순" -> seq.sortedByDescending { it.likedCount }
                         else -> seq // 최신순은 이미 서버에서 정렬되어 옴
                     }
                 }
@@ -114,7 +123,7 @@ fun HomeScreen(
 
     val popularPosts by remember(ideas) {
         derivedStateOf {
-            ideas.sortedByDescending { it.likeCount }.take(5)
+            ideas.sortedByDescending { it.likedCount }.take(5)
         }
     }
 
@@ -133,16 +142,16 @@ fun HomeScreen(
             val lastVisibleItem = visibleItems.lastOrNull()
             val totalItems = layoutInfo.totalItemsCount
 
-            // 마지막 아이템이 보이기 시작하면 트리거
+            // ✅ 정말 마지막 아이템이 완전히 보일 때만 트리거
             lastVisibleItem != null &&
                     totalItems > 0 &&
-                    lastVisibleItem.index >= totalItems - 5 // 마지막 5개 아이템 중 하나가 보이면
+                    lastVisibleItem.index == totalItems - 1  // ✅ 마지막 아이템만
         }
             .distinctUntilChanged()
-            .filter { shouldLoadMore -> shouldLoadMore } // true일 때만 처리
+            .filter { shouldLoadMore -> shouldLoadMore }
             .collect {
                 if (!isLoading && hasNext) {
-                    Log.d("HomeScreen", "🔄 무한스크롤 트리거 (hasNext=$hasNext, isLoading=$isLoading)")
+                    Log.d("HomeScreen", "🔄 무한스크롤 트리거 - 마지막 아이템 도달")
                     viewModel.loadMoreIdeas()
                 } else {
                     Log.d("HomeScreen", "⏸️ 로딩 조건 불충족 (hasNext=$hasNext, isLoading=$isLoading)")
@@ -182,17 +191,19 @@ fun HomeScreen(
 
                 if (popularPosts.isNotEmpty()) {
                     item(key = "popular_pager") {
+                        // ✅ popularPosts에 고유한 인덱스를 추가하여 key 중복 방지
                         val pagerState = rememberPagerState(pageCount = { popularPosts.size })
                         Column {
                             HorizontalPager(
                                 state = pagerState,
                                 contentPadding = PaddingValues(horizontal = 16.dp),
                                 pageSpacing = 16.dp,
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth(),
+                                key = { index -> "popular_${popularPosts[index].ideaId}_$index" } // ✅ 고유한 키 생성
                             ) { page ->
                                 PopularPostCard(
                                     post = popularPosts[page],
-                                    onClick = { title -> onNavigateToIdeaDetail(title) }
+                                    onClick = { ideaId, title -> onNavigateToIdeaDetail(ideaId, title) }
                                 )
                             }
 
@@ -376,11 +387,11 @@ fun HomeScreen(
             else if (filteredIdeaPosts.isNotEmpty()) {
                 itemsIndexed(
                     items = filteredIdeaPosts,
-                    key = { _, item -> item.ideasId }
+                    key = { index, item -> "idea_${item.ideaId}_$index" } // ✅ 고유한 키 생성
                 ) { index, post ->
                     IdeaPostCard(
                         post = post,
-                        onClick = { title -> onNavigateToIdeaDetail(title) }
+                        onClick = { ideaId, title -> onNavigateToIdeaDetail(ideaId, title) }
                     )
                 }
 
@@ -402,22 +413,22 @@ fun HomeScreen(
                 }
 
                 // 마지막 페이지 표시
-                if (!hasNext && !isLoading) {
-                    item(key = "end_message") {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 24.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "모든 아이디어를 확인했습니다",
-                                fontSize = 14.sp,
-                                color = Gray_01
-                            )
-                        }
-                    }
-                }
+//                if (!hasNext && !isLoading) {
+//                    item(key = "end_message") {
+//                        Box(
+//                            modifier = Modifier
+//                                .fillMaxWidth()
+//                                .padding(vertical = 24.dp),
+//                            contentAlignment = Alignment.Center
+//                        ) {
+//                            Text(
+//                                text = "모든 아이디어를 확인했습니다",
+//                                fontSize = 14.sp,
+//                                color = Gray_01
+//                            )
+//                        }
+//                    }
+//                }
             }
             // 데이터가 없을 때
             else if (!isLoading) {
@@ -667,13 +678,13 @@ private fun SelectableMultiChip(label: String, selected: Boolean, onClick: () ->
 
 @RequiresApi(Build.VERSION_CODES.O)
 @Composable
-fun PopularPostCard(post: Idea, onClick: (String) -> Unit = {}, modifier: Modifier = Modifier) {
+fun PopularPostCard(post: Idea, onClick: (Int, String) -> Unit = { _, _ -> }, modifier: Modifier = Modifier) {
     val fontScale = LocalDensity.current.fontScale
     val scrollContent = fontScale >= 1.2f
     Card(
         modifier = modifier
             .height(240.dp)
-            .clickable { onClick(post.title) },
+            .clickable { onClick(post.ideaId, post.title) },
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = White),
         elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
@@ -773,7 +784,7 @@ fun PopularPostCard(post: Idea, onClick: (String) -> Unit = {}, modifier: Modifi
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = post.likeCount.toString(),
+                        text = post.likedCount.toString(),
                         fontSize = 14.sp,
                         color = Dark_Navy_01,
                         fontWeight = FontWeight.Medium
@@ -800,11 +811,11 @@ fun PopularPostCard(post: Idea, onClick: (String) -> Unit = {}, modifier: Modifi
 
 @RequiresApi(Build.VERSION_CODES.O)
 @Composable
-fun IdeaPostCard(post: Idea, onClick: (String) -> Unit = {}) {
+fun IdeaPostCard(post: Idea, onClick: (Int, String) -> Unit = { _, _ -> },) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onClick(post.title) }
+            .clickable { onClick(post.ideaId, post.title) }
             .padding(horizontal = 16.dp, vertical = 16.dp)
     ) {
         Row(
@@ -887,7 +898,7 @@ fun IdeaPostCard(post: Idea, onClick: (String) -> Unit = {}) {
                 modifier = Modifier.size(16.dp)
             )
             Spacer(modifier = Modifier.width(4.dp))
-            Text(text = post.likeCount.toString(), fontSize = 13.sp, color = Dark_Navy_01)
+            Text(text = post.likedCount.toString(), fontSize = 13.sp, color = Dark_Navy_01)
             if (post.imageCount > 0) {
                 Spacer(modifier = Modifier.width(12.dp))
                 Icon(

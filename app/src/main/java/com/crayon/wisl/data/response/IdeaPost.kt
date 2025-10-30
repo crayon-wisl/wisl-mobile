@@ -25,13 +25,13 @@ data class IdeaPost(
 @RequiresApi(Build.VERSION_CODES.O)
 fun Idea.toIdeaPost(): IdeaPost {
     return IdeaPost(
-        id = this.ideasId,
+        id = this.ideaId,
         author = this.authorInfo.nickname,
         timeAgo = calculateTimeAgo(this.createdAt),
         title = this.title,
         content = this.content,
         imageUrl = this.thumbnailUrl,
-        likes = this.likeCount,
+        likes = this.likedCount,
         comments = null, // API에서 댓글 수를 제공하지 않는 경우
         category = this.category
     )

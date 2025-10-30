@@ -61,16 +61,19 @@ fun LoginScreen(
 
     // 로그인 상태 처리
     LaunchedEffect(loginState) {
-        when (loginState) {
+        when (val state = loginState) {
             is LoginState.Success -> {
-                // 로그인 성공 - 토큰 저장 후 화면 이동
                 onLoginSuccess()
                 viewModel.resetState()
             }
 
             is LoginState.Error -> {
-                // 에러 메시지 표시 (Toast나 SnackBar 사용 권장)
-                Toast.makeText(context, "로그인에 실패했습니다. 다시 시도해주세요.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    context,
+                    state.message,  // "이메일 또는 비밀번호가 일치하지 않습니다." 표시
+                    Toast.LENGTH_SHORT
+                ).show()
+                viewModel.resetState()
             }
 
             else -> {}
@@ -120,7 +123,7 @@ fun LoginScreen(
             placeholder = "비밀번호",
             isPassword = true,
             isError = showPasswordError,
-            errorMessage = "비밀번호 형식에 맞지 않습니다."
+            errorMessage = "비밀번호는 8자리 이상 입력해주세요."
         )
 
         Spacer(modifier = Modifier.height(32.dp))

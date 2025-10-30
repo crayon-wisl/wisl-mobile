@@ -42,7 +42,7 @@ import com.crayon.wisl.viewmodel.ProposalsState
 
 @Composable
 fun MyPostScreen(
-    onNavigateToIdeaDetail: (String) -> Unit = {},
+    onNavigateToIdeaDetail: (Int, String) -> Unit = { _, _ -> },
     viewModel: MyPostViewModel = hiltViewModel(),
 ) {
     var selectedTab by remember { mutableStateOf(0) }
@@ -132,7 +132,7 @@ fun MyPostScreen(
                     items(posts) { post ->
                         PostItem(
                             post = post,
-                            onClick = { onNavigateToIdeaDetail(post.content) }
+                            onClick = { id, title -> onNavigateToIdeaDetail(id, title) }
                         )
                     }
                 }
@@ -211,10 +211,10 @@ fun MyPostScreen(
 @Composable
 fun PostItem(
     post: Post,
-    onClick: () -> Unit = {}
+    onClick: (Int, String) -> Unit = {_, _ ->}
 ) {
     Surface(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth().clickable{onClick(post.id, post.content)},
         shape = RoundedCornerShape(20.dp),
         color = White,
         shadowElevation = 4.dp

@@ -1,6 +1,7 @@
 package com.crayon.wisl.ui.screens
 
 import android.util.Log
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -30,6 +31,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
@@ -103,6 +105,8 @@ fun SignUpScreen(
     val passwordFocusRequester = remember { FocusRequester() }
     val passwordConfirmFocusRequester = remember { FocusRequester() }
 
+    val context = LocalContext.current
+
     val customTextSelectionColors = TextSelectionColors(
         handleColor = Main_Navy,
         backgroundColor = Main_Navy.copy(alpha = 0.4f)
@@ -131,6 +135,39 @@ fun SignUpScreen(
             is SignUpState.Error -> {
                 val error = (signUpState as SignUpState.Error).message
                 Log.e("SignUpScreen", "회원가입 실패: $error")
+            }
+            else -> {}
+        }
+    }
+
+    LaunchedEffect(verificationState) {
+        when (verificationState) {
+            VerificationState.Sent -> {
+                showVerificationField = true  // 발송 성공 시에만 표시
+            }
+            VerificationState.SendError -> {
+                Toast.makeText(
+                    context,
+                    "잠시 후 다시 시도해주세요.",
+                    Toast.LENGTH_SHORT
+                ).show()
+                showVerificationField = false
+                viewModel.resetVerificationState()
+            }
+            VerificationState.Verified -> {
+                showVerificationError = false
+                currentStep = 2
+                viewModel.resetVerificationState()
+            }
+            VerificationState.VerifyError -> {
+                showVerificationError = true
+                coroutineScope.launch {
+                    shakeOffset.animateTo(15f, tween(50))
+                    shakeOffset.animateTo(-15f, tween(50))
+                    shakeOffset.animateTo(10f, tween(50))
+                    shakeOffset.animateTo(-10f, tween(50))
+                    shakeOffset.animateTo(0f, tween(50))
+                }
             }
             else -> {}
         }
@@ -418,7 +455,7 @@ fun SignUpScreen(
                                         .clickable(
                                             onClick = {
                                                 viewModel.sendVerificationCode(email.trim())
-                                                showVerificationField = true
+//                                                showVerificationField = true
                                             },
                                             indication = null,
                                             interactionSource = remember { MutableInteractionSource() }

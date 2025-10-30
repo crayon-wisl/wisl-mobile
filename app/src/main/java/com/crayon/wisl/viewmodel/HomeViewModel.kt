@@ -36,19 +36,26 @@ class HomeViewModel @Inject constructor(
     private val _isInitialLoadComplete = MutableStateFlow(false)
     val isInitialLoadComplete: StateFlow<Boolean> = _isInitialLoadComplete.asStateFlow()
 
-    // init 블록 제거 - 화면에서 명시적으로 호출하도록 변경
+    // ✅ 실제 로딩 진행 중인지 추적 (StateFlow 업데이트 전에 체크)
+    private var isLoadingInProgress = false
 
     /**
      * 초기 데이터 로드 (lastIdeaId 없이)
      */
     fun loadIdeas() {
-        // 이미 로딩 중이거나 초기 로드가 완료된 경우 중복 호출 방지
-        if (_isLoading.value || _isInitialLoadComplete.value) {
-            Log.d("HomeViewModel", "⏸️ loadIdeas 중복 호출 차단 (isLoading=${_isLoading.value}, isComplete=${_isInitialLoadComplete.value})")
+        // ✅ 이미 초기 로드가 완료되었거나 진행 중이면 중복 호출 방지
+        if (_isInitialLoadComplete.value) {
+            Log.d("HomeViewModel", "⏸️ 초기 로드 이미 완료됨 - 스킵")
+            return
+        }
+
+        if (isLoadingInProgress) {
+            Log.d("HomeViewModel", "⏸️ 이미 로딩 진행 중 - 스킵")
             return
         }
 
         viewModelScope.launch {
+            isLoadingInProgress = true
             _isLoading.value = true
             _error.value = null
 
@@ -64,12 +71,15 @@ class HomeViewModel @Inject constructor(
                 }.onFailure { throwable ->
                     Log.e("HomeViewModel", "❌ 초기 로드 실패: ${throwable.message}")
                     handleFailure(throwable)
+                    _isInitialLoadComplete.value = true  // ✅ 실패해도 완료 처리 (재시도 방지)
                 }
             } catch (e: Exception) {
                 Log.e("HomeViewModel", "❌ 초기 로드 예외: ${e.message}")
                 _error.value = "아이디어를 불러오는데 실패했습니다."
+                _isInitialLoadComplete.value = true
             } finally {
                 _isLoading.value = false
+                isLoadingInProgress = false
             }
         }
     }
@@ -78,30 +88,31 @@ class HomeViewModel @Inject constructor(
      * 추가 데이터 로드 (무한 스크롤용)
      */
     fun loadMoreIdeas() {
-        // 초기 로드 미완료 시 차단
+        // ✅ 초기 로드 미완료 시 차단
         if (!_isInitialLoadComplete.value) {
             Log.d("HomeViewModel", "⏸️ 초기 로드 미완료 - 추가 로드 차단")
             return
         }
 
-        // 이미 로딩 중이면 차단
-        if (_isLoading.value) {
-            Log.d("HomeViewModel", "⏸️ 이미 로딩 중 - 추가 로드 차단")
+        // ✅ 이미 로딩 진행 중이면 차단
+        if (isLoadingInProgress) {
+            Log.d("HomeViewModel", "⏸️ 이미 로딩 진행 중 - 추가 로드 차단")
             return
         }
 
-        // 더 이상 데이터가 없으면 차단
+        // ✅ 더 이상 데이터가 없으면 차단
         if (!_hasNext.value) {
             Log.d("HomeViewModel", "⏸️ 더 이상 데이터 없음 - 추가 로드 차단")
             return
         }
 
         viewModelScope.launch {
+            isLoadingInProgress = true
             _isLoading.value = true
 
             try {
                 val currentList = _ideas.value
-                val lastIdeaId = currentList.lastOrNull()?.ideasId
+                val lastIdeaId = currentList.lastOrNull()?.ideaId
 
                 Log.d("HomeViewModel", "📡 추가 로드 시작 (lastIdeaId=$lastIdeaId, 현재 ${currentList.size}개)")
 
@@ -112,9 +123,9 @@ class HomeViewModel @Inject constructor(
                         Log.d("HomeViewModel", "📭 빈 응답 - 더 이상 데이터 없음")
                         _hasNext.value = false
                     } else {
-                        // 중복 제거하면서 병합
+                        // ✅ 중복 제거하면서 병합
                         val newIdeas = response.ideas.filter { newIdea ->
-                            currentList.none { it.ideasId == newIdea.ideasId }
+                            currentList.none { it.ideaId == newIdea.ideaId }
                         }
                         val merged = currentList + newIdeas
 
@@ -132,6 +143,7 @@ class HomeViewModel @Inject constructor(
                 _error.value = "추가 데이터를 불러오는데 실패했습니다."
             } finally {
                 _isLoading.value = false
+                isLoadingInProgress = false
             }
         }
     }
@@ -151,10 +163,15 @@ class HomeViewModel @Inject constructor(
 
     fun refresh() {
         Log.d("HomeViewModel", "🔄 새로고침 시작")
+
+        // ✅ 상태 완전 초기화
         _ideas.value = emptyList()
         _hasNext.value = true
         _error.value = null
         _isInitialLoadComplete.value = false
+        isLoadingInProgress = false
+
+        // 다시 로드
         loadIdeas()
     }
 
@@ -168,5 +185,10 @@ class HomeViewModel @Inject constructor(
 
     fun clearError() {
         _error.value = null
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        Log.d("HomeViewModel", "🔴 ViewModel 정리됨")
     }
 }

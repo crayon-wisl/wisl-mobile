@@ -36,6 +36,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.crayon.wisl.R
 import com.crayon.wisl.api.SortType
@@ -54,6 +55,7 @@ import com.crayon.wisl.ui.theme.White
 import com.crayon.wisl.ui.theme.Yellow
 import com.crayon.wisl.ui.theme.Yellow_02
 import com.crayon.wisl.viewmodel.PlanningViewModel
+import com.crayon.wisl.viewmodel.ProposalViewModel
 
 /* ===================== Data ===================== */
 
@@ -97,16 +99,50 @@ fun PlanningResponse.toUi(): ProposalItem = ProposalItem(
 @Composable
 fun ProposalScreen(
     onClickAdd: () -> Unit = {},
-    onClickItem: (ProposalItem) -> Unit = {}
+    onClickItem: (ProposalItem) -> Unit = {},
+    onNavigateBack: () -> Unit = {},
+    onNavigateToHome: () -> Unit = {},
 ) {
-    val vm: PlanningViewModel = hiltViewModel()
-    val state by vm.state.collectAsState()
+    val planningVm: PlanningViewModel = hiltViewModel()
+    val proposalVm: ProposalViewModel = hiltViewModel()
+
+    val state by planningVm.state.collectAsState()
+    val copyrightState by proposalVm.copyrightState.collectAsState()
+
+    // 화면 진입 시 저작권 동의 체크
+    LaunchedEffect(Unit) {
+        proposalVm.getAllPlannings()
+    }
+
+    // 저작권 미동의 시 다이얼로그 표시
+    when (copyrightState) {
+        is ProposalViewModel.CopyrightState.NotAgreed -> {
+            CopyrightDialog(
+                onAgree = {
+                    proposalVm.registerSignature("동의")
+                    proposalVm.setAgreed()
+                },
+                onDisagree = { onNavigateToHome() },
+                onNavigateToHome = { onNavigateToHome() }
+            )
+        }
+        is ProposalViewModel.CopyrightState.Error -> {
+            // 에러 시에도 다이얼로그로 안내
+            ErrorDialog(
+                message = (copyrightState as ProposalViewModel.CopyrightState.Error).message,
+                onDismiss = { onNavigateToHome() }
+            )
+        }
+        else -> {
+            // Loading 또는 Agreed 상태일 때만 화면 표시
+        }
+    }
 
     val listState = rememberLazyListState()
     // 바닥 근처 도달 시 다음 페이지
     LaunchedEffect(listState.firstVisibleItemIndex, listState.layoutInfo.totalItemsCount) {
         val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-        if (lastVisible >= state.items.lastIndex - 2) vm.loadNext()
+        if (lastVisible >= state.items.lastIndex - 2) planningVm.loadNext()
     }
 
     var query by remember { mutableStateOf("") }
@@ -129,88 +165,239 @@ fun ProposalScreen(
         }
     }
 
-    Scaffold(
-        containerColor = White,
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = onClickAdd,
-                containerColor = Main_Navy,
-                contentColor = White,
-                shape = CircleShape
+    // 저작권 동의 완료된 경우에만 화면 표시
+    if (copyrightState is ProposalViewModel.CopyrightState.Agreed) {
+        Scaffold(
+            containerColor = White,
+            floatingActionButton = {
+                FloatingActionButton(
+                    onClick = onClickAdd,
+                    containerColor = Main_Navy,
+                    contentColor = White,
+                    shape = CircleShape
+                ) {
+                    Icon(painterResource(R.drawable.ic_plus), contentDescription = "추가")
+                }
+            }
+        ) { innerPadding ->
+            Column(
+                Modifier
+                    .fillMaxSize()
             ) {
-                Icon(painterResource(R.drawable.ic_plus), contentDescription = "추가")
+                SearchBar(
+                    value = state.query,
+                    onValueChange = {
+                        planningVm.setQuery(it)
+                        planningVm.refresh()
+                    }
+                )
+
+                Spacer(Modifier.height(2.dp))
+                // 어떤 토큰을 눌러도 바텀시트 열기
+                FilterBar(
+                    tokens = selectedTokens,
+                    onClickOpenSheet = { showSheet = true }
+                )
+
+                LazyColumn(
+                    contentPadding = PaddingValues(bottom = innerPadding.calculateBottomPadding()),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+
+                    val lastIndex = state.items.lastIndex
+
+                    itemsIndexed(
+                        items = state.items,
+                        key = { index, item -> "${item.id}_$index" }  // id와 index 조합으로 고유한 키 생성
+                    ) { index, item ->
+                        val topPad = if (index == 0) 14.dp else 14.dp
+                        ProposalRow(
+                            item = item,
+                            topPadding = topPad,
+                            onClick = { onClickItem(item) }
+                        )
+                        if (index != lastIndex) {
+                            HorizontalDivider(thickness = 1.dp, color = Gray_01)
+                        }
+                    }
+                }
             }
         }
-    ) { innerPadding ->
-        Column(
-            Modifier
-                .fillMaxSize()
-        ) {
-            SearchBar(
-                value = state.query,
-                onValueChange = {
-                    vm.setQuery(it)
-                    vm.refresh()
-                }
-            )
 
-
-            Spacer(Modifier.height(2.dp))
-            // 어떤 토큰을 눌러도 바텀시트 열기
-            FilterBar(
-                tokens = selectedTokens,
-                onClickOpenSheet = { showSheet = true }
-            )
-
-            LazyColumn(
-                contentPadding = PaddingValues(bottom = innerPadding.calculateBottomPadding()),
-                modifier = Modifier.fillMaxSize()
+        if (showSheet) {
+            ModalBottomSheet(
+                onDismissRequest = {
+                    showSheet = false
+                    planningVm.refresh()
+                },
+                sheetState = sheetState,
+                containerColor = White,
+                dragHandle = null,
+                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
             ) {
+                FilterSheet(
+                    sort = if (state.sort == SortType.LATEST) "최신순" else "인기순",
+                    onSort = {
+                        planningVm.setSort(if (it == "최신순") SortType.LATEST else SortType.POPULAR)
+                    },
+                    statuses = state.statuses.map { it.toUi() }.toSet(),
+                    onToggleStatus = { s ->
+                        when (s) {
+                            ProposalStatus.BEFORE -> planningVm.toggleStatus(PlanningStatus.NOT_MATCHED)
+                            ProposalStatus.MATCHING -> planningVm.toggleStatus(PlanningStatus.MATCHING)
+                            ProposalStatus.DONE -> planningVm.toggleStatus(PlanningStatus.MATCHED)
+                        }
+                    },
+                    categories = state.categories,
+                    onToggleCategory = { planningVm.toggleCategory(it) }
+                )
 
-                val lastIndex = state.items.lastIndex
+                Spacer(Modifier.height(24.dp))
+            }
+        }
+    }
+}
 
-                itemsIndexed(state.items, key = { _, it -> it.id }) { index, item ->
-                    val topPad = if (index == 0) 14.dp else 14.dp
-                    ProposalRow(
-                        item = item,
-                        topPadding = topPad,
-                        onClick = { onClickItem(item) }
-                    )
-                    if (index != lastIndex) {
-                        HorizontalDivider(thickness = 1.dp, color = Gray_01)
+/* ===================== Copyright Dialog ===================== */
+
+@Composable
+private fun CopyrightDialog(
+    onAgree: () -> Unit,
+    onDisagree: () -> Unit,
+    onNavigateToHome: () -> Unit
+) {
+    Dialog(onDismissRequest = { /* 뒤로가기로 닫히지 않도록 */ }) {
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = White,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+        ) {
+            Column(
+                modifier = Modifier.padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = "저작권 보호 동의",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Dark_Navy_01
+                )
+
+                Spacer(Modifier.height(16.dp))
+
+                Text(
+                    text = "기획안을 열람하기 위해서는\n저작권 보호에 동의하셔야 합니다.\n\n동의하지 않으실 경우\n해당 서비스는 이용하실 수 없습니다.",
+                    fontSize = 14.sp,
+                    color = Gray_01,
+                    textAlign = TextAlign.Center,
+                    lineHeight = 22.sp
+                )
+
+                Spacer(Modifier.height(24.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    // 동의 안함 버튼
+                    Button(
+                        onClick = onDisagree,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Light_Gray,
+                            contentColor = Dark_Navy_01
+                        ),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text(
+                            text = "동의 안함",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp
+                        )
+                    }
+
+                    // 동의 버튼
+                    Button(
+                        onClick = onAgree,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Main_Navy,
+                            contentColor = White
+                        ),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text(
+                            text = "동의",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp
+                        )
                     }
                 }
             }
         }
     }
+}
 
-    if (showSheet) {
-        ModalBottomSheet(
-            onDismissRequest = { showSheet = false
-                vm.refresh()  },
-            sheetState = sheetState,
-            containerColor = White,
-            dragHandle = null,
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+@Composable
+private fun ErrorDialog(
+    message: String,
+    onDismiss: () -> Unit
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = White,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
         ) {
-            FilterSheet(
-                sort = if (state.sort == SortType.LATEST) "최신순" else "인기순",
-                onSort = {
-                    vm.setSort(if (it == "최신순") SortType.LATEST else SortType.POPULAR)
-                },
-                statuses = state.statuses.map { it.toUi() }.toSet(),   // UI 상태 변환 함수 그대로 사용
-                onToggleStatus = { s ->
-                    when (s) {
-                        ProposalStatus.BEFORE -> vm.toggleStatus(PlanningStatus.NOT_MATCHED)
-                        ProposalStatus.MATCHING -> vm.toggleStatus(PlanningStatus.MATCHING)
-                        ProposalStatus.DONE -> vm.toggleStatus(PlanningStatus.MATCHED)
-                    }
-                },
-                categories = state.categories,            // ← 그대로 enum set 전달
-                onToggleCategory = { vm.toggleCategory(it) }  // ← 그대로 enum 토글
-            )
+            Column(
+                modifier = Modifier.padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = "오류 발생",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Red
+                )
 
-            Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(16.dp))
+
+                Text(
+                    text = message,
+                    fontSize = 14.sp,
+                    color = Gray_01,
+                    textAlign = TextAlign.Center,
+                    lineHeight = 20.sp
+                )
+
+                Spacer(Modifier.height(24.dp))
+
+                Button(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Main_Navy,
+                        contentColor = White
+                    ),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(
+                        text = "확인",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp
+                    )
+                }
+            }
         }
     }
 }
@@ -223,14 +410,14 @@ fun SearchBar(
     value: String,
     onValueChange: (String) -> Unit
 ) {
-    val bg = Color(0xFFF5F5F5) // 세 번째 스샷 같은 아주 옅은 회색
+    val bg = Color(0xFFF5F5F5)
 
     Box(
         modifier = Modifier
             .padding(horizontal = 16.dp, vertical = 6.dp)
-            .shadow(8.dp, RoundedCornerShape(28.dp), clip = false) // ← 부드러운 그림자
+            .shadow(8.dp, RoundedCornerShape(28.dp), clip = false)
             .background(bg, RoundedCornerShape(28.dp))
-            .height(36.dp)                                         // 낮은 높이
+            .height(36.dp)
             .fillMaxWidth()
             .clip(RoundedCornerShape(28.dp))
     ) {
@@ -253,14 +440,11 @@ fun SearchBar(
                 singleLine = true,
                 textStyle = LocalTextStyle.current.copy(
                     color = Color.Black,
-                    fontSize = 16.sp              // 필요시 15~17sp 조절
+                    fontSize = 16.sp
                 ),
                 cursorBrush = androidx.compose.ui.graphics.SolidColor(Dark_Navy_01),
                 modifier = Modifier.fillMaxWidth(),
                 decorationBox = { inner ->
-//                    if (value.isEmpty()) {
-//                        Text("검색어를 입력하세요", color = Black)
-//                    }
                     inner()
                 }
             )
@@ -276,23 +460,22 @@ fun FilterBar(
 ) {
     Row(
         modifier = Modifier
-            .fillMaxWidth().padding(start = 5.dp),
+            .fillMaxWidth()
+            .padding(start = 5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // 선택 토큰들 (가로 스크롤). 토큰 탭 시 바텀시트 오픈
         LazyRow(
             horizontalArrangement = Arrangement.spacedBy(9.dp),
             contentPadding = PaddingValues(horizontal = 8.dp),
             modifier = Modifier.weight(1f)
         ) {
-            items(tokens) { token ->
+            itemsIndexed(tokens) { index, token ->
                 SelectedToken(
                     text = token,
                     onClick = onClickOpenSheet
                 )
             }
         }
-        // 우측 + 버튼은 FAB로 이동했으므로 여기선 없음
     }
 }
 
@@ -323,7 +506,7 @@ private fun ChipPill(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp) // ← 간격 조정
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Text(
                 text,
@@ -336,7 +519,7 @@ private fun ChipPill(
                     painter = painterResource(id = R.drawable.ic_filter),
                     contentDescription = "필터",
                     tint = White,
-                    modifier = Modifier.size(14.dp) // ← 크기 살짝 줄이기
+                    modifier = Modifier.size(14.dp)
                 )
             }
         }
@@ -381,7 +564,6 @@ private fun ProposalRow(
             .padding(top = topPadding, bottom = 14.dp)
     ) {
 
-        // 상단: 아바타/작성자/시간 + 카테고리 pill(우측)
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -391,20 +573,18 @@ private fun ProposalRow(
                 Box(
                     modifier = Modifier
                         .size(36.dp)
-                        .clip(CircleShape)                               // 1) 내용(이미지) 원형 클립
-                        .background(Color(0xFFF2F6FF), CircleShape)      // 2) 배경 먼저
-                        .border(1.dp, Black, CircleShape),               // 3) 테두리는 마지막(가장 바깥)
+                        .clip(CircleShape)
+                        .background(Color(0xFFF2F6FF), CircleShape)
+                        .border(1.dp, Black, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Image(
                         painter = painterResource(R.drawable.ic_character_1),
                         contentDescription = "아이콘",
-                        modifier = Modifier.size(20.dp),                 // 클립된 Box 안이라 자동으로 동그랗게 잘림
+                        modifier = Modifier.size(20.dp),
                         contentScale = ContentScale.Fit
                     )
                 }
-
-
 
                 Spacer(Modifier.width(8.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -436,7 +616,6 @@ private fun ProposalRow(
 
         Spacer(Modifier.height(8.dp))
 
-        // 하단: ❤ 5개 기업 제안 중  +  [상태칩]
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
                 painterResource(R.drawable.ic_heart_filled),
@@ -479,7 +658,7 @@ private fun StatusChip(status: ProposalStatus) {
     Surface(
         color = bg,
         contentColor = fg,
-        shape = CircleShape // = RoundedCornerShape(percent = 50)
+        shape = CircleShape
     ) {
         Text(
             text = label,
@@ -487,10 +666,8 @@ private fun StatusChip(status: ProposalStatus) {
             fontSize = 8.sp,
             fontWeight = FontWeight.Medium,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-            // ↓↓↓ 이 두 줄이 '두께'의 핵심 원인 제거
             style = TextStyle(
                 platformStyle = PlatformTextStyle(includeFontPadding = false),
-                // (선택) 줄간 여백까지 최대한 줄이고 싶으면:
                 lineHeight = 8.sp,
                 lineHeightStyle = LineHeightStyle(
                     alignment = LineHeightStyle.Alignment.Center,
@@ -521,13 +698,11 @@ private fun FilterSheet(
             .padding(horizontal = 16.dp, vertical = 8.dp)
             .padding(top = 16.dp)
     ) {
-        // 상단 한 줄: 최신/인기 (단일) + 상태(복수)
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             maxItemsInEachRow = 5
         ) {
-            // 정렬(단일)
             ChipPill(
                 text = "최신순",
                 onClick = { onSort("최신순") },
@@ -541,7 +716,6 @@ private fun FilterSheet(
                 bottom = true
             )
 
-            // 상태(복수)
             SelectableMultiChip(
                 label = "매칭 전",
                 selected = ProposalStatus.BEFORE in statuses
@@ -558,14 +732,12 @@ private fun FilterSheet(
             ) { onToggleStatus(ProposalStatus.DONE) }
         }
 
-        // 얇은 구분선
         HorizontalDivider(
             modifier = Modifier.padding(vertical = 16.dp),
             thickness = 1.dp,
             color = Color(0xFFF4F4F4)
         )
 
-        // 카테고리(복수 선택)
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -598,7 +770,6 @@ private fun FilterSheet(
     }
 }
 
-/* 공용: 멀티 선택 칩(리플 제거) */
 @Composable
 private fun SelectableMultiChip(
     label: String,

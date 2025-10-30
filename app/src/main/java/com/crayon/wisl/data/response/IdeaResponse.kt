@@ -11,8 +11,8 @@ data class IdeaResponse(
 )
 
 data class Idea(
-    @SerializedName("ideasId")
-    val ideasId: Int,
+    @SerializedName("ideaId")  // ✅ ideasId -> ideaId로 변경
+    val ideaId: Int,
 
     @SerializedName("authorInfo")
     val authorInfo: AuthorInfo,
@@ -29,14 +29,17 @@ data class Idea(
     @SerializedName("thumbnailUrl")
     val thumbnailUrl: String?,
 
-    @SerializedName("createdAt")
-    val createdAt: String,
+    @SerializedName("likedCount")  // ✅ likeCount -> likedCount로 변경
+    val likedCount: Int,
 
     @SerializedName("imageCount")
     val imageCount: Int,
 
-    @SerializedName("likeCount")
-    val likeCount: Int
+    @SerializedName("likeId")  // ✅ 추가
+    val likeId: Int?,
+
+    @SerializedName("createdAt")
+    val createdAt: String
 )
 
 data class AuthorInfo(

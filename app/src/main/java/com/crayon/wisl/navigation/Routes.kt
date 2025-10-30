@@ -37,7 +37,10 @@ object ProposalRegister
 data class ProposalOffer(val id: String, val author: String)
 
 @Serializable
-data class IdeaDetail(val title: String)
+data class IdeaDetail(
+    val ideaId: Int,
+    val title: String
+)
 @Serializable
 object IdeaEdit
 @Serializable

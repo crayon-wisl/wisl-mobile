@@ -70,8 +70,21 @@ class AuthRepositoryImpl @Inject constructor(
                 Log.d(TAG, "이메일 로그인 토큰 저장 완료")
                 Result.success(body)
             } else {
-                Log.e(TAG, "이메일 로그인 실패 ❌ code=${response.code()}, message=${response.message()}")
-                Result.failure(Exception("로그인 실패: ${response.code()} - ${response.message()}"))
+                // ✅ 서버 에러 메시지 파싱
+                val errorMessage = try {
+                    val errorBody = response.errorBody()?.string()
+                    if (!errorBody.isNullOrEmpty()) {
+                        val jsonObject = org.json.JSONObject(errorBody)
+                        jsonObject.optString("detail", "로그인 실패: ${response.code()}")
+                    } else {
+                        "로그인 실패: ${response.code()}"
+                    }
+                } catch (e: Exception) {
+                    "로그인 실패: ${response.code()}"
+                }
+
+                Log.e(TAG, "이메일 로그인 실패 ❌ code=${response.code()}, message=$errorMessage")
+                Result.failure(Exception(errorMessage))
             }
         } catch (e: Exception) {
             Log.e(TAG, "이메일 로그인 예외 발생: ${e.message}", e)
