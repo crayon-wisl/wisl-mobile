@@ -78,18 +78,24 @@ class FundingRepositoryImpl @Inject constructor(
 
     override suspend fun getComments(fundingId: Long) = api.getComments(fundingId)
 
-    override suspend fun postComment(fundingId: Long, body: CommentRegisterRequest) = api.postComment(fundingId, body)
+    override suspend fun postComment(fundingId: Long, body: CommentRegisterRequest) =
+        api.postComment(fundingId, body)
 
-    override suspend fun updateComment(commentId: Long, newText: String) = api.updateComment(commentId, newText)
+    override suspend fun updateComment(commentId: Long, newText: String) =
+        api.updateComment(commentId, newText)
 
     override suspend fun deleteComment(commentId: Long) = api.deleteComment(commentId)
 
     override suspend fun checkCommentPassword(commentId: Long, password: String) =
-        api.checkCommentPassword(commentId, com.crayon.wisl.data.request.PasswordCheckRequest(password))
+        api.checkCommentPassword(
+            commentId,
+            com.crayon.wisl.data.request.PasswordCheckRequest(password)
+        )
 
     override suspend fun getNotices(fundingId: Long) = api.getNotices(fundingId)
 
-    override suspend fun supportFunding(fundingId: Long, req: FundingSupportRequest) = api.supportFunding(fundingId, req)
+    override suspend fun supportFunding(fundingId: Long, req: FundingSupportRequest) =
+        api.supportFunding(fundingId, req)
 
     override suspend fun cancelSupport(supportId: Long) = api.cancelSupport(supportId)
 
@@ -128,7 +134,7 @@ class FundingRepositoryImpl @Inject constructor(
         withContext(Dispatchers.IO) {
             try {
                 Log.d(TAG, "펀딩 후원 내역 조회 API 호출")
-                val response = fundingApi.getSupportsHistory()
+                val response = api.getSupportsHistory()
 
                 if (response.isSuccessful && response.body() != null) {
                     val body = response.body()!!
@@ -151,7 +157,7 @@ class FundingRepositoryImpl @Inject constructor(
         withContext(Dispatchers.IO) {
             try {
                 Log.d(TAG, "좋아요한 펀딩 목록 조회 API 호출")
-                val response = fundingApi.getLikedFundingHistory()
+                val response = api.getLikedFundingHistory()
 
                 if (response.isSuccessful && response.body() != null) {
                     val body = response.body()!!
@@ -174,7 +180,7 @@ class FundingRepositoryImpl @Inject constructor(
         withContext(Dispatchers.IO) {
             try {
                 Log.d(TAG, "댓글단 펀딩 목록 조회 API 호출")
-                val response = fundingApi.getFundingCommentHistory()
+                val response = api.getFundingCommentHistory()
 
                 if (response.isSuccessful && response.body() != null) {
                     val body = response.body()!!
