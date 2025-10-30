@@ -88,15 +88,47 @@ class PlanningDetailViewModel @Inject constructor(
         password4: String?,
         parentId: Long? = null
     ) = viewModelScope.launch {
+        android.util.Log.d("PlanningDetailVM", "====================================")
+        android.util.Log.d("PlanningDetailVM", "📝 댓글 작성 시작")
+        android.util.Log.d("PlanningDetailVM", "   - planningId: $planningId")
+        android.util.Log.d("PlanningDetailVM", "   - text: $text")
+        android.util.Log.d("PlanningDetailVM", "   - password4: ${if (password4 != null) "\"${password4}\" (String, length=${password4.length})" else "null"}")
+        android.util.Log.d("PlanningDetailVM", "   - parentId: $parentId")
+
+        val timestamp = OffsetDateTime.now(java.time.ZoneOffset.UTC).toString()
+        android.util.Log.d("PlanningDetailVM", "   - createdAt: $timestamp (UTC)")
+
         val body = CommentRegisterRequest(
             comment = text,
-            createdAt = OffsetDateTime.now().toString(),
+            createdAt = timestamp,
             password = password4,
             parentId = parentId
         )
+
+        android.util.Log.d("PlanningDetailVM", "📤 Request Body:")
+        android.util.Log.d("PlanningDetailVM", "   comment: \"${body.comment}\"")
+        android.util.Log.d("PlanningDetailVM", "   createdAt: \"${body.createdAt}\"")
+        android.util.Log.d("PlanningDetailVM", "   password: ${if (body.password != null) "\"${body.password}\" (String)" else "null"}")
+        android.util.Log.d("PlanningDetailVM", "   parentId: ${body.parentId}")
+        android.util.Log.d("PlanningDetailVM", "====================================")
+
         runCatching { repo.postComment(planningId, body) }
-            .onSuccess { refreshComments(planningId) }
-            .onFailure { e -> toast("댓글 등록 실패: ${e.message}") }
+            .onSuccess { response ->
+                android.util.Log.d("PlanningDetailVM", "✅ 댓글 등록 성공")
+                android.util.Log.d("PlanningDetailVM", "   - commentId: ${response.commentId}")
+                android.util.Log.d("PlanningDetailVM", "   - userName: ${response.userName}")
+                android.util.Log.d("PlanningDetailVM", "   - hasPassword: ${response.hasPassword}")
+                android.util.Log.d("PlanningDetailVM", "   - parentId: ${response.parentId}")
+                android.util.Log.d("PlanningDetailVM", "====================================")
+                refreshComments(planningId)
+            }
+            .onFailure { e ->
+                android.util.Log.e("PlanningDetailVM", "❌ 댓글 등록 실패")
+                android.util.Log.e("PlanningDetailVM", "   - 에러: ${e.message}")
+                android.util.Log.e("PlanningDetailVM", "   - 타입: ${e::class.simpleName}")
+                android.util.Log.e("PlanningDetailVM", "====================================", e)
+                toast("댓글 등록 실패: ${e.message}")
+            }
     }
 
     /** 제안 수락 */

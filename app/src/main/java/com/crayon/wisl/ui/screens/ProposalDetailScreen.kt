@@ -331,6 +331,7 @@
         var composerSecret by remember { mutableStateOf(false) }
         var composerPw by remember { mutableStateOf<String?>(null) }   // 잠금 시 전송용
         var showComposerPwDialog by remember { mutableStateOf(false) }  // 잠금 설정 다이얼로그
+        var replyToCommentId by remember { mutableStateOf<Long?>(null) }  // 대댓글 작성 시 부모 댓글 ID
         val keyboardOpen = rememberKeyboardOpenState()
 
 
@@ -340,6 +341,7 @@
                 composerSecret = false
                 composerPw = null
                 showComposerPwDialog = false
+                replyToCommentId = null
             }
         }
 
@@ -401,6 +403,10 @@
                                 // ⬇오버레이와 FAB은 내부에서 안 그리도록 flag 전달
                                 InquirySection(
                                     list = inquiries,
+                                    onReplyClick = { inquiry ->
+                                        replyToCommentId = inquiry.id.toLongOrNull()
+                                        composerOpen = true
+                                    },
                                     onSend = { text, isSecret, password4 ->
                                         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
                                             viewModel.postComment(planningId, text, password4, null)
@@ -456,11 +462,21 @@
                                     }
                                 },
                                 onSend = {
-                                    // TODO: 실제 전송
-                                    composerText = ""
-                                    composerSecret = false
-                                    composerPw = null
-                                    composerOpen = false
+                                    if (composerText.isNotBlank()) {
+                                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                                            viewModel.postComment(
+                                                planningId = planningId,
+                                                text = composerText.trim(),
+                                                password4 = composerPw,
+                                                parentId = replyToCommentId
+                                            )
+                                        }
+                                        composerText = ""
+                                        composerSecret = false
+                                        composerPw = null
+                                        replyToCommentId = null
+                                        composerOpen = false
+                                    }
                                 }
                             )
                         }

@@ -42,6 +42,7 @@ object NetworkModule {
     fun provideGson(): Gson {
         return GsonBuilder()
             .setLenient()
+            .serializeNulls()  // null 값도 JSON에 포함
             .create()
     }
 
@@ -66,7 +67,7 @@ object NetworkModule {
     ): OkHttpClient {
         val loggingInterceptor = HttpLoggingInterceptor().apply {
             level = if (BuildConfig.DEBUG) {
-                HttpLoggingInterceptor.Level.BASIC
+                HttpLoggingInterceptor.Level.BODY  // BASIC -> BODY로 변경하여 전체 요청/응답 확인
             } else {
                 HttpLoggingInterceptor.Level.NONE
             }

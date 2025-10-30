@@ -1,6 +1,7 @@
 // com/crayon/wisl/repository/PlanningRepository.kt
 package com.crayon.wisl.repository
 
+import android.util.Log
 import com.crayon.wisl.api.SortType
 import com.crayon.wisl.api.PlanningApi
 import com.crayon.wisl.data.request.CommentRegisterRequest
@@ -68,8 +69,35 @@ class PlanningRepositoryImpl @Inject constructor(
 
     override suspend fun getComments(planningId: Long) = api.getComments(planningId)
 
-    override suspend fun postComment(planningId: Long, body: CommentRegisterRequest) =
-        api.postComment(planningId, body)
+    override suspend fun postComment(planningId: Long, body: CommentRegisterRequest): com.crayon.wisl.data.response.CommentRegisterResponse {
+        Log.d("PlanningRepo", "====================================")
+        Log.d("PlanningRepo", "🌐 API 호출 준비: POST /plannings/plannings/$planningId/comment")
+        Log.d("PlanningRepo", "📦 Request Body:")
+        Log.d("PlanningRepo", "   - comment: \"${body.comment}\"")
+        Log.d("PlanningRepo", "   - createdAt: \"${body.createdAt}\"")
+        Log.d("PlanningRepo", "   - password: ${if (body.password != null) "\"${body.password}\" (String, type=${body.password::class.simpleName})" else "null"}")
+        Log.d("PlanningRepo", "   - parentId: ${body.parentId}")
+        Log.d("PlanningRepo", "====================================")
+
+        return try {
+            val response = api.postComment(planningId, body)
+            Log.d("PlanningRepo", "✅ API 응답 성공")
+            Log.d("PlanningRepo", "📥 Response:")
+            Log.d("PlanningRepo", "   - commentId: ${response.commentId}")
+            Log.d("PlanningRepo", "   - comment: ${response.comment}")
+            Log.d("PlanningRepo", "   - userName: ${response.userName}")
+            Log.d("PlanningRepo", "   - hasPassword: ${response.hasPassword}")
+            Log.d("PlanningRepo", "   - parentId: ${response.parentId}")
+            Log.d("PlanningRepo", "====================================")
+            response
+        } catch (e: Exception) {
+            Log.e("PlanningRepo", "❌ API 호출 실패")
+            Log.e("PlanningRepo", "   - 에러: ${e.message}")
+            Log.e("PlanningRepo", "   - 타입: ${e::class.simpleName}")
+            Log.e("PlanningRepo", "====================================", e)
+            throw e
+        }
+    }
 
     override suspend fun updateComment(commentId: Long, newText: String) =
         api.updateComment(commentId, newText)
