@@ -11,7 +11,7 @@ interface PlanApi {
     @GET("/plannings/plannings/history")
     suspend fun getPlanHistory(): Response<List<PlanListResponse>>
 
-    @GET("/plannings/plannings/like/history")
+    @GET("/plannings/plannings/likes/history")
     suspend fun getLikedPlanHistory(): Response<List<PlanLikeResponse>>
 
     @GET("/plannings/plannings")
