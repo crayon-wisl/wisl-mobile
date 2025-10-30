@@ -31,6 +31,8 @@ import com.crayon.wisl.ui.theme.Main_Navy
 import com.crayon.wisl.ui.theme.Red
 import com.crayon.wisl.ui.theme.White
 import com.crayon.wisl.ui.theme.Yellow_02
+import com.crayon.wisl.viewmodel.LikedFundingsState
+import com.crayon.wisl.viewmodel.LikedIdeasState
 import com.crayon.wisl.viewmodel.LikedPlanListState
 import com.crayon.wisl.viewmodel.MyLikesViewModel
 
@@ -43,11 +45,17 @@ fun MyLikesScreen(
     var selectedTab by remember { mutableStateOf(0) }
     val tabs = listOf("아이디어", "기획안", "펀딩")
 
-    // 화면 진입 시 좋아요 기획안 로드
-    LaunchedEffect(Unit) { viewModel.loadLikedPlans() }
+    // 화면 진입 시 좋아요 데이터 로드
+    LaunchedEffect(Unit) {
+        viewModel.loadLikedPlans()
+        viewModel.loadLikedIdeas()
+        viewModel.loadLikedFundings()
+    }
 
     // ViewModel 상태
     val likedPlanState by viewModel.state.collectAsState()
+    val likedIdeasState by viewModel.ideasState.collectAsState()
+    val likedFundingsState by viewModel.fundingsState.collectAsState()
 
     // 샘플(아이디어/펀딩) — 기존 유지
     val posts = listOf(
@@ -110,12 +118,29 @@ fun MyLikesScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             when (selectedTab) {
-                // 아이디어: 샘플 유지
-                0 -> items(posts) { post ->
-                    LikedPostItem(
-                        post = post,
-                        onClick = { onNavigateToIdeaDetail(post.content) }
-                    )
+                // ✅ 아이디어: ViewModel 데이터 사용
+                0 -> when (val s = likedIdeasState) {
+                    is LikedIdeasState.Loading -> {
+                        item { CircularProgressIndicator(modifier = Modifier.padding(16.dp)) }
+                    }
+                    is LikedIdeasState.Error -> {
+                        item {
+                            Text(
+                                text = s.message,
+                                color = Red,
+                                fontSize = 14.sp,
+                                modifier = Modifier.padding(16.dp)
+                            )
+                        }
+                    }
+                    is LikedIdeasState.Success -> {
+                        items(s.ideas) { idea ->
+                            LikedIdeaItem(
+                                idea = idea,
+                                onClick = { onNavigateToIdeaDetail(idea.ideaId.toString()) }
+                            )
+                        }
+                    }
                 }
 
                 // ✅ 기획안: ViewModel 데이터 사용
@@ -143,18 +168,187 @@ fun MyLikesScreen(
                     }
                 }
 
-                // 펀딩: 샘플 유지
-                2 -> items(fundings) { funding ->
-                    LikedFundingItem(
-                        funding = funding,
-                        onClick = { /* 상세로 이동 */ }
-                    )
+                // ✅ 펀딩: ViewModel 데이터 사용
+                2 -> when (val s = likedFundingsState) {
+                    is LikedFundingsState.Loading -> {
+                        item { CircularProgressIndicator(modifier = Modifier.padding(16.dp)) }
+                    }
+                    is LikedFundingsState.Error -> {
+                        item {
+                            Text(
+                                text = s.message,
+                                color = Red,
+                                fontSize = 14.sp,
+                                modifier = Modifier.padding(16.dp)
+                            )
+                        }
+                    }
+                    is LikedFundingsState.Success -> {
+                        items(s.fundings) { funding ->
+                            LikedFundingItemFromApi(
+                                funding = funding,
+                                onClick = { /* 상세로 이동 */ }
+                            )
+                        }
+                    }
+                }
+
+                else -> {
+                    // 기타 탭
                 }
             }
         }
     }
 }
 
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun LikedIdeaItem(
+    idea: com.crayon.wisl.data.response.LikedIdeaItem,
+    onClick: () -> Unit = {}
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(20.dp),
+        color = White,
+        shadowElevation = 4.dp
+    ) {
+        Box(
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // 썸네일 이미지
+                AsyncImage(
+                    model = idea.thumbnailUrl,
+                    contentDescription = "아이디어 이미지",
+                    modifier = Modifier
+                        .size(64.dp)
+                        .clip(RoundedCornerShape(8.dp)),
+                    contentScale = ContentScale.Crop,
+                    placeholder = painterResource(id = com.crayon.wisl.R.drawable.ic_default_profile),
+                    error = painterResource(id = com.crayon.wisl.R.drawable.ic_default_profile)
+                )
+
+                Spacer(modifier = Modifier.width(12.dp))
+
+                // 내용 영역
+                Column(
+                    modifier = Modifier.weight(1f)
+                ) {
+                    // 제목 + 하트
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = idea.title,
+                            fontSize = 16.sp,
+                            color = Dark_Navy_01,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+
+                        Spacer(modifier = Modifier.width(6.dp))
+
+                        Icon(
+                            painter = painterResource(id = com.crayon.wisl.R.drawable.ic_heart_filled),
+                            contentDescription = "좋아요",
+                            tint = Yellow_02,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // 좋아요/댓글과 카테고리/날짜
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalArrangement = Arrangement.Center,
+                        maxItemsInEachRow = 2
+                    ) {
+                        // 좋아요 & 댓글
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    painter = painterResource(id = com.crayon.wisl.R.drawable.ic_heart_filled),
+                                    contentDescription = "좋아요",
+                                    tint = Yellow_02,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = idea.likedCount.toString(),
+                                    fontSize = 12.sp,
+                                    color = Yellow_02,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    painter = painterResource(id = com.crayon.wisl.R.drawable.ic_post_comment),
+                                    contentDescription = "댓글",
+                                    tint = Yellow_02,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = idea.commentCount.toString(),
+                                    fontSize = 12.sp,
+                                    color = Yellow_02,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+
+                        // 카테고리와 날짜
+                        FlowRow(
+                            verticalArrangement = Arrangement.Center,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            maxItemsInEachRow = 2
+                        ) {
+                            Surface(
+                                color = Main_Navy,
+                                shape = RoundedCornerShape(16.dp)
+                            ) {
+                                Text(
+                                    text = idea.displayCategory,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
+                                    fontSize = 10.sp,
+                                    color = White,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Text(
+                                text = idea.displayDate,
+                                fontSize = 12.sp,
+                                color = Gray_01,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -414,6 +608,176 @@ fun LikedPlanItem(
     }
 }
 
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun LikedFundingItemFromApi(
+    funding: com.crayon.wisl.data.response.LikedFundingResponse,
+    onClick: () -> Unit = {}
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(20.dp),
+        color = White,
+        shadowElevation = 4.dp
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top
+            ) {
+                // 왼쪽: 이미지
+                AsyncImage(
+                    model = funding.thumbnailImage,
+                    contentDescription = "펀딩 이미지",
+                    modifier = Modifier
+                        .size(80.dp)
+                        .clip(RoundedCornerShape(12.dp)),
+                    contentScale = ContentScale.Crop,
+                    placeholder = painterResource(id = com.crayon.wisl.R.drawable.ic_default_profile),
+                    error = painterResource(id = com.crayon.wisl.R.drawable.ic_default_profile)
+                )
+
+                Spacer(modifier = Modifier.width(12.dp))
+
+                // 오른쪽: 정보 영역
+                Column(
+                    modifier = Modifier.weight(1f)
+                ) {
+                    // 상단: 카테고리와 날짜
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalArrangement = Arrangement.Center,
+                        maxItemsInEachRow = 2
+                    ) {
+                        Surface(
+                            color = Main_Navy,
+                            shape = RoundedCornerShape(16.dp)
+                        ) {
+                            Text(
+                                text = funding.displayCategory,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
+                                fontSize = 10.sp,
+                                color = White,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Text(
+                            text = funding.displayDate,
+                            fontSize = 12.sp,
+                            color = Gray_01,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    // 제목과 하트 아이콘
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = funding.title,
+                            fontSize = 16.sp,
+                            color = Dark_Navy_01,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+
+                        Spacer(modifier = Modifier.width(6.dp))
+
+                        Icon(
+                            painter = painterResource(id = com.crayon.wisl.R.drawable.ic_heart_filled),
+                            contentDescription = "좋아요",
+                            tint = Yellow_02,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    // 참여자 수
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            painter = painterResource(id = com.crayon.wisl.R.drawable.ic_heart_filled),
+                            contentDescription = "참여자",
+                            tint = Yellow_02,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = "${funding.supportCount}명 펀딩 중",
+                            fontSize = 12.sp,
+                            color = Yellow_02,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // 펀딩 금액과 달성률 (전체 너비)
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.Center,
+                maxItemsInEachRow = 2
+            ) {
+                Text(
+                    text = funding.formattedAmount,
+                    fontSize = 16.sp,
+                    color = Dark_Navy_01,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "${funding.targetPercent}%",
+                    fontSize = 16.sp,
+                    color = Red,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            // 프로그레스 바
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(Light_Gray_03)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(funding.targetPercent / 100f)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(Red)
+                )
+            }
+        }
+    }
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

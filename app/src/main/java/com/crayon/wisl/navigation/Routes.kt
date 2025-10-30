@@ -58,8 +58,6 @@ object MyComments
 @Serializable
 object MyFunding
 @Serializable
-object MyContracts
-@Serializable
 object UpdatePassword
 @Serializable
 data class FundingDetail(val id: String, val title: String)

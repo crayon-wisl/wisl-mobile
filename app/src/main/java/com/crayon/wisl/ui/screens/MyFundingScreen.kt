@@ -39,13 +39,13 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @Composable
-fun MyFundingScreen() {
-    // TODO: ViewModel에서 실제 데이터 가져오기
-    // val viewModel: MyFundingViewModel = hiltViewModel()
-    // val fundingList by viewModel.fundingList.collectAsState()
+fun MyFundingScreen(
+    viewModel: com.crayon.wisl.viewmodel.MyFundingViewModel = androidx.hilt.navigation.compose.hiltViewModel()
+) {
+    val state by viewModel.state.collectAsState()
 
-    // 예시 데이터 (실제로는 서버에서 가져옴)
-    val fundingList = listOf(
+    // 샘플 데이터 (fallback)
+    val sampleList = listOf(
         MyFundingResponse(
             supportId = 1,
             fundingId = 1,
@@ -98,6 +98,12 @@ fun MyFundingScreen() {
         )
     )
 
+    // API 데이터 또는 샘플 데이터 사용
+    val fundingList = when (val currentState = state) {
+        is com.crayon.wisl.viewmodel.MyFundingState.Success -> currentState.fundings
+        else -> sampleList
+    }
+
     // status별로 그룹핑
     val successFundings = fundingList.filter { it.fundingStatus == "SUCCESS" }
     val ongoingFundings = fundingList.filter { it.fundingStatus == "ONGOING" || it.fundingStatus == "BEFORE_STARTING" }
@@ -108,6 +114,26 @@ fun MyFundingScreen() {
         "후원 진행 중" to ongoingFundings,
         "후원 실패" to failedFundings
     )
+
+    when (state) {
+        is com.crayon.wisl.viewmodel.MyFundingState.Loading -> {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = Main_Navy)
+            }
+            return
+        }
+        is com.crayon.wisl.viewmodel.MyFundingState.Error -> {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(
+                    text = (state as com.crayon.wisl.viewmodel.MyFundingState.Error).message,
+                    color = com.crayon.wisl.ui.theme.Red,
+                    fontSize = 14.sp
+                )
+            }
+            return
+        }
+        else -> {}
+    }
 
     LazyColumn(
         modifier = Modifier

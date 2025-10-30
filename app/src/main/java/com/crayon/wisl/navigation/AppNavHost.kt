@@ -42,7 +42,6 @@ import com.crayon.wisl.ui.screens.IdeaRegisterScreen
 import com.crayon.wisl.ui.screens.IdeaSearchScreen
 import com.crayon.wisl.ui.screens.LoginScreen
 import com.crayon.wisl.ui.screens.MyCommentsScreen
-import com.crayon.wisl.ui.screens.MyContractsScreen
 import com.crayon.wisl.ui.screens.MyFundingScreen
 import com.crayon.wisl.ui.screens.MyLikesScreen
 import com.crayon.wisl.ui.screens.MyPostScreen
@@ -140,11 +139,6 @@ fun AppNavHost(
             when (deeplinkType) {
                 "chat" -> {
                     navController.navigate(Chat) {
-                        launchSingleTop = true
-                    }
-                }
-                "contract" -> {
-                    navController.navigate(MyContracts) {
                         launchSingleTop = true
                     }
                 }
@@ -341,9 +335,6 @@ fun AppNavHost(
                 },
                 onNavigateToMyFunding = {
                     navController.navigate(MyFunding)
-                },
-                onNavigateToMyContracts = {
-                    navController.navigate(MyContracts)
                 },
                 onNavigateToUpdatePassword = {
                     navController.navigate(UpdatePassword)
@@ -610,10 +601,6 @@ fun AppNavHost(
 
         composable<MyFunding> {
             MyFundingScreen()
-        }
-
-        composable<MyContracts> {
-            MyContractsScreen()
         }
 
         composable<UpdatePassword> {

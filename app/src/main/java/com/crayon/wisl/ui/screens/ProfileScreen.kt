@@ -46,7 +46,6 @@ fun ProfileScreen(
     onNavigateToMyLikes: () -> Unit,
     onNavigateToMyComments: () -> Unit,
     onNavigateToMyFunding: () -> Unit,
-    onNavigateToMyContracts: () -> Unit,
     onLogout: () -> Unit = {},
     onDeleteAccount: () -> Unit = {},
     onNavigateToLogin: () -> Unit = {},
@@ -275,7 +274,6 @@ fun ProfileScreen(
                 MenuItemRow("좋아요 목록", onClick = onNavigateToMyLikes)
                 MenuItemRow("댓글단 글 목록", onClick = onNavigateToMyComments)
                 MenuItemRow("펀딩 후원 목록", onClick = onNavigateToMyFunding)
-                MenuItemRow("계약서 목록", onClick = onNavigateToMyContracts)
             }
         }
 

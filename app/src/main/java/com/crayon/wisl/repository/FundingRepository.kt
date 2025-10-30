@@ -1,5 +1,6 @@
 package com.crayon.wisl.repository
 
+import com.crayon.wisl.data.response.FundingCommentHistoryResponse
 import com.crayon.wisl.data.response.FundingHistoryResponse
 import com.crayon.wisl.api.SortType
 import com.crayon.wisl.data.request.CommentRegisterRequest
@@ -7,6 +8,8 @@ import com.crayon.wisl.data.request.FundingSupportRequest
 import com.crayon.wisl.data.response.*
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
+import com.crayon.wisl.data.response.LikedFundingResponse
+import com.crayon.wisl.data.response.MyFundingResponse
 
 interface FundingRepository {
     data class Page(
@@ -53,5 +56,8 @@ interface FundingRepository {
     suspend fun getSupportHistory(): List<UserSupportHistoryResponse>
     suspend fun getContractedPlannings(): List<FundingPlanningResponse>
     suspend fun getFundingHistory(): Result<List<FundingHistoryResponse>>
+    suspend fun getSupportsHistory(): Result<List<MyFundingResponse>>
+    suspend fun getLikedFundingHistory(): Result<List<LikedFundingResponse>>
+    suspend fun getFundingCommentHistory(): Result<List<FundingCommentHistoryResponse>>
 }
 

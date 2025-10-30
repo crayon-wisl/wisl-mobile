@@ -1,11 +1,10 @@
 package com.crayon.wisl.data.request
 
-import kotlinx.serialization.Serializable
+import com.google.gson.annotations.SerializedName
 
-@Serializable
 data class CommentRegisterRequest(
-    val comment: String,
-    val createdAt: String,     // ISO8601
-    val password: String? = null,
-    val parentId: Long? = null
+    @SerializedName("comment") val comment: String,
+    @SerializedName("createdAt") val createdAt: String,     // ISO8601
+    @SerializedName("password") val password: String?,
+    @SerializedName("parentId") val parentId: Long?
 )

@@ -68,7 +68,7 @@ interface PlanningApi {
     ): CommentUpdateResponse
 
     @DELETE("/plannings/plannings/comments/{commentId}")
-    suspend fun deleteComment(@Path("commentId") commentId: Long)
+    suspend fun deleteComment(@Path("commentId") commentId: Long): retrofit2.Response<Unit>
 
     @POST("/plannings/plannings/comments/{commentId}")
     suspend fun checkCommentPassword(
@@ -103,6 +103,9 @@ interface PlanningApi {
 
     @PATCH("/plannings/plannings/{planningId}")
     suspend fun markPlanningMatched(@Path("planningId") planningId: Long)
+
+    @GET("/plannings/plannings/comments/history")
+    suspend fun getPlanningCommentHistory(): List<PlanningCommentHistoryResponse>
 }
 
 enum class SortType { LATEST, POPULAR }

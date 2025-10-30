@@ -47,4 +47,6 @@ interface PlanningRepository {
     suspend fun deletePlanning(planningId: Long)
     suspend fun markMatched(planningId: Long)
 
+    suspend fun getPlanningCommentHistory(): List<com.crayon.wisl.data.response.PlanningCommentHistoryResponse>
+
 }

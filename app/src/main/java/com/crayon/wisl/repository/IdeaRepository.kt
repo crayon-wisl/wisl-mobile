@@ -6,6 +6,7 @@ import com.crayon.wisl.data.response.IdeaDetailCommentResponse
 import com.crayon.wisl.data.response.IdeaDetailResponse
 import com.crayon.wisl.data.response.IdeaRegisterResponse
 import com.crayon.wisl.data.response.IdeaResponse
+import com.crayon.wisl.data.response.LikedIdeasResponse
 import okhttp3.MultipartBody
 
 interface IdeaRepository {
@@ -18,6 +19,13 @@ interface IdeaRepository {
         lastIdeaId: Int?,
         size: Int
     ): Result<IdeaResponse>
+
+    suspend fun getMyLikedIdeas(
+        lastLikeId: Int?,
+        size: Int
+    ): Result<LikedIdeasResponse>
+
+    suspend fun getMyCommentedIdeas(): Result<LikedIdeasResponse>
 
     // ✅ request 객체 + 이미지 파트
     suspend fun createIdea(
