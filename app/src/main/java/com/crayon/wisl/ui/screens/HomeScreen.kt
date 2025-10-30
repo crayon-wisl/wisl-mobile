@@ -376,7 +376,11 @@ fun HomeScreen(
             else if (filteredIdeaPosts.isNotEmpty()) {
                 itemsIndexed(
                     items = filteredIdeaPosts,
-                    key = { _, item -> item.ideasId }
+                    key = { index, item ->
+                        val id = item.ideasId
+                        "idea-${if (id > 0) id else "tmp-${item.hashCode()}-$index"}"
+                    }
+
                 ) { index, post ->
                     IdeaPostCard(
                         post = post,

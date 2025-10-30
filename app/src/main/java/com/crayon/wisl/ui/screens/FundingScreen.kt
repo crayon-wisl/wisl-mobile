@@ -2,14 +2,20 @@ package com.crayon.wisl.ui.screens
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
@@ -19,6 +25,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -29,24 +36,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.crayon.wisl.R
-import com.crayon.wisl.ui.theme.Dark_Navy_01
-import com.crayon.wisl.ui.theme.Light_Gray
-import com.crayon.wisl.ui.theme.Main_Navy
-import com.crayon.wisl.ui.theme.Navy_02
-import com.crayon.wisl.ui.theme.White
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.ui.draw.shadow
-import com.crayon.wisl.ui.theme.Black
-import com.crayon.wisl.ui.theme.Dark_Navy_03
-import com.crayon.wisl.ui.theme.Gray_01
-import com.crayon.wisl.ui.theme.Light_Gray_03
+import com.crayon.wisl.api.SortType
+import com.crayon.wisl.data.response.Category
+import com.crayon.wisl.data.response.FundingsResponse
+import com.crayon.wisl.ui.theme.*
+import com.crayon.wisl.viewmodel.FundingViewModel
+import androidx.hilt.navigation.compose.hiltViewModel
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 
-/* ===================== Funding Data ===================== */
-
+/* ===================== Funding Data (UI 모델 그대로 유지) ===================== */
 data class FundingItem(
     val id: String,
     val imageRes: Int,
@@ -54,35 +55,39 @@ data class FundingItem(
     val title: String
 )
 
-fun sampleFundings() = listOf(
-    FundingItem("1", R.drawable.ic_temp_image3, "최은수", "뭐, 커피?! 한 정도로 맛있는 커피 프로젝트"),
-    FundingItem("2", R.drawable.ic_temp_image3, "최은수", "뭐, 커피?! 한 정도로 맛있는 커피 프로젝트"),
-    FundingItem("3", R.drawable.ic_temp_image3, "최은수", "뭐, 커피?! 한 정도로 맛있는 커피 프로젝트"),
-    FundingItem("4", R.drawable.ic_temp_image3, "최은수", "뭐, 커피?! 한 정도로 맛있는 커피 프로젝트"),
-)
+/* ===================== 라벨/ENUM 헬퍼 ===================== */
+private fun sortLabel(s: SortType) = when (s) {
+    SortType.LATEST -> "최신순"
+    SortType.POPULAR -> "인기순"
+}
+private fun sortEnum(label: String) = when (label) {
+    "인기순" -> SortType.POPULAR
+    else -> SortType.LATEST
+}
+
+// Category ↔ Label 은 displayName을 단일 소스오브트루스로 사용
+private fun labelOf(cat: Category): String = cat.displayName
+private fun enumOf(label: String): Category? = Category.entries.firstOrNull { it.displayName == label }
 
 /* ===================== Funding Screen ===================== */
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, FlowPreview::class)
 @Composable
 fun FundingScreen(
     onClickAdd: () -> Unit = {},
     onClickItem: (FundingItem) -> Unit = {}
 ) {
-    var query by remember { mutableStateOf("") }
-    val all = remember { sampleFundings() }
+    val viewModel: FundingViewModel = hiltViewModel()
+    val state by viewModel.state.collectAsState()
 
-    // 좋아요 토글
-    var liked by remember { mutableStateOf(setOf<String>()) }
-    fun toggleLike(id: String) {
-        liked = liked.toMutableSet().apply { if (!add(id)) remove(id) }.toSet()
-    }
+    // 검색어
+    var query by remember { mutableStateOf(state.query) }
 
-    // 필터(정렬 + 카테고리만)
-    var sort by remember { mutableStateOf("최신순") }
-    var categories by remember { mutableStateOf(setOf<String>()) }
+    // 정렬/카테고리(표시는 displayName)
+    var sort by remember { mutableStateOf(sortLabel(state.sort)) }
+    var categories by remember { mutableStateOf(state.categories.map(::labelOf).toSet()) }
 
-    // 상단 토큰(정렬 + 카테고리)
+    // 선택 토큰(정렬 + 카테고리)
     val selectedTokens = remember(sort, categories) {
         buildList {
             add(sort)
@@ -94,13 +99,60 @@ fun FundingScreen(
     var showSheet by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    // 필터 적용
-    val items = remember(query, sort, categories, all) {
-        all
-            .filter { query.isBlank() || it.title.contains(query) || it.author.contains(query) }
-            .filter { categories.isEmpty() || fakeCategoryOf(it) in categories }
-            .let { list ->
-                when (sort) { "인기순" -> list /* TODO: 인기 정렬 */ else -> list }
+    // 서버 데이터 → UI 모델
+    val uiItems: List<FundingItem> = remember(state.items) {
+        state.items.map(FundingsResponse::toUi)
+    }
+
+    // 좋아요 토글(낙관적 적용)
+    var liked by remember { mutableStateOf(setOf<String>()) }
+    fun toggleLike(id: String) {
+        liked = liked.toMutableSet().apply { if (!add(id)) remove(id) }.toSet()
+        id.toLongOrNull()?.let { viewModel.toggleLike(it) }
+    }
+
+    // 검색 디바운스
+    LaunchedEffect(Unit) {
+        snapshotFlow { query }
+            .debounce(350)
+            .distinctUntilChanged()
+            .collect { q ->
+                viewModel.setQuery(q)
+                viewModel.refresh()
+            }
+    }
+
+    // 정렬 변경 → VM
+    LaunchedEffect(sort) {
+        viewModel.setSort(sortEnum(sort))
+        viewModel.refresh()
+    }
+
+    // 카테고리 변경 → VM (displayName → enum)
+    LaunchedEffect(categories) {
+        val enums: Set<Category> = categories.mapNotNull(::enumOf).toSet()
+        val current = state.categories
+
+        // 제거
+        current.filter { it !in enums }.forEach { viewModel.toggleCategory(it) }
+        // 추가
+        enums.filter { it !in current }.forEach { viewModel.toggleCategory(it) }
+
+        viewModel.refresh()
+    }
+
+    // 무한 스크롤
+    val gridState = rememberLazyGridState()
+    LaunchedEffect(gridState, state.hasNext, state.loading) {
+        snapshotFlow {
+            val last = gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+            val total = gridState.layoutInfo.totalItemsCount
+            last >= total - 4 && total > 0
+        }
+            .distinctUntilChanged()
+            .filter { it }
+            .collect {
+                if (!state.loading && state.hasNext) viewModel.loadNext()
             }
     }
 
@@ -116,12 +168,12 @@ fun FundingScreen(
         }
     ) { inner ->
         Column(Modifier.fillMaxSize()) {
-            // 기존 SearchBar 재사용
+            // 기존 SearchBar 사용
             SearchBar(value = query, onValueChange = { query = it })
 
             Spacer(Modifier.height(2.dp))
 
-            // 기존 FilterBar 재사용(토큰 클릭 시 바텀시트)
+            // 기존 FilterBar 사용(토큰 클릭 → 바텀시트)
             FilterBar(
                 tokens = selectedTokens,
                 onClickOpenSheet = { showSheet = true }
@@ -130,6 +182,7 @@ fun FundingScreen(
             // 2열 그리드
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
+                state = gridState,
                 contentPadding = PaddingValues(
                     start = 12.dp, end = 12.dp,
                     top = 8.dp, bottom = inner.calculateBottomPadding() + 12.dp
@@ -138,14 +191,52 @@ fun FundingScreen(
                 verticalArrangement = Arrangement.spacedBy(13.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
-                items(items.size, key = { items[it].id }) { idx ->
-                    val item = items[idx]
+                items(
+                    count = uiItems.size,
+                    key = { uiItems[it].id }
+                ) { idx ->
+                    val item = uiItems[idx]
                     FundingCard(
                         item = item,
                         liked = item.id in liked,
                         onToggleLike = { toggleLike(item.id) },
                         onClick = { onClickItem(item) }
                     )
+                }
+
+                if (state.loading && state.items.isNotEmpty()) {
+                    item {
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(color = Main_Navy, modifier = Modifier.size(28.dp))
+                        }
+                    }
+                }
+
+                if (!state.loading && state.items.isEmpty()) {
+                    item {
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 80.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_idea),
+                                    contentDescription = null,
+                                    tint = Light_Gray,
+                                    modifier = Modifier.size(48.dp)
+                                )
+                                Spacer(Modifier.height(16.dp))
+                                Text("등록된 펀딩이 없습니다", fontSize = 16.sp, color = Gray_01)
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -159,7 +250,6 @@ fun FundingScreen(
             dragHandle = null,
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
         ) {
-            // 상태칩(매칭 전/중/완료) 제거된 버전
             FundingFilterSheet(
                 sort = sort,
                 onSort = { sort = it },
@@ -175,12 +265,7 @@ fun FundingScreen(
     }
 }
 
-/* 카테고리 샘플: 실제 모델에 맞춰 교체 */
-private fun fakeCategoryOf(item: FundingItem): String =
-    listOf("애플리케이션", "도서", "웹툰 · 만화", "디자인 · 문구", "캐릭터 · 굿즈", "홈 · 리빙")
-        .let { cats -> cats[item.id.toInt() % cats.size] }
-
-/* ===================== Funding Card ===================== */
+/* ===================== Funding Card (UI 그대로) ===================== */
 
 @Composable
 private fun FundingCard(
@@ -196,16 +281,11 @@ private fun FundingCard(
             .fillMaxWidth()
             .clickable(interactionSource = noRipple, indication = null) { onClick() }
     ) {
-        // 대표 이미지 (정사각, 라운드)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .shadow(
-                    elevation = 8.dp,                      // 그림자 강도
-                    shape = RoundedCornerShape(8.dp),      // 그림자 모양
-                    clip = false                           // clip 끄기 (그림자 보이게)
-                )
+                .shadow(8.dp, RoundedCornerShape(8.dp), clip = false)
                 .clip(RoundedCornerShape(5.dp))
         ) {
             Image(
@@ -215,20 +295,19 @@ private fun FundingCard(
                 contentScale = ContentScale.Crop
             )
 
-            // 우하단 하트: 배경/보더 완전 제거(투명)
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .size(34.dp)
                     .clip(CircleShape)
-                    .clickable(
-                        interactionSource = noRipple,
-                        indication = null
-                    ) { onToggleLike() },
+                    .clickable(interactionSource = noRipple, indication = null) { onToggleLike() },
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    painter = if(liked) painterResource(R.drawable.ic_heart_filled_border) else painterResource(R.drawable.ic_heart_empty_border),
+                    painter = if (liked)
+                        painterResource(R.drawable.ic_heart_filled_border)
+                    else
+                        painterResource(R.drawable.ic_heart_empty_border),
                     contentDescription = if (liked) "좋아요 취소" else "좋아요",
                     tint = Color.Unspecified,
                     modifier = Modifier.size(18.dp)
@@ -238,7 +317,6 @@ private fun FundingCard(
 
         Spacer(Modifier.height(8.dp))
 
-        // author → 제목
         Text(
             text = item.author,
             color = Gray_01,
@@ -261,8 +339,9 @@ private fun FundingCard(
     }
 }
 
-/* ===================== Bottom Sheet (상태칩 제거 버전) ===================== */
+/* ===================== Bottom Sheet (displayName 기반) ===================== */
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FundingFilterSheet(
     sort: String,
@@ -278,7 +357,6 @@ private fun FundingFilterSheet(
             .padding(horizontal = 16.dp, vertical = 8.dp)
             .padding(top = 16.dp)
     ) {
-        // 정렬(단일)만
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ChipPill(
                 text = "최신순",
@@ -300,23 +378,14 @@ private fun FundingFilterSheet(
             color = Color(0xFFF4F4F4)
         )
 
-        // 카테고리(복수 선택)
-        val cats = listOf(
-            "애플리케이션", "도서", "웹툰 · 만화", "디자인 · 문구",
-            "캐릭터 · 굿즈", "홈 · 리빙"
-        )
+        val cats = remember { Category.entries.map(::labelOf) }
 
-        // 카테고리(복수 선택)
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             maxItemsInEachRow = 4,
             modifier = Modifier.fillMaxWidth()
         ) {
-            val cats = listOf(
-                "애플리케이션", "도서", "웹툰 · 만화", "디자인 · 문구",
-                "캐릭터 · 굿즈", "홈 · 리빙"
-            )
             cats.forEach { c ->
                 val sel = c in categories
                 Box(
@@ -324,10 +393,7 @@ private fun FundingFilterSheet(
                         .defaultMinSize(minHeight = 32.dp)
                         .clip(RoundedCornerShape(20.dp))
                         .background(if (sel) Dark_Navy_03 else Light_Gray)
-                        .clickable(
-                            interactionSource = noRipple,
-                            indication = null
-                        ) { onToggleCategory(c) }
+                        .clickable(interactionSource = noRipple, indication = null) { onToggleCategory(c) }
                         .padding(horizontal = 12.dp, vertical = 5.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -343,7 +409,7 @@ private fun FundingFilterSheet(
     }
 }
 
-/* ===================== 재사용: 칩 ===================== */
+/* ===================== 재사용 칩 ===================== */
 
 @Composable
 private fun ChipPill(
@@ -373,3 +439,12 @@ private fun ChipPill(
         )
     }
 }
+
+/* ===================== DTO → UI 매퍼 ===================== */
+
+fun FundingsResponse.toUi(): FundingItem = FundingItem(
+    id = id.toString(),
+    imageRes = R.drawable.ic_temp_image3, // 서버 썸네일 붙기 전까지 플레이스홀더
+    author = fundingOwner ?: "익명",
+    title = title
+)
