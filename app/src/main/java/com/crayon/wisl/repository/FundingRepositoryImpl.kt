@@ -128,7 +128,7 @@ class FundingRepositoryImpl @Inject constructor(
         withContext(Dispatchers.IO) {
             try {
                 Log.d(TAG, "펀딩 후원 내역 조회 API 호출")
-                val response = fundingApi.getSupportsHistory()
+                val response = api.getSupportsHistory()
 
                 if (response.isSuccessful && response.body() != null) {
                     val body = response.body()!!
@@ -151,7 +151,7 @@ class FundingRepositoryImpl @Inject constructor(
         withContext(Dispatchers.IO) {
             try {
                 Log.d(TAG, "좋아요한 펀딩 목록 조회 API 호출")
-                val response = fundingApi.getLikedFundingHistory()
+                val response = api.getLikedFundingHistory()
 
                 if (response.isSuccessful && response.body() != null) {
                     val body = response.body()!!
@@ -174,7 +174,7 @@ class FundingRepositoryImpl @Inject constructor(
         withContext(Dispatchers.IO) {
             try {
                 Log.d(TAG, "댓글단 펀딩 목록 조회 API 호출")
-                val response = fundingApi.getFundingCommentHistory()
+                val response = api.getFundingCommentHistory()
 
                 if (response.isSuccessful && response.body() != null) {
                     val body = response.body()!!
