@@ -81,12 +81,16 @@ class PaymentRepositoryImpl @Inject constructor(
         return try {
             Log.d(TAG, "결제 확인 요청 시작 - paymentKey: ${paymentKey.take(20)}..., orderId: $orderId")
 
+
+
             val request = PaymentConfirmRequest(
                 paymentKey = paymentKey,
                 orderId = orderId,
                 amount = amount
             )
             val response = apiService.confirmPayment(request)
+
+
 
             when (response.code()) {
                 200 -> {
@@ -120,7 +124,7 @@ class PaymentRepositoryImpl @Inject constructor(
                     NetworkResult.Error("이미 처리된 결제입니다.")
                 }
                 500 -> {
-                    Log.e(TAG, "결제 확인 실패: 서버 오류")
+                    Log.e(TAG, "결제 확인 실패: 서버 오류\n ${response.message()}")
                     NetworkResult.Error("서버 오류가 발생했습니다.")
                 }
                 else -> {

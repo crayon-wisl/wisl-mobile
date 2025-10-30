@@ -49,11 +49,15 @@ class PaymentsActivity : AppCompatActivity() {
         setupActionBar()
 
         if (validateTossPaymentsKey()) {
-            // 포인트 충전인 경우 먼저 결제 준비 API 호출
+            // PaymentWidget은 Activity가 STARTED 되기 전에 반드시 생성해야 함
+            initPaymentWidget()
+
+            // 포인트 충전인 경우 먼저 결제 준비 API 호출 후 렌더링
             if (isPointCharge) {
                 preparePayment()
             } else {
-                initPaymentWidget()
+                // 일반 결제는 바로 렌더링
+                setupPaymentWidget()
             }
         } else {
             showKeyErrorAndFinish()
@@ -109,7 +113,8 @@ class PaymentsActivity : AppCompatActivity() {
                         Log.d("PaymentsActivity", "결제 준비 성공 - orderId: $orderNum")
 
                         runOnUiThread {
-                            initPaymentWidget()
+                            // PaymentWidget은 이미 onCreate에서 생성됨, 렌더링만 진행
+                            setupPaymentWidget()
                         }
                     }
                     is NetworkResult.Error -> {
@@ -164,6 +169,7 @@ class PaymentsActivity : AppCompatActivity() {
 
     private fun getTossPaymentsClientKey(): String {
         return "test_gck_docs_Ovk5rk1EwkEbP0W43n07xlzm"
+//        return "test_ck_Z1aOwX7K8mXaZokMv0D9ryQxzvNP"
     }
 
     private fun showKeyErrorAndFinish() {
@@ -190,7 +196,7 @@ class PaymentsActivity : AppCompatActivity() {
                 customerKey = customerKey
             )
 
-            setupPaymentWidget()
+            Log.d("PaymentsActivity", "PaymentWidget 생성 완료")
 
         } catch (e: Exception) {
             Log.e("PaymentsActivity", "PaymentWidget 초기화 실패", e)
@@ -329,6 +335,7 @@ class PaymentsActivity : AppCompatActivity() {
         Log.d("PaymentsActivity", logMessage)
         Log.d("PaymentsActivity", "OrderNum: $orderNum, Amount: $amount")
         Log.d("PaymentsActivity", "PaymentKey: ${success.paymentKey}")
+//        Log.d("PaymentsActivity", "handlePaymentSuccess: ${success.}")
 
         lifecycleScope.launch {
             try {
