@@ -1,5 +1,7 @@
 package com.crayon.wisl.ui.screens
 
+import android.os.Build
+import androidx.annotation.RequiresApi
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
@@ -61,12 +63,14 @@ data class FloatingHeart(
     val duration: Int
 )
 
+@RequiresApi(Build.VERSION_CODES.O)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun IdeaDetailScreen(
     ideaDetail: IdeaDetail,  // ✅ API로 받아온 실제 데이터
     comments: List<Comment> = emptyList(),  // ✅ API로 받아온 댓글
-    onNavigateToIdeaEdit: () -> Unit
+    onNavigateToIdeaEdit: () -> Unit,
+    onDeleteIdea: (Int) -> Unit
 ) {
     val scrollState = rememberScrollState()
     val coroutineScope = rememberCoroutineScope()
@@ -138,7 +142,8 @@ fun IdeaDetailScreen(
                 author = ideaDetail.author,
                 timestamp = formatTimeAgo(ideaDetail.createdAt),
                 isMine = ideaDetail.isMine,  // ✅ 본인 글 여부
-                onNavigateToIdeaEdit = onNavigateToIdeaEdit
+                onNavigateToIdeaEdit = onNavigateToIdeaEdit,
+                onDeleteIdea = { onDeleteIdea(ideaDetail.ideaId) }
             )
 
             // ✅ API 데이터로 제목 표시
@@ -162,18 +167,17 @@ fun IdeaDetailScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // ✅ API 데이터로 이미지들 표시
-            if (ideaDetail.images.isNotEmpty()) {
-                ideaDetail.images.forEach { imageUrl ->
+            if (ideaDetail.imageUrls.isNotEmpty()) {
+                ideaDetail.imageUrls.forEach { imageUrl ->
                     AsyncImage(
                         model = imageUrl,
                         contentDescription = "게시글 이미지",
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(200.dp)
+                            .wrapContentHeight()  // ✅ 높이를 고정하지 않고 컨텐츠에 맞춤
                             .padding(horizontal = 16.dp)
                             .clip(MaterialTheme.shapes.medium),
-                        contentScale = ContentScale.Crop
+                        contentScale = ContentScale.FillWidth  // ✅ 너비를 채우고 비율 유지
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                 }
@@ -560,7 +564,8 @@ fun AuthorHeader(
     author: Author,
     timestamp: String,
     isMine: Boolean,
-    onNavigateToIdeaEdit: () -> Unit
+    onNavigateToIdeaEdit: () -> Unit,
+    onDeleteIdea: () -> Unit
 ) {
     var expandedMenu by remember { mutableStateOf(false) }
 
@@ -665,6 +670,7 @@ fun AuthorHeader(
                             ) {
                                 expandedMenu = false
                                 // TODO: 삭제 API 호출
+                                onDeleteIdea()
                             }
                         }
                     }

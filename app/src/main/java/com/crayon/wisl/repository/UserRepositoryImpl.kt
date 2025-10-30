@@ -41,12 +41,11 @@ class UserRepositoryImpl @Inject constructor(
             }
         }
 
-    override suspend fun registerSignature(signatureImage: String): Result<Unit> =
+    override suspend fun registerSignature(): Result<Unit> =
         withContext(Dispatchers.IO) {
             try {
-                Log.d(TAG, "저작권 서명 등록 API 호출, 데이터: $signatureImage")
-                val request = SignatureRequest(signatureImage)
-                val response = userApi.registerSignature(request)
+                Log.d(TAG, "저작권 서명 등록 API 호출")
+                val response = userApi.registerSignature()
 
                 if (response.isSuccessful) {
                     Log.d(TAG, "저작권 서명 등록 성공 ✅")

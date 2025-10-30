@@ -14,6 +14,8 @@ import com.crayon.wisl.api.UserApi
 import com.crayon.wisl.util.AuthInterceptor
 import com.crayon.wisl.util.TokenAuthenticator
 import com.crayon.wisl.util.TokenManager
+import com.google.gson.Gson
+import com.google.gson.GsonBuilder
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -32,6 +34,15 @@ import kotlin.jvm.java
 object NetworkModule {
 
     private const val BASE_URL = "http://prod-gateway-85395-112047478-b7d341225bc4.kr.lb.naverncp.com" // TODO: 실제 서버 URL로 변경
+
+    // ✅ Gson 제공
+    @Provides
+    @Singleton
+    fun provideGson(): Gson {
+        return GsonBuilder()
+            .setLenient()
+            .create()
+    }
 
     @Provides
     @Singleton
@@ -71,13 +82,17 @@ object NetworkModule {
             .build()
     }
 
+    // ✅ Gson을 주입받아서 사용
     @Provides
     @Singleton
-    fun provideRetrofit(okHttpClient: OkHttpClient): Retrofit {
+    fun provideRetrofit(
+        okHttpClient: OkHttpClient,
+        gson: Gson
+    ): Retrofit {
         return Retrofit.Builder()
             .baseUrl(BASE_URL)
             .client(okHttpClient)
-            .addConverterFactory(GsonConverterFactory.create())
+            .addConverterFactory(GsonConverterFactory.create(gson))
             .build()
     }
 

@@ -8,6 +8,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
@@ -33,18 +35,24 @@ import coil.compose.rememberAsyncImagePainter
 import com.crayon.wisl.R
 import com.crayon.wisl.data.response.IdeaEditDto
 import com.crayon.wisl.ui.theme.*
+import com.crayon.wisl.viewmodel.IdeaEditState
+import com.crayon.wisl.viewmodel.IdeaEditViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun IdeaEditScreen(
-    ideaEditDto: IdeaEditDto,            // 기존 글 데이터
-    isEditEnabled: (Boolean) -> Unit     // 저장 버튼 활성/비활성 전달
+    ideaEditDto: IdeaEditDto,
+    viewModel: IdeaEditViewModel,
+    onSuccess: () -> Unit,
+    showMessage: (String) -> Unit,
+    isEditEnabled: (Boolean) -> Unit,
+    onEditEnabledChanged: (Boolean) -> Unit,
+    provideEditAction: ((() -> Unit)?) -> Unit
 ) {
-    // ⬇️ 등록화면과 동일한 상태 구조, 단 초기값만 dto로 세팅
     var title by remember { mutableStateOf(ideaEditDto.title) }
     var content by remember { mutableStateOf(ideaEditDto.content) }
-    var selectedImage by remember { mutableStateOf<Uri?>(null) }     // 새로 고른 이미지
-    var existingImageUrl by remember { mutableStateOf(ideaEditDto.imageUrl) } // 기존 이미지 URL
+    var selectedImages by remember { mutableStateOf<List<Uri>>(emptyList()) }  // 새로 선택한 이미지들
+    var existingImageUrls by remember { mutableStateOf(ideaEditDto.imageUrls) }  // 기존 이미지 URL들
     var selectedCategory by remember { mutableStateOf(ideaEditDto.category) }
     var expandedCategory by remember { mutableStateOf(false) }
 
@@ -58,12 +66,18 @@ fun IdeaEditScreen(
     var titleFocused by remember { mutableStateOf(false) }
     var contentFocused by remember { mutableStateOf(false) }
 
-    val scope = rememberCoroutineScope()
+    // ViewModel 상태 감시
+    val uiState by viewModel.state.collectAsState()
+    val hasComments by viewModel.hasComments.collectAsState()
 
-// 키보드가 올라왔고 해당 필드가 포커스 중이면 스크롤로 가져오기
+    // 댓글 확인
+    LaunchedEffect(ideaEditDto.id) {
+        viewModel.checkComments(ideaEditDto.id.toInt())
+    }
+
+    // 키보드 처리
     LaunchedEffect(imeBottom, titleFocused) {
         if (imeBottom > 0 && titleFocused) {
-            // 레이아웃/IME 애니 동기화용 약간의 양보
             kotlinx.coroutines.yield()
             runCatching { titleRequester.bringIntoView() }
         }
@@ -75,21 +89,77 @@ fun IdeaEditScreen(
         }
     }
 
+    // 여러 이미지 선택 가능한 런처
     val imagePickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
-    ) { uri: Uri? ->
-        selectedImage = uri
-        if (uri != null) existingImageUrl = null // 새 이미지 선택 시 기존 URL 숨김
+        contract = ActivityResultContracts.GetMultipleContents()
+    ) { uris: List<Uri> ->
+        val totalImages = selectedImages.size + existingImageUrls.size
+        val availableSlots = 5 - totalImages
+
+        if (availableSlots > 0) {
+            val newImages = (selectedImages + uris).take(availableSlots)
+            selectedImages = newImages
+        } else {
+            showMessage("이미지는 최대 5개까지 추가할 수 있습니다.")
+        }
     }
 
-    // 필수값 검증(등록 화면과 동일)
+    // 필수값 검증
     val isFormValid by remember {
         derivedStateOf {
             title.isNotBlank() && content.isNotBlank() && selectedCategory.isNotBlank()
         }
     }
-    // 저장 버튼 활성화 전달
-    isEditEnabled(isFormValid)
+
+    // 수정 액션 정의
+    val onClickEdit: () -> Unit = {
+        when {
+            hasComments -> {
+                showMessage("댓글이 달린 글은 수정할 수 없습니다.")
+            }
+            !isFormValid -> {
+                showMessage("필수 항목을 입력해 주세요.")
+            }
+            else -> {
+                viewModel.updateIdea(
+                    ideaId = ideaEditDto.id.toInt(),
+                    title = title.trim(),
+                    content = content.trim(),
+                    category = selectedCategory,
+                    newImages = selectedImages,
+                    existingImageUrls = existingImageUrls
+                )
+            }
+        }
+    }
+
+    // 상태 변경 시 저장 가능 여부 전달 & 저장 액션 제공
+    LaunchedEffect(isFormValid, hasComments) {
+        val canEdit = isFormValid && !hasComments
+        onEditEnabledChanged(canEdit)
+        provideEditAction(if (canEdit) onClickEdit else null)
+    }
+
+    // 입력값 변경 시에도 저장 액션 업데이트
+    LaunchedEffect(title, content, selectedCategory, selectedImages, existingImageUrls) {
+        val canEdit = isFormValid && !hasComments
+        provideEditAction(if (canEdit) onClickEdit else null)
+    }
+
+    // ViewModel 상태 감시
+    LaunchedEffect(uiState) {
+        when (val s = uiState) {
+            is IdeaEditState.Success -> {
+                showMessage("수정되었습니다.")
+                onSuccess()
+                viewModel.reset()
+            }
+            is IdeaEditState.Error -> {
+                showMessage(s.message)
+            }
+            else -> Unit
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -101,15 +171,39 @@ fun IdeaEditScreen(
     ) {
         Spacer(modifier = Modifier.height(16.dp))
 
+        // 댓글 있을 경우 경고 메시지
+        if (hasComments) {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 16.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = Color(0xFFFFF3CD)
+                )
+            ) {
+                Text(
+                    text = "⚠️ 댓글이 달린 글은 수정할 수 없습니다.",
+                    modifier = Modifier.padding(16.dp),
+                    color = Color(0xFF856404),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+        }
+
         // 제목 입력
         Column {
             BasicTextField(
                 value = title,
                 onValueChange = { title = it },
-                modifier = Modifier.fillMaxWidth().bringIntoViewRequester(titleRequester).onFocusChanged { fs -> titleFocused = fs.isFocused },
+                enabled = !hasComments,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .bringIntoViewRequester(titleRequester)
+                    .onFocusChanged { fs -> titleFocused = fs.isFocused },
                 textStyle = androidx.compose.ui.text.TextStyle(
                     fontSize = 16.sp,
-                    color = Color.Black
+                    color = if (hasComments) Gray_01 else Color.Black
                 ),
                 decorationBox = { inner ->
                     Column {
@@ -137,6 +231,7 @@ fun IdeaEditScreen(
         OutlinedTextField(
             value = content,
             onValueChange = { content = it },
+            enabled = !hasComments,
             placeholder = {
                 Text("내용을 입력해주세요.", color = Gray_01, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
             },
@@ -148,57 +243,95 @@ fun IdeaEditScreen(
             colors = OutlinedTextFieldDefaults.colors(
                 unfocusedBorderColor = Light_Gray,
                 focusedBorderColor = Main_Navy,
+                disabledBorderColor = Light_Gray,
                 unfocusedContainerColor = White,
-                focusedContainerColor = White
+                focusedContainerColor = White,
+                disabledContainerColor = Color(0xFFF5F5F5)
             ),
             shape = RoundedCornerShape(8.dp)
         )
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        // 이미지
-        Text("이미지", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Dark_Navy_01)
+        // 이미지 섹션
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "이미지",
+                fontSize = 18.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Dark_Navy_01
+            )
+
+            Text(
+                text = "${selectedImages.size + existingImageUrls.size}/5",
+                fontSize = 14.sp,
+                color = Gray_01
+            )
+        }
+
         Spacer(modifier = Modifier.height(16.dp))
 
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            // 이미지 추가 버튼 (등록 화면과 동일)
-            Box(
-                modifier = Modifier
-                    .size(80.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .border(1.dp, Light_Gray, RoundedCornerShape(8.dp))
-                    .clickable { imagePickerLauncher.launch("image/*") }
-                    .background(White),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    painter = androidx.compose.ui.res.painterResource(id = R.drawable.ic_image_add),
-                    contentDescription = "이미지 추가",
-                    tint = Color.Unspecified,
-                    modifier = Modifier.size(44.dp)
+        // 이미지 목록
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // 이미지 추가 버튼
+            if (!hasComments) {
+                item {
+                    Box(
+                        modifier = Modifier
+                            .size(80.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .border(1.dp, Light_Gray, RoundedCornerShape(8.dp))
+                            .clickable {
+                                val totalImages = selectedImages.size + existingImageUrls.size
+                                if (totalImages < 5) {
+                                    imagePickerLauncher.launch("image/*")
+                                } else {
+                                    showMessage("이미지는 최대 5개까지 추가할 수 있습니다.")
+                                }
+                            }
+                            .background(White),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            painter = androidx.compose.ui.res.painterResource(id = R.drawable.ic_image_add),
+                            contentDescription = "이미지 추가",
+                            tint = Color.Unspecified,
+                            modifier = Modifier.size(44.dp)
+                        )
+                    }
+                }
+            }
+
+            // 기존 이미지들
+            items(existingImageUrls) { url ->
+                ImageThumb(
+                    painter = rememberAsyncImagePainter(url),
+                    onRemove = if (!hasComments) {
+                        { existingImageUrls = existingImageUrls.filter { it != url } }
+                    } else null
                 )
             }
 
-            // 새로 선택한 이미지가 있으면 그걸, 없으면 기존 URL을 보여줌
-            when {
-                selectedImage != null -> {
-                    PreviewThumb(
-                        painter = rememberAsyncImagePainter(selectedImage),
-                        onRemove = { selectedImage = null }
-                    )
-                }
-                !existingImageUrl.isNullOrBlank() -> {
-                    PreviewThumb(
-                        painter = rememberAsyncImagePainter(existingImageUrl),
-                        onRemove = { existingImageUrl = null }
-                    )
-                }
+            // 새로 선택한 이미지들
+            items(selectedImages) { uri ->
+                ImageThumb(
+                    painter = rememberAsyncImagePainter(uri),
+                    onRemove = if (!hasComments) {
+                        { selectedImages = selectedImages.filter { it != uri } }
+                    } else null
+                )
             }
         }
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // 카테고리 (등록 화면과 동일)
+        // 카테고리
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -207,8 +340,8 @@ fun IdeaEditScreen(
             Text("카테고리", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Dark_Navy_01)
 
             ExposedDropdownMenuBox(
-                expanded = expandedCategory,
-                onExpandedChange = { expandedCategory = it }
+                expanded = expandedCategory && !hasComments,
+                onExpandedChange = { if (!hasComments) expandedCategory = it }
             ) {
                 Row(
                     modifier = Modifier
@@ -221,14 +354,14 @@ fun IdeaEditScreen(
                 ) {
                     Text(
                         text = if (selectedCategory.isEmpty()) "카테고리" else selectedCategory,
-                        color = Gray_01,
+                        color = if (hasComments) Gray_01.copy(alpha = 0.5f) else Gray_01,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     Icon(
                         imageVector = Icons.Default.KeyboardArrowDown,
                         contentDescription = "드롭다운",
-                        tint = Gray_01,
+                        tint = if (hasComments) Gray_01.copy(alpha = 0.5f) else Gray_01,
                         modifier = Modifier.size(32.dp)
                     )
                 }
@@ -268,7 +401,7 @@ fun IdeaEditScreen(
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
                         )
                         if (idx != categories.lastIndex) {
-                            Divider(color = Dark_Navy_01, thickness = 1.dp, modifier = Modifier.padding(horizontal = 0.dp))
+                            Divider(color = Dark_Navy_01, thickness = 1.dp)
                         }
                     }
                 }
@@ -277,17 +410,24 @@ fun IdeaEditScreen(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        // 선택된 카테고리 태그 (등록 화면과 동일)
+        // 선택된 카테고리 태그
         if (selectedCategory.isNotEmpty()) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AssistChip(
-                    onClick = { selectedCategory = "" },
+                    onClick = { if (!hasComments) selectedCategory = "" },
+                    enabled = !hasComments,
                     label = { Text(selectedCategory, fontSize = 14.sp) },
                     trailingIcon = {
-                        Icon(imageVector = Icons.Default.Close, contentDescription = "카테고리 제거", modifier = Modifier.size(20.dp))
+                        if (!hasComments) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "카테고리 제거",
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     },
                     colors = AssistChipDefaults.assistChipColors(
-                        containerColor = Main_Navy,
+                        containerColor = if (hasComments) Main_Navy.copy(alpha = 0.5f) else Main_Navy,
                         labelColor = White,
                         trailingIconContentColor = White
                     )
@@ -298,30 +438,43 @@ fun IdeaEditScreen(
 }
 
 @Composable
-private fun PreviewThumb(
+private fun ImageThumb(
     painter: androidx.compose.ui.graphics.painter.Painter,
-    onRemove: () -> Unit
+    onRemove: (() -> Unit)?
 ) {
-    Box(modifier = Modifier.size(80.dp)) {
+    Box(
+        modifier = Modifier
+            .size(80.dp)
+            .padding(4.dp)
+    ) {
         Image(
             painter = painter,
-            contentDescription = "이미지 미리보기",
+            contentDescription = "이미지",
             modifier = Modifier
-                .size(80.dp)
+                .fillMaxSize()
                 .clip(RoundedCornerShape(8.dp))
                 .border(1.dp, Light_Gray, RoundedCornerShape(8.dp)),
             contentScale = ContentScale.Crop
         )
-        Box(
-            modifier = Modifier
-                .size(28.dp)
-                .align(Alignment.TopEnd)
-                .offset(x = 8.dp, y = (-8).dp)
-                .background(Dark_Navy_01, shape = androidx.compose.foundation.shape.CircleShape)
-                .clickable { onRemove() },
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(imageVector = Icons.Default.Close, contentDescription = "이미지 삭제", tint = White, modifier = Modifier.size(16.dp))
+
+        // X 버튼 (onRemove가 null이 아닐 때만 표시)
+        onRemove?.let { removeAction ->
+            Box(
+                modifier = Modifier
+                    .size(24.dp)
+                    .align(Alignment.TopEnd)
+                    .offset(x = 4.dp, y = (-4).dp)
+                    .background(Dark_Navy_01, shape = androidx.compose.foundation.shape.CircleShape)
+                    .clickable { removeAction() },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = "이미지 삭제",
+                    tint = White,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
         }
     }
 }

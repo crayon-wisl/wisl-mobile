@@ -13,6 +13,6 @@ interface UserApi {
     suspend fun getUserInfo(): Response<UserInfoResponse>
 
     @POST("/users/users/me/signiture")
-    suspend fun registerSignature(@Body request: SignatureRequest): Response<Unit>
+    suspend fun registerSignature(): Response<Unit>
 
 }

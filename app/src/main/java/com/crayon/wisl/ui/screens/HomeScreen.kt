@@ -1,6 +1,5 @@
 package com.crayon.wisl.ui.screens
 
-import android.R.attr.onClick
 import android.os.Build
 import android.util.Log
 import androidx.annotation.RequiresApi
@@ -38,6 +37,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.crayon.wisl.data.response.Idea
 import com.crayon.wisl.ui.theme.Dark_Navy_01
@@ -45,8 +47,6 @@ import com.crayon.wisl.ui.theme.Gray_01
 import com.crayon.wisl.ui.theme.Light_Gray
 import com.crayon.wisl.ui.theme.Main_Navy
 import com.crayon.wisl.ui.theme.White
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.crayon.wisl.navigation.IdeaDetail
 import com.crayon.wisl.util.formatTimeAgo
 import com.crayon.wisl.viewmodel.HomeViewModel
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -75,24 +75,32 @@ fun HomeScreen(
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
     val isInitialLoadComplete by viewModel.isInitialLoadComplete.collectAsStateWithLifecycle()
+    val hasLoadFailed by viewModel.hasLoadFailed.collectAsStateWithLifecycle()
 
-    // 화면 진입 시 초기 데이터 로드
+    // ⭐ Lifecycle 기반 화면 재진입 감지
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    LaunchedEffect(Unit) {
+        lifecycleOwner.lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
+            override fun onResume(owner: androidx.lifecycle.LifecycleOwner) {
+                if (isInitialLoadComplete) {
+                    Log.d("HomeScreen", "🔄 화면 재진입 (onResume) - 데이터 갱신")
+                    viewModel.refresh()
+                }
+            }
+        })
+    }
+
+    // 화면 진입 시 초기 데이터 로드 (한 번만)
     LaunchedEffect(Unit) {
         Log.d("HomeScreen", "🟢 화면 진입/재진입")
-        if (isInitialLoadComplete) {
-            // 이미 로드된 적이 있으면 새로고침
-            Log.d("HomeScreen", "🔄 데이터 새로고침")
-            viewModel.refresh()
-        } else {
-            // 처음이면 초기 로드
+        if (!isInitialLoadComplete && !hasLoadFailed) {
             Log.d("HomeScreen", "📡 초기 데이터 로드")
             viewModel.loadIdeas()
-        }
-    }
-    DisposableEffect(Unit) {
-        onDispose {
-            viewModel.clearSearchQuery()
-            Log.d("HomeScreen", "🔴 화면 종료")
+        } else if (hasLoadFailed) {
+            Log.d("HomeScreen", "⚠️ 이전 로드 실패 - 재시도는 수동으로만")
+        } else {
+            Log.d("HomeScreen", "✅ 이미 로드 완료 - 스킵")
         }
     }
 
@@ -114,7 +122,7 @@ fun HomeScreen(
                 .let { seq ->
                     when (selectedSortOrder) {
                         "인기순" -> seq.sortedByDescending { it.likedCount }
-                        else -> seq // 최신순은 이미 서버에서 정렬되어 옴
+                        else -> seq
                     }
                 }
                 .toList()
@@ -129,10 +137,15 @@ fun HomeScreen(
 
     val listState = rememberLazyListState()
 
-    // 무한 스크롤 로직 개선
-    LaunchedEffect(listState, isInitialLoadComplete, hasNext, isLoading) {
+    // ⭐ 무한 스크롤 로직 (에러 체크 포함)
+    LaunchedEffect(listState, isInitialLoadComplete, hasNext, isLoading, error) {
         if (!isInitialLoadComplete) {
             Log.d("HomeScreen", "⏸️ 초기 로드 미완료 - 무한스크롤 대기")
+            return@LaunchedEffect
+        }
+
+        if (error != null) {
+            Log.d("HomeScreen", "⏸️ 에러 발생 - 무한스크롤 중단")
             return@LaunchedEffect
         }
 
@@ -142,15 +155,14 @@ fun HomeScreen(
             val lastVisibleItem = visibleItems.lastOrNull()
             val totalItems = layoutInfo.totalItemsCount
 
-            // ✅ 정말 마지막 아이템이 완전히 보일 때만 트리거
             lastVisibleItem != null &&
                     totalItems > 0 &&
-                    lastVisibleItem.index == totalItems - 1  // ✅ 마지막 아이템만
+                    lastVisibleItem.index == totalItems - 1
         }
             .distinctUntilChanged()
             .filter { shouldLoadMore -> shouldLoadMore }
             .collect {
-                if (!isLoading && hasNext) {
+                if (!isLoading && hasNext && error == null) {
                     Log.d("HomeScreen", "🔄 무한스크롤 트리거 - 마지막 아이템 도달")
                     viewModel.loadMoreIdeas()
                 } else {
@@ -191,7 +203,6 @@ fun HomeScreen(
 
                 if (popularPosts.isNotEmpty()) {
                     item(key = "popular_pager") {
-                        // ✅ popularPosts에 고유한 인덱스를 추가하여 key 중복 방지
                         val pagerState = rememberPagerState(pageCount = { popularPosts.size })
                         Column {
                             HorizontalPager(
@@ -199,11 +210,16 @@ fun HomeScreen(
                                 contentPadding = PaddingValues(horizontal = 16.dp),
                                 pageSpacing = 16.dp,
                                 modifier = Modifier.fillMaxWidth(),
-                                key = { index -> "popular_${popularPosts[index].ideaId}_$index" } // ✅ 고유한 키 생성
+                                key = { index -> "popular_${popularPosts[index].ideaId}_$index" }
                             ) { page ->
                                 PopularPostCard(
                                     post = popularPosts[page],
-                                    onClick = { ideaId, title -> onNavigateToIdeaDetail(ideaId, title) }
+                                    onClick = { ideaId, title ->
+                                        onNavigateToIdeaDetail(
+                                            ideaId,
+                                            title
+                                        )
+                                    }
                                 )
                             }
 
@@ -227,7 +243,7 @@ fun HomeScreen(
                             }
                         }
                     }
-                } else if (!isLoading) { // 로딩 중이 아닐 때만 빈 상태 표시
+                } else if (!isLoading) {
                     item(key = "popular_empty") {
                         Box(
                             modifier = Modifier
@@ -370,8 +386,67 @@ fun HomeScreen(
                 }
             }
 
+            // 에러 발생 시
+            if (error != null && ideas.isEmpty()) {
+                item(key = "error_state") {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 100.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                painter = painterResource(com.crayon.wisl.R.drawable.ic_hot),
+                                contentDescription = null,
+                                tint = Light_Gray,
+                                modifier = Modifier.size(64.dp)
+                            )
+                            Spacer(modifier = Modifier.height(24.dp))
+                            Text(
+                                text = "서버 연결 오류",
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Dark_Navy_01,
+                                textAlign = TextAlign.Center
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Text(
+                                text = error!!,
+                                fontSize = 14.sp,
+                                color = Gray_01,
+                                textAlign = TextAlign.Center
+                            )
+                            Spacer(modifier = Modifier.height(32.dp))
+                            Button(
+                                onClick = {
+                                    viewModel.clearError()
+                                    viewModel.refresh()
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Main_Navy,
+                                    contentColor = White
+                                ),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .width(200.dp)
+                                    .height(48.dp)
+                            ) {
+                                Text(
+                                    text = "다시 시도",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 16.sp
+                                )
+                            }
+                        }
+                    }
+                }
+            }
             // 초기 로딩 중일 때
-            if (isLoading && ideas.isEmpty()) {
+            else if (isLoading && ideas.isEmpty()) {
                 item(key = "initial_loading") {
                     Box(
                         modifier = Modifier
@@ -387,7 +462,7 @@ fun HomeScreen(
             else if (filteredIdeaPosts.isNotEmpty()) {
                 itemsIndexed(
                     items = filteredIdeaPosts,
-                    key = { index, item -> "idea_${item.ideaId}_$index" } // ✅ 고유한 키 생성
+                    key = { index, item -> "idea_${item.ideaId}_$index" }
                 ) { index, post ->
                     IdeaPostCard(
                         post = post,
@@ -411,24 +486,6 @@ fun HomeScreen(
                         }
                     }
                 }
-
-                // 마지막 페이지 표시
-//                if (!hasNext && !isLoading) {
-//                    item(key = "end_message") {
-//                        Box(
-//                            modifier = Modifier
-//                                .fillMaxWidth()
-//                                .padding(vertical = 24.dp),
-//                            contentAlignment = Alignment.Center
-//                        ) {
-//                            Text(
-//                                text = "모든 아이디어를 확인했습니다",
-//                                fontSize = 14.sp,
-//                                color = Gray_01
-//                            )
-//                        }
-//                    }
-//                }
             }
             // 데이터가 없을 때
             else if (!isLoading) {
@@ -530,7 +587,10 @@ fun HomeScreen(
                                     } else {
                                         selectedCategories + category
                                     }
-                                    Log.d("HomeScreen", "카테고리 토글: $category, 현재: $selectedCategories")
+                                    Log.d(
+                                        "HomeScreen",
+                                        "카테고리 토글: $category, 현재: $selectedCategories"
+                                    )
                                 }
                             )
                         }
@@ -548,12 +608,9 @@ fun HomeScreen(
         )
     }
 
-    // 에러 처리
-    error?.let {
-        Log.e("HomeScreen", "❌ 에러 발생: $it")
-        LaunchedEffect(it) {
-            // 필요하다면 SnackBar 등으로 사용자에게 표시
-        }
+    // 에러 로깅
+    error?.let { errorMessage ->
+        Log.e("HomeScreen", "❌ 에러 발생: $errorMessage")
     }
 }
 
@@ -678,7 +735,11 @@ private fun SelectableMultiChip(label: String, selected: Boolean, onClick: () ->
 
 @RequiresApi(Build.VERSION_CODES.O)
 @Composable
-fun PopularPostCard(post: Idea, onClick: (Int, String) -> Unit = { _, _ -> }, modifier: Modifier = Modifier) {
+fun PopularPostCard(
+    post: Idea,
+    onClick: (Int, String) -> Unit = { _, _ -> },
+    modifier: Modifier = Modifier
+) {
     val fontScale = LocalDensity.current.fontScale
     val scrollContent = fontScale >= 1.2f
     Card(
@@ -811,7 +872,7 @@ fun PopularPostCard(post: Idea, onClick: (Int, String) -> Unit = { _, _ -> }, mo
 
 @RequiresApi(Build.VERSION_CODES.O)
 @Composable
-fun IdeaPostCard(post: Idea, onClick: (Int, String) -> Unit = { _, _ -> },) {
+fun IdeaPostCard(post: Idea, onClick: (Int, String) -> Unit = { _, _ -> }) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -899,17 +960,15 @@ fun IdeaPostCard(post: Idea, onClick: (Int, String) -> Unit = { _, _ -> },) {
             )
             Spacer(modifier = Modifier.width(4.dp))
             Text(text = post.likedCount.toString(), fontSize = 13.sp, color = Dark_Navy_01)
-            if (post.imageCount > 0) {
-                Spacer(modifier = Modifier.width(12.dp))
-                Icon(
-                    painter = painterResource(com.crayon.wisl.R.drawable.ic_profile_img_1),
-                    contentDescription = "이미지 개수",
-                    tint = Main_Navy,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(text = post.imageCount.toString(), fontSize = 13.sp, color = Dark_Navy_01)
-            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Icon(
+                painter = painterResource(com.crayon.wisl.R.drawable.ic_comment),
+                contentDescription = "댓글",
+                tint = Color.Unspecified,
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(text = post.commentCount.toString(), fontSize = 13.sp, color = Dark_Navy_01)
         }
         Spacer(modifier = Modifier.height(12.dp))
         HorizontalDivider(modifier = Modifier.fillMaxWidth(), thickness = 1.dp, color = Light_Gray)

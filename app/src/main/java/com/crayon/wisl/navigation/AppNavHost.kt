@@ -22,7 +22,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.toRoute
 import com.crayon.wisl.MainActivity
 import com.crayon.wisl.activity.PaymentsActivity
@@ -63,6 +62,7 @@ import com.crayon.wisl.viewmodel.AlarmViewModel
 import com.crayon.wisl.viewmodel.ChatViewModel
 import com.crayon.wisl.viewmodel.HomeViewModel
 import com.crayon.wisl.viewmodel.IdeaDetailViewModel
+import com.crayon.wisl.viewmodel.IdeaEditViewModel
 import com.crayon.wisl.viewmodel.IdeaRegisterViewModel
 import com.crayon.wisl.viewmodel.PlanningDetailViewModel
 import com.crayon.wisl.viewmodel.LoginViewModel
@@ -213,7 +213,7 @@ fun AppNavHost(
                 onNavigateToIdeaRegister = {
                     navController.navigate(IdeaRegister)
                 },
-                onNavigateToIdeaDetail = { ideaId, title ->  // ✅ title도 전달
+                onNavigateToIdeaDetail = { ideaId, title ->
                     navController.navigate(IdeaDetail(ideaId = ideaId, title = title))
                 }
             )
@@ -428,14 +428,14 @@ fun AppNavHost(
             IdeaRegisterScreen(
                 viewModel = viewModel,
                 onSuccess = { ideaId ->
-                    // 등록 성공 후 홈으로 이동
-                    navController.navigate(Home) {
-                        popUpTo(Home) { inclusive = false }
-                        launchSingleTop = true
-                    }
+                    // ✅ 등록 성공 후 홈으로 이동하면서 갱신 플래그 설정
+                    navController.previousBackStackEntry
+                        ?.savedStateHandle
+                        ?.set("shouldRefresh", true)
+
+                    navController.popBackStack()  // ✅ popBackStack 사용
                 },
                 showMessage = { message ->
-                    // TODO: 토스트나 스낵바로 메시지 표시
                     android.util.Log.d("IdeaRegister", message)
                 },
                 isRegisterEnabled = { enabled ->
@@ -458,10 +458,39 @@ fun AppNavHost(
             val ideaDetail by viewModel.ideaDetail.collectAsStateWithLifecycle()
             val comments by viewModel.comments.collectAsStateWithLifecycle()
             val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
+            val isDeleted by viewModel.isDeleted.collectAsStateWithLifecycle()  // ✅ 추가
+            val toastMessage by viewModel.toastMessage.collectAsStateWithLifecycle()  // ✅ 추가
 
             LaunchedEffect(ideaId) {
                 Log.d("AppNavHost", "📍 아이디어 상세 화면 진입 (ideaId=$ideaId)")
                 viewModel.loadIdeaDetail(ideaId)
+            }
+
+            // ✅ 삭제 성공 시 이전 화면으로 돌아가면서 홈 갱신
+            LaunchedEffect(isDeleted) {
+                if (isDeleted) {
+                    Log.d("AppNavHost", "✅ 아이디어 삭제 성공 - 홈으로 이동")
+
+                    // 홈 화면 갱신 플래그 설정
+                    navController.previousBackStackEntry
+                        ?.savedStateHandle
+                        ?.set("shouldRefresh", true)
+
+                    navController.popBackStack()
+                }
+            }
+
+            // ✅ 에러 토스트 메시지 표시
+            toastMessage?.let { message ->
+                LaunchedEffect(message) {
+                    Log.e("AppNavHost", "❌ 삭제 실패: $message")
+                    // TODO: 실제 Toast 표시
+                    android.widget.Toast.makeText(
+                        navController.context,
+                        message,
+                        android.widget.Toast.LENGTH_SHORT
+                    ).show()
+                }
             }
 
             if (isLoading) {
@@ -475,35 +504,69 @@ fun AppNavHost(
                 ideaDetail?.let { detail ->
                     IdeaDetailScreen(
                         ideaDetail = detail,
-                        comments = comments,  // ✅ 댓글 전달
+                        comments = comments,
                         onNavigateToIdeaEdit = {
                             navController.navigate(IdeaEdit)
+                        },
+                        onDeleteIdea = { ideaId ->  // ✅ 삭제 콜백 추가
+                            Log.d("AppNavHost", "🗑️ 아이디어 삭제 요청 (ideaId=$ideaId)")
+                            viewModel.deleteIdea(ideaId)
                         }
                     )
                 }
             }
         }
 
-        composable<IdeaEdit> {
-            val dummy = IdeaEditDto(
-                id = 123L,
-                title = "기존 제목",
-                content = "기존 내용입니다.",
-                category = "애플리케이션",
-                imageUrl = "https://picsum.photos/400/300"
-            )
+        composable<IdeaEdit> { backStackEntry ->
+            val parentEntry = remember(backStackEntry) {
+                navController.getBackStackEntry(IdeaDetail::class)
+            }
 
-            IdeaEditScreen(
-                ideaEditDto = dummy,
-                isEditEnabled = { enabled -> onEditStateChanged(enabled) }
-            )
+            val ideaDetailViewModel: IdeaDetailViewModel = hiltViewModel(parentEntry)
+            val ideaDetail by ideaDetailViewModel.ideaDetail.collectAsStateWithLifecycle()
 
-            onEditClickChanged {
-                // 수정 로직 (API 호출 등)
-                // TODO: 실제 수정 처리 (API 호출, ViewModel 통해 데이터 업데이트 등)
+            val viewModel: IdeaEditViewModel = hiltViewModel()
 
-                // 이전 화면으로 이동
-                navController.popBackStack()
+            ideaDetail?.let { detail ->
+                val editDto = IdeaEditDto(
+                    id = detail.ideaId.toLong(),
+                    title = detail.title,
+                    content = detail.content,
+                    category = detail.category,
+                    imageUrls = detail.imageUrls  // ✅ 리스트 그대로 전달
+                )
+
+                IdeaEditScreen(
+                    ideaEditDto = editDto,
+                    viewModel = viewModel,
+                    onSuccess = {
+                        navController.previousBackStackEntry
+                            ?.savedStateHandle
+                            ?.set("shouldRefresh", true)
+
+                        navController.popBackStack()
+                    },
+                    showMessage = { message ->
+                        android.util.Log.d("IdeaEdit", message)
+                        // TODO: 실제 Toast 메시지 표시
+                    },
+                    isEditEnabled = { enabled ->
+                        // deprecated
+                    },
+                    onEditEnabledChanged = { enabled ->
+                        onEditStateChanged(enabled)
+                    },
+                    provideEditAction = { action ->
+                        onEditClickChanged(action ?: {})
+                    }
+                )
+            } ?: run {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(color = Main_Navy)
+                }
             }
         }
 

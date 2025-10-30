@@ -18,6 +18,9 @@ class HomeViewModel @Inject constructor(
     private val ideaRepository: IdeaRepository
 ) : ViewModel() {
 
+    private val _hasLoadFailed = MutableStateFlow(false)
+    val hasLoadFailed = _hasLoadFailed.asStateFlow()
+
     private val _ideas = MutableStateFlow<List<Idea>>(emptyList())
     val ideas: StateFlow<List<Idea>> = _ideas.asStateFlow()
 
@@ -39,11 +42,13 @@ class HomeViewModel @Inject constructor(
     // ✅ 실제 로딩 진행 중인지 추적 (StateFlow 업데이트 전에 체크)
     private var isLoadingInProgress = false
 
+    private var retryCount = 0
+    private val maxRetryCount = 3  // ⭐ 최대 재시도 횟수
+
     /**
      * 초기 데이터 로드 (lastIdeaId 없이)
      */
     fun loadIdeas() {
-        // ✅ 이미 초기 로드가 완료되었거나 진행 중이면 중복 호출 방지
         if (_isInitialLoadComplete.value) {
             Log.d("HomeViewModel", "⏸️ 초기 로드 이미 완료됨 - 스킵")
             return
@@ -54,27 +59,40 @@ class HomeViewModel @Inject constructor(
             return
         }
 
+        // ⭐ 재시도 횟수 체크
+        if (retryCount >= maxRetryCount) {
+            Log.e("HomeViewModel", "❌ 최대 재시도 횟수 초과 - 중단")
+            _error.value = "서버 연결에 실패했습니다. 잠시 후 다시 시도해주세요."
+            _isInitialLoadComplete.value = true
+            _hasLoadFailed.value = true
+            return
+        }
+
         viewModelScope.launch {
             isLoadingInProgress = true
             _isLoading.value = true
             _error.value = null
 
             try {
-                Log.d("HomeViewModel", "📡 초기 아이디어 로드 시작")
+                Log.d("HomeViewModel", "📡 초기 아이디어 로드 시작 (시도 ${retryCount + 1}/$maxRetryCount)")
                 val result = ideaRepository.getIdeas(lastIdeaId = null, size = 10)
 
                 result.onSuccess { response ->
-                    Log.d("HomeViewModel", "✅ 초기 로드 성공: ${response.ideas.size}개, hasNext=${response.hasNext}")
+                    Log.d("HomeViewModel", "✅ 초기 로드 성공: ${response.ideas.size}개")
                     _ideas.value = response.ideas
                     _hasNext.value = response.hasNext
                     _isInitialLoadComplete.value = true
+                    retryCount = 0  // ⭐ 성공 시 카운트 리셋
                 }.onFailure { throwable ->
-                    Log.e("HomeViewModel", "❌ 초기 로드 실패: ${throwable.message}")
+                    retryCount++  // ⭐ 실패 시 카운트 증가
+                    _hasLoadFailed.value = true
+                    Log.e("HomeViewModel", "❌ 초기 로드 실패 (${retryCount}/$maxRetryCount): ${throwable.message}")
                     handleFailure(throwable)
-                    _isInitialLoadComplete.value = true  // ✅ 실패해도 완료 처리 (재시도 방지)
+                    _isInitialLoadComplete.value = true
                 }
             } catch (e: Exception) {
-                Log.e("HomeViewModel", "❌ 초기 로드 예외: ${e.message}")
+                retryCount++
+                Log.e("HomeViewModel", "❌ 초기 로드 예외 (${retryCount}/$maxRetryCount): ${e.message}")
                 _error.value = "아이디어를 불러오는데 실패했습니다."
                 _isInitialLoadComplete.value = true
             } finally {
@@ -164,14 +182,16 @@ class HomeViewModel @Inject constructor(
     fun refresh() {
         Log.d("HomeViewModel", "🔄 새로고침 시작")
 
-        // ✅ 상태 완전 초기화
+        // ⭐ 새로고침 시 재시도 카운트 리셋
+        retryCount = 0
+
         _ideas.value = emptyList()
         _hasNext.value = true
         _error.value = null
         _isInitialLoadComplete.value = false
         isLoadingInProgress = false
+        _hasLoadFailed.value = false
 
-        // 다시 로드
         loadIdeas()
     }
 

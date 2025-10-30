@@ -6,7 +6,7 @@ data class IdeaDetail(
     val title: String,
     val content: String,
     val category: String,
-    val images: List<String>,
+    val imageUrls: List<String>,
     val createdAt: String,
     val likeCount: Int,
     val isLiked: Boolean,

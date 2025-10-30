@@ -1,3 +1,4 @@
+// IdeaApi.kt
 package com.crayon.wisl.api
 
 import com.crayon.wisl.data.request.IdeaRegisterRequest
@@ -5,11 +6,10 @@ import com.crayon.wisl.data.response.IdeaDetailCommentResponse
 import com.crayon.wisl.data.response.IdeaDetailResponse
 import com.crayon.wisl.data.response.IdeaRegisterResponse
 import com.crayon.wisl.data.response.IdeaResponse
-import retrofit2.http.Body
-import retrofit2.http.GET
-import retrofit2.http.POST
-import retrofit2.http.Path
-import retrofit2.http.Query
+import okhttp3.MultipartBody
+import okhttp3.RequestBody
+import retrofit2.Response
+import retrofit2.http.*
 
 interface IdeaApi {
     @GET("/ideas/ideas")
@@ -18,20 +18,35 @@ interface IdeaApi {
         @Query("size") size: Int = 10
     ): IdeaResponse
 
+    // ✅ @RequestPart("data") + @RequestPart("images") 형식
+    @Multipart
     @POST("/ideas/ideas")
     suspend fun createIdea(
-        @Body body: IdeaRegisterRequest
+        @Part("data") request: RequestBody,  // JSON을 RequestBody로
+        @Part images: List<MultipartBody.Part>  // 이미지 파일들
     ): IdeaRegisterResponse
 
-    // ✅ 아이디어 상세 조회
     @GET("/ideas/ideas/{ideaId}")
     suspend fun getIdeaDetail(
         @Path("ideaId") ideaId: Int
     ): IdeaDetailResponse
 
-    // ✅ 아이디어 댓글 조회
     @GET("/ideas/ideas/{ideaId}/comments")
     suspend fun getIdeaComments(
         @Path("ideaId") ideaId: Int
     ): IdeaDetailCommentResponse
+
+    // ✅ @RequestPart("data") + @RequestPart("images") 형식
+    @Multipart
+    @PUT("/ideas/ideas/{ideaId}")
+    suspend fun updateIdea(
+        @Path("ideaId") ideaId: Int,
+        @Part("data") request: RequestBody,  // JSON을 RequestBody로
+        @Part images: List<MultipartBody.Part>  // 이미지 파일들
+    ): Response<Unit>
+
+    @DELETE("/ideas/ideas/{ideaId}")
+    suspend fun deleteIdea(
+        @Path("ideaId") ideaId: Int
+    ): Response<Unit>
 }

@@ -1,3 +1,4 @@
+// IdeaRepository.kt
 package com.crayon.wisl.repository
 
 import com.crayon.wisl.data.request.IdeaRegisterRequest
@@ -5,14 +6,30 @@ import com.crayon.wisl.data.response.IdeaDetailCommentResponse
 import com.crayon.wisl.data.response.IdeaDetailResponse
 import com.crayon.wisl.data.response.IdeaRegisterResponse
 import com.crayon.wisl.data.response.IdeaResponse
+import okhttp3.MultipartBody
 
 interface IdeaRepository {
     suspend fun getIdeas(
-        lastIdeaId: Int? = null,
-        size: Int = 10
+        lastIdeaId: Int?,
+        size: Int
     ): Result<IdeaResponse>
 
-    suspend fun createIdea(body: IdeaRegisterRequest): Result<IdeaRegisterResponse>
+    // ✅ request 객체 + 이미지 파트
+    suspend fun createIdea(
+        request: IdeaRegisterRequest,
+        imageParts: List<MultipartBody.Part>
+    ): Result<IdeaRegisterResponse>
+
     suspend fun getIdeaDetail(ideaId: Int): Result<IdeaDetailResponse>
+
     suspend fun getIdeaComments(ideaId: Int): Result<IdeaDetailCommentResponse>
+
+    // ✅ request 객체 + 이미지 파트
+    suspend fun updateIdea(
+        ideaId: Int,
+        request: IdeaRegisterRequest,
+        imageParts: List<MultipartBody.Part>
+    ): Result<Unit>
+
+    suspend fun deleteIdea(ideaId: Int): Result<Unit>
 }

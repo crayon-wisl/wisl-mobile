@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -65,22 +67,25 @@ import com.crayon.wisl.viewmodel.IdeaRegisterViewModel
 @Composable
 fun IdeaRegisterScreen(
     viewModel: IdeaRegisterViewModel,
-    onSuccess: (ideaId: Int) -> Unit,            // ⬅️ 등록 성공 후 이동/토스트 등
-    showMessage: (String) -> Unit,               // ⬅️ 에러/안내 노출
-    isRegisterEnabled: (Boolean) -> Unit,  // 등록 가능 여부를 전달
+    onSuccess: (ideaId: Int) -> Unit,
+    showMessage: (String) -> Unit,
+    isRegisterEnabled: (Boolean) -> Unit,
     onRegisterEnabledChanged: (Boolean) -> Unit,
     provideRegisterAction: ((() -> Unit)?) -> Unit
 ) {
     var title by remember { mutableStateOf("") }
     var content by remember { mutableStateOf("") }
-    var selectedImage by remember { mutableStateOf<Uri?>(null) }
+    var selectedImages by remember { mutableStateOf<List<Uri>>(emptyList()) }  // ✅ 리스트로 변경
     var selectedCategory by remember { mutableStateOf("") }
     var expandedCategory by remember { mutableStateOf(false) }
 
+    // ✅ 여러 이미지 선택 가능한 런처
     val imagePickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
-    ) { uri: Uri? ->
-        selectedImage = uri
+        contract = ActivityResultContracts.GetMultipleContents()
+    ) { uris: List<Uri> ->
+        // 최대 5개로 제한 (필요시 조정)
+        val newImages = (selectedImages + uris).take(5)
+        selectedImages = newImages
     }
 
     // 필수 입력값 검증 (제목, 내용, 카테고리)
@@ -96,8 +101,7 @@ fun IdeaRegisterScreen(
     // 등록 액션 정의
     val onClickRegister: () -> Unit = {
         if (isFormValid) {
-            val uris = selectedImage?.let { listOf(it) } ?: emptyList()
-            viewModel.registerIdea(title.trim(), content.trim(), selectedCategory, uris)
+            viewModel.registerIdea(title.trim(), content.trim(), selectedCategory, selectedImages)
         } else {
             showMessage("필수 항목을 입력해 주세요.")
         }
@@ -110,7 +114,7 @@ fun IdeaRegisterScreen(
     }
 
     // 이미지/입력값 변경 시에도 등록 액션 업데이트
-    LaunchedEffect(title, content, selectedCategory, selectedImage) {
+    LaunchedEffect(title, content, selectedCategory, selectedImages) {
         provideRegisterAction(if (isFormValid) onClickRegister else null)
     }
 
@@ -200,49 +204,71 @@ fun IdeaRegisterScreen(
         Spacer(modifier = Modifier.height(24.dp))
 
         // 이미지 섹션
-        Text(
-            text = "이미지",
-            fontSize = 18.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = Dark_Navy_01
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "이미지",
+                fontSize = 18.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Dark_Navy_01
+            )
+
+            Text(
+                text = "${selectedImages.size}/5",
+                fontSize = 14.sp,
+                color = Gray_01
+            )
+        }
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        Row(
+        // ✅ LazyRow로 이미지 목록 표시
+        LazyRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // 이미지 추가 버튼
-            Box(
-                modifier = Modifier
-                    .size(80.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .border(1.dp, Light_Gray, RoundedCornerShape(8.dp))
-                    .clickable {
-                    /* 이미지 선택 로직 */
-                        imagePickerLauncher.launch("image/*")
-
-                    }
-                    .background(White),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    painter = androidx.compose.ui.res.painterResource(id = R.drawable.ic_image_add),
-                    contentDescription = "이미지 추가",
-                    tint = Color.Unspecified,
-                    modifier = Modifier.size(44.dp)
-                )
-            }
-            selectedImage?.let { uri ->
+            item {
                 Box(
-                    modifier = Modifier.size(80.dp)
+                    modifier = Modifier
+                        .size(80.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .border(1.dp, Light_Gray, RoundedCornerShape(8.dp))
+                        .clickable {
+                            if (selectedImages.size < 5) {
+                                imagePickerLauncher.launch("image/*")
+                            } else {
+                                showMessage("이미지는 최대 5개까지 추가할 수 있습니다.")
+                            }
+                        }
+                        .background(White),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = androidx.compose.ui.res.painterResource(id = R.drawable.ic_image_add),
+                        contentDescription = "이미지 추가",
+                        tint = Color.Unspecified,
+                        modifier = Modifier.size(44.dp)
+                    )
+                }
+            }
+
+            // 선택된 이미지들
+            // 선택된 이미지들
+            items(selectedImages) { uri ->
+                Box(
+                    modifier = Modifier
+                        .size(80.dp)
+                        .padding(4.dp)  // ✅ 패딩 추가로 X 버튼 공간 확보
                 ) {
                     // 이미지
                     Image(
                         painter = rememberAsyncImagePainter(uri),
                         contentDescription = "선택된 이미지",
                         modifier = Modifier
-                            .size(80.dp)
+                            .fillMaxSize()  // ✅ size 대신 fillMaxSize 사용
                             .clip(RoundedCornerShape(8.dp))
                             .border(1.dp, Light_Gray, RoundedCornerShape(8.dp)),
                         contentScale = ContentScale.Crop
@@ -251,21 +277,23 @@ fun IdeaRegisterScreen(
                     // X 버튼
                     Box(
                         modifier = Modifier
-                            .size(28.dp)  // 원하는 크기로 완전히 제어 가능
+                            .size(24.dp)  // ✅ 크기 약간 줄임
                             .align(Alignment.TopEnd)
-                            .offset(x = 8.dp, y = (-8).dp)
+                            .offset(x = 4.dp, y = (-4).dp)  // ✅ offset 값 줄임
                             .background(
                                 Dark_Navy_01,
                                 shape = androidx.compose.foundation.shape.CircleShape
                             )
-                            .clickable { selectedImage = null },
+                            .clickable {
+                                selectedImages = selectedImages.filter { it != uri }
+                            },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
                             contentDescription = "이미지 삭제",
                             tint = White,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(14.dp)  // ✅ 아이콘 크기도 조정
                         )
                     }
                 }

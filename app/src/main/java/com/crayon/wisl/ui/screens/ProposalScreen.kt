@@ -119,8 +119,7 @@ fun ProposalScreen(
         is ProposalViewModel.CopyrightState.NotAgreed -> {
             CopyrightDialog(
                 onAgree = {
-                    proposalVm.registerSignature("동의")
-                    proposalVm.setAgreed()
+                    proposalVm.registerSignature()
                 },
                 onDisagree = { onNavigateToHome() },
                 onNavigateToHome = { onNavigateToHome() }

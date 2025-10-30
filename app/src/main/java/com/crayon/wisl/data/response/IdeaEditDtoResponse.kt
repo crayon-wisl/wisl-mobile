@@ -5,5 +5,5 @@ data class IdeaEditDto(
     val title: String,
     val content: String,
     val category: String,
-    val imageUrl: String? = null
+    val imageUrls: List<String> = emptyList()
 )

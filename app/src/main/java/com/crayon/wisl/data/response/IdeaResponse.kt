@@ -39,7 +39,10 @@ data class Idea(
     val likeId: Int?,
 
     @SerializedName("createdAt")
-    val createdAt: String
+    val createdAt: String,
+
+    @SerializedName("commentCount")
+    val commentCount: Int?
 )
 
 data class AuthorInfo(

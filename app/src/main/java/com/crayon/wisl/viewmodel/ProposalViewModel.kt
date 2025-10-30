@@ -49,9 +49,9 @@ class ProposalViewModel @Inject constructor(
         }
     }
 
-    fun registerSignature(signatureImage: String) {
+    fun registerSignature() {
         viewModelScope.launch {
-            val result = userRepository.registerSignature(signatureImage)
+            val result = userRepository.registerSignature()
 
             result.onSuccess {
                 Log.d("ProposalViewModel", "서명 등록 성공")

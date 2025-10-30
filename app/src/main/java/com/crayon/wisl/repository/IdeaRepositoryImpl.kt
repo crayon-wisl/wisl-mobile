@@ -1,3 +1,4 @@
+// IdeaRepositoryImpl.kt
 package com.crayon.wisl.repository
 
 import android.util.Log
@@ -7,10 +8,15 @@ import com.crayon.wisl.data.response.IdeaDetailCommentResponse
 import com.crayon.wisl.data.response.IdeaDetailResponse
 import com.crayon.wisl.data.response.IdeaRegisterResponse
 import com.crayon.wisl.data.response.IdeaResponse
+import com.google.gson.Gson
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import javax.inject.Inject
 
 class IdeaRepositoryImpl @Inject constructor(
-    private val ideaApi: IdeaApi
+    private val ideaApi: IdeaApi,
+    private val gson: Gson  // ✅ Gson 주입
 ) : IdeaRepository {
 
     companion object {
@@ -52,17 +58,23 @@ class IdeaRepositoryImpl @Inject constructor(
     }
 
     override suspend fun createIdea(
-        body: IdeaRegisterRequest
+        request: IdeaRegisterRequest,
+        imageParts: List<MultipartBody.Part>
     ): Result<IdeaRegisterResponse> {
         Log.d(TAG, "====================================")
-        Log.d(TAG, "📤 아이디어 등록 요청")
-        Log.d(TAG, "   - title: ${body.title}")
-        Log.d(TAG, "   - category: ${body.category}")
+        Log.d(TAG, "📤 아이디어 등록 요청 (multipart)")
+        Log.d(TAG, "   - title: ${request.title}")
+        Log.d(TAG, "   - category: ${request.category}")
+        Log.d(TAG, "   - images: ${imageParts.size}개")
         Log.d(TAG, "====================================")
 
         return runCatching {
-            val response = ideaApi.createIdea(body)
-            Log.d(TAG, "✅ 아이디어 등록 성공")
+            // ✅ JSON 객체를 RequestBody로 변환
+            val jsonString = gson.toJson(request)
+            val requestBody = jsonString.toRequestBody("application/json".toMediaTypeOrNull())
+
+            val response = ideaApi.createIdea(requestBody, imageParts)
+            Log.d(TAG, "✅ 아이디어 등록 성공 (ideaId=${response.ideaId})")
             Log.d(TAG, "====================================")
             response
         }.onFailure { e ->
@@ -121,6 +133,87 @@ class IdeaRepositoryImpl @Inject constructor(
             Result.success(response)
         } catch (e: Exception) {
             Log.e(TAG, "❌ 댓글 조회 실패: ${e.message}", e)
+            Log.e(TAG, "====================================")
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun updateIdea(
+        ideaId: Int,
+        request: IdeaRegisterRequest,
+        imageParts: List<MultipartBody.Part>
+    ): Result<Unit> {
+        Log.d(TAG, "====================================")
+        Log.d(TAG, "📤 아이디어 수정 요청 (multipart)")
+        Log.d(TAG, "   - ideaId: $ideaId")
+        Log.d(TAG, "   - title: ${request.title}")
+        Log.d(TAG, "   - category: ${request.category}")
+        Log.d(TAG, "   - images: ${imageParts.size}개")
+        Log.d(TAG, "====================================")
+
+        return try {
+            // ✅ JSON 객체를 RequestBody로 변환
+            val jsonString = gson.toJson(request)
+            val requestBody = jsonString.toRequestBody("application/json".toMediaTypeOrNull())
+
+            val response = ideaApi.updateIdea(ideaId, requestBody, imageParts)
+
+            if (response.isSuccessful) {
+                Log.d(TAG, "✅ 아이디어 수정 성공")
+                Log.d(TAG, "   HTTP 코드: ${response.code()}")
+                Log.d(TAG, "====================================")
+                Result.success(Unit)
+            } else {
+                Log.e(TAG, "❌ 아이디어 수정 실패")
+                Log.e(TAG, "   HTTP 코드: ${response.code()}")
+                Log.e(TAG, "   에러 메시지: ${response.errorBody()?.string()}")
+
+                when (response.code()) {
+                    400 -> Log.e(TAG, "   사유: 잘못된 요청 (댓글이 달린 글)")
+                    403 -> Log.e(TAG, "   사유: 권한 없음")
+                    404 -> Log.e(TAG, "   사유: 아이디어를 찾을 수 없음")
+                }
+                Log.e(TAG, "====================================")
+
+                Result.failure(retrofit2.HttpException(response))
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "❌ 아이디어 수정 예외: ${e.message}", e)
+            Log.e(TAG, "====================================")
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun deleteIdea(ideaId: Int): Result<Unit> {
+        Log.d(TAG, "====================================")
+        Log.d(TAG, "🗑️ 아이디어 삭제 요청")
+        Log.d(TAG, "   - ideaId: $ideaId")
+        Log.d(TAG, "====================================")
+
+        return try {
+            val response = ideaApi.deleteIdea(ideaId)
+
+            if (response.isSuccessful) {
+                Log.d(TAG, "✅ 아이디어 삭제 성공")
+                Log.d(TAG, "   HTTP 코드: ${response.code()}")
+                Log.d(TAG, "====================================")
+                Result.success(Unit)
+            } else {
+                Log.e(TAG, "❌ 아이디어 삭제 실패")
+                Log.e(TAG, "   HTTP 코드: ${response.code()}")
+                Log.e(TAG, "   에러 메시지: ${response.errorBody()?.string()}")
+
+                when (response.code()) {
+                    400 -> Log.e(TAG, "   사유: 잘못된 요청 (댓글이 달린 글)")
+                    403 -> Log.e(TAG, "   사유: 권한 없음")
+                    404 -> Log.e(TAG, "   사유: 아이디어를 찾을 수 없음")
+                }
+                Log.e(TAG, "====================================")
+
+                Result.failure(retrofit2.HttpException(response))
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "❌ 아이디어 삭제 예외: ${e.message}", e)
             Log.e(TAG, "====================================")
             Result.failure(e)
         }
