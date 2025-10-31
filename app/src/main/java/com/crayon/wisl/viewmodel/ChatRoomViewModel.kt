@@ -36,7 +36,7 @@ sealed class ChatRoomUiState {
 @HiltViewModel
 class ChatRoomViewModel @Inject constructor(
     private val chatRepository: ChatRepository,
-    private val chatGrpcRepository: ChatGrpcRepository,
+    private val chatGrpcRepository: ChatGrpcRepository
 ) : ViewModel() {
 
     companion object {
@@ -61,28 +61,34 @@ class ChatRoomViewModel @Inject constructor(
     private var incomingJob: Job? = null
 
     /** 채팅방 진입 시 gRPC 연결 + Join + 스트림 시작 */
-    fun connectGrpc(roomId: Int, userId: Long, userName: String) {
+    fun connectGrpc(roomId: Int, userId: Long?, userName: String?) {
         if (connectedRoomId == roomId) return
         connectedRoomId = roomId
 
-        chatGrpcRepository.connect()
-        chatGrpcRepository.join(roomId.toLong(), userId, userName) { ok ->
-            Log.d(TAG, "JoinRoom: $ok")
-            if (!ok) {
-                // join 실패 시 상태 롤백
-                connectedRoomId = null
-                chatGrpcRepository.disconnect()
-                if (_uiState.value !is ChatRoomUiState.Error) {
-                    _uiState.value = ChatRoomUiState.Error("채팅방 입장에 실패했습니다.")
-                }
-                return@join
-            }
+        viewModelScope.launch {
+            // ✅ suspend connect 기다림
+            chatGrpcRepository.connect()
 
-            // join 성공 → 스트림 시작 & 수신 수집
-            chatGrpcRepository.startStream(viewModelScope)
-            startCollectIncoming()
+            // ✅ connect 끝난 뒤 join 호출
+            chatGrpcRepository.join(roomId.toLong(), userId, userName) { ok ->
+                Log.d(TAG, "JoinRoom: $ok")
+                if (!ok) {
+                    connectedRoomId = null
+                    chatGrpcRepository.disconnect()
+                    if (_uiState.value !is ChatRoomUiState.Error) {
+                        _uiState.value = ChatRoomUiState.Error("채팅방 입장에 실패했습니다.")
+                    }
+                    return@join
+                }
+
+                chatGrpcRepository.startStream(viewModelScope)
+                startCollectIncoming()
+            }
         }
     }
+
+
+
 
     /** 실시간 수신 collect 시작 (재시작 시 기존 잡 취소) */
     private fun startCollectIncoming() {
@@ -135,6 +141,9 @@ class ChatRoomViewModel @Inject constructor(
     /**
      * 채팅방 메시지 초기 로드 (REST)
      */
+    private var nextCursor: String? = null  // 가장 오래된 메시지의 timestamp
+    private var pageIndex: Int = 0          // 서버가 page 기반이면 사용
+
     fun loadMessages(roomId: Int) {
         if (currentRoomId == roomId && currentMessages.isNotEmpty()) return
 
@@ -153,16 +162,19 @@ class ChatRoomViewModel @Inject constructor(
             }
 
             chatRepository.getRoomMessages(roomId, PAGE_SIZE)
-                .onSuccess { response ->
-                    currentMessages.addAll(response.content)
+                .onSuccess { res ->
+                    currentMessages.addAll(res.content)
+                    // 커서 방식
+                    nextCursor = res.content.lastOrNull()?.timestamp
+                    // 페이지 방식
+                    pageIndex = 1
                     _uiState.value = ChatRoomUiState.Success(
                         messages = currentMessages.toList(),
-                        hasNext = response.hasNext,
-                        proposalId = response.proposalId,
-                        planningId = response.planningId,
-                        contractStatus = response.contractStatus
+                        hasNext = res.hasNext,
+                        proposalId = res.proposalId,
+                        planningId = res.planningId,
+                        contractStatus = res.contractStatus
                     )
-                    Log.d(TAG, "채팅 메시지 초기 로드 성공: ${response.content.size}개")
                 }
                 .onFailure { exception ->
                     _uiState.value = ChatRoomUiState.Error(
@@ -177,41 +189,30 @@ class ChatRoomViewModel @Inject constructor(
      * 다음 페이지 메시지 로드 (무한 스크롤, REST)
      */
     fun loadMoreMessages() {
-        val currentState = _uiState.value
-        if (currentState !is ChatRoomUiState.Success) return
-        if (!currentState.hasNext) {
-            Log.d(TAG, "더 이상 불러올 메시지 없음")
-            return
-        }
-        if (_isLoadingMore.value) {
-            Log.d(TAG, "이미 로딩 중")
-            return
-        }
-
+        val cur = _uiState.value as? ChatRoomUiState.Success ?: return
+        if (!cur.hasNext || _isLoadingMore.value) return
         val roomId = currentRoomId ?: return
 
         viewModelScope.launch {
             _isLoadingMore.value = true
-            Log.d(TAG, "추가 메시지 로드 시작: roomId=$roomId, currentSize=${currentMessages.size}")
-
-            chatRepository.getRoomMessages(roomId, PAGE_SIZE)
-                .onSuccess { response ->
-                    currentMessages.addAll(response.content)
-                    _uiState.value = ChatRoomUiState.Success(
-                        messages = currentMessages.toList(),
-                        hasNext = response.hasNext,
-                        proposalId = response.proposalId,
-                        planningId = response.planningId,
-                        contractStatus = response.contractStatus
-                    )
-                    Log.d(TAG, "추가 메시지 로드 성공: +${response.content.size}개, 총 ${currentMessages.size}개")
-                }
-                .onFailure { exception ->
-                    Log.e(TAG, "추가 메시지 로드 실패: ${exception.message}")
-                }
-                .also {
-                    _isLoadingMore.value = false
-                }
+            chatRepository.getRoomMessages(
+                roomId = roomId,
+                size = PAGE_SIZE,
+                // 페이지 방식이면 pageIndex
+            ).onSuccess { res ->
+                currentMessages.addAll(res.content) // 더 예전 것 뒤에 추가
+                nextCursor = res.content.lastOrNull()?.timestamp
+                // 페이지 방식 사용 시: pageIndex++
+                _uiState.value = cur.copy(
+                    messages = currentMessages.toList(),
+                    hasNext = res.hasNext,
+                    proposalId = res.proposalId,
+                    planningId = res.planningId,
+                    contractStatus = res.contractStatus
+                )
+            }.also {
+                _isLoadingMore.value = false
+            }
         }
     }
 
@@ -259,6 +260,19 @@ class ChatRoomViewModel @Inject constructor(
         currentRoomId?.let { roomId ->
             currentMessages.clear()
             loadMessages(roomId)
+        }
+    }
+
+    fun exitChatRoom(roomId: Int, onDone: (Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            chatRepository.exitChatRoom(roomId)
+                .onSuccess {
+                    onDone(true)
+                }
+                .onFailure { e ->
+                    Log.w(TAG, "채팅방 나가기 실패: ${e.message}")
+                    onDone(false)
+                }
         }
     }
 

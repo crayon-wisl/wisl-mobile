@@ -1,91 +1,68 @@
 package com.crayon.wisl.grpc
 
-import com.crayon.wisl.BuildConfig
-import io.grpc.ManagedChannel
-import io.grpc.okhttp.OkHttpChannelBuilder
-import io.grpc.stub.StreamObserver
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.channels.BufferOverflow
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.launch
-import org.ssafy.chattingservice.grpc.ChatMessage
+import com.crayon.wisl.util.TokenManager
+import io.grpc.*
+import kotlinx.coroutines.runBlocking
 import org.ssafy.chattingservice.grpc.ChatServiceGrpc
-import org.ssafy.chattingservice.grpc.JoinRoomRequest
-import java.util.concurrent.TimeUnit
+import java.util.concurrent.Executor
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/**
+ * 채널(+인터셉터) → 스텁 생성 책임.
+ * 토큰이 갱신돼도 매번 newStub()을 호출하면 최신 토큰이 헤더에 실림.
+ */
 @Singleton
-class GrpcChatClient @Inject constructor() {
+class GrpcChatClient @Inject constructor(
+    private val channel: ManagedChannel,
+    private val tokenManager: TokenManager
+) {
 
-    private var channel: ManagedChannel? = null
-    private var asyncStub: ChatServiceGrpc.ChatServiceStub? = null
-
-    private val _incoming = MutableSharedFlow<ChatMessage>(
-        replay = 0,
-        extraBufferCapacity = 64,
-        onBufferOverflow = BufferOverflow.DROP_OLDEST
-    )
-    val incoming: SharedFlow<ChatMessage> = _incoming
-
-    private var requestObserver: StreamObserver<ChatMessage>? = null
-
-    fun connect() {
-        if (channel != null) return
-
-        val builder = OkHttpChannelBuilder
-            .forAddress(BuildConfig.CHAT_GRPC_HOST, BuildConfig.CHAT_GRPC_PORT)
-            .idleTimeout(30, TimeUnit.SECONDS)
-
-        if (BuildConfig.CHAT_GRPC_TLS) builder.useTransportSecurity() else builder.usePlaintext()
-
-        channel = builder.build()
-
-        // ❌ 인터셉터 제거, 그냥 newStub만 사용
-        asyncStub = ChatServiceGrpc.newStub(channel)
-    }
-
-    fun disconnect() {
-        try { requestObserver?.onCompleted() } catch (_: Throwable) {}
-        requestObserver = null
-        channel?.shutdownNow()
-        channel = null
-        asyncStub = null
-    }
-
-    fun joinRoom(roomId: Long, userId: Long, userName: String, onResult: (Boolean) -> Unit) {
-        val stub = asyncStub ?: return onResult(false)
-
-        val req = JoinRoomRequest.newBuilder()
-            .setRoomId(roomId)
-            .setUserId(userId)
-            .setUserName(userName)
-            .build()
-
-        stub.joinRoom(req, object : StreamObserver<org.ssafy.chattingservice.grpc.JoinRoomResponse> {
-            override fun onNext(value: org.ssafy.chattingservice.grpc.JoinRoomResponse) {
-                onResult(true)
+    /** Authorization 헤더 자동 부착용 CallCredentials */
+    private class AuthCallCredentials(
+        private val tokenProvider: suspend () -> String?
+    ) : CallCredentials() {
+        override fun applyRequestMetadata(
+            requestInfo: RequestInfo,
+            appExecutor: Executor,
+            applier: MetadataApplier
+        ) {
+            appExecutor.execute {
+                try {
+                    // 비동기적으로 토큰 가져오기 (runBlocking 사용하지만 별도 스레드에서 실행)
+                    val token = runBlocking { tokenProvider() }
+                    val headers = Metadata()
+                    if (!token.isNullOrBlank()) {
+                        val authKey: Metadata.Key<String> =
+                            Metadata.Key.of("Authorization", Metadata.ASCII_STRING_MARSHALLER)
+                        headers.put(authKey, "Bearer $token")
+                    }
+                    applier.apply(headers)
+                } catch (e: Exception) {
+                    applier.fail(Status.UNAUTHENTICATED.withCause(e))
+                }
             }
-            override fun onError(t: Throwable) { onResult(false) }
-            override fun onCompleted() {}
-        })
-    }
-
-    fun startChatStream(scope: CoroutineScope) {
-        val stub = asyncStub ?: return
-        val responseObserver = object : StreamObserver<ChatMessage> {
-            override fun onNext(value: ChatMessage) {
-                scope.launch(Dispatchers.Default) { _incoming.emit(value) }
-            }
-            override fun onError(t: Throwable) { /* 필요 시 재연결 로직 */ }
-            override fun onCompleted() {}
         }
-        requestObserver = stub.chatStream(responseObserver)
+
+        override fun thisUsesUnstableApi() {
+            // CallCredentials는 아직 stable API가 아님을 명시
+        }
     }
 
-    fun send(message: ChatMessage) {
-        requestObserver?.onNext(message)
+    /** 매 호출 시 최신 토큰으로 스텁 생성 */
+    fun newChatStub(): ChatServiceGrpc.ChatServiceStub {
+        val callCredentials = AuthCallCredentials {
+            tokenManager.getAccessToken()
+        }
+
+        return ChatServiceGrpc.newStub(channel)
+            .withCallCredentials(callCredentials)
+    }
+
+    /** 필요시 채널 종료 */
+    fun shutdown() {
+        try {
+            channel.shutdown()
+        } catch (_: Exception) { /* no-op */ }
     }
 }
