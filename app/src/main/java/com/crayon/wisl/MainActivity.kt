@@ -197,6 +197,18 @@ fun MainScreen(navController: NavHostController) {
                                     // 필요하면 스낵바/토스트로 안내
                                     // ok == true → 성공
                                 }
+                            },
+                            onExitChatRoom = { roomId ->
+                                chatRoomViewModel?.exitChatRoom(roomId) { ok ->
+                                    if (ok) {
+                                        navController.popBackStack()
+                                    }
+                                }
+                            },
+                            chatRoomContractStatus = chatRoomViewModel?.uiState?.value?.let { state ->
+                                if (state is com.crayon.wisl.viewmodel.ChatRoomUiState.Success) {
+                                    state.contractStatus
+                                } else null
                             }
                         )
                     }

@@ -1,6 +1,5 @@
 package com.crayon.wisl.ui.screens
 
-import androidx.compose.foundation.text.BasicTextField
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.BorderStroke
@@ -15,9 +14,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -29,6 +28,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -43,16 +43,17 @@ import com.crayon.wisl.ui.theme.White
 import com.crayon.wisl.viewmodel.ChatRoomUiState
 import com.crayon.wisl.viewmodel.ChatRoomViewModel
 import kotlinx.coroutines.launch
+import java.time.OffsetDateTime
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
-
-private val DUMMY_MODE = true
 
 @RequiresApi(Build.VERSION_CODES.O)
 @Composable
 fun ChatRoomScreen(
     roomId: Int,
-    viewModel: ChatRoomViewModel = hiltViewModel()
+    viewModel: ChatRoomViewModel = hiltViewModel(),
+    userId: Long? = null,          // ✅ 외부에서 주입 (Token/프로필), 없으면 0L
+    userName: String? = null       // ✅ 외부에서 주입, 없으면 ""
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val isLoadingMore by viewModel.isLoadingMore.collectAsState()
@@ -61,58 +62,35 @@ fun ChatRoomScreen(
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
 
-    // 키보드 상태 감지 (필요 시 레이아웃 대응)
-    val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    // 내 정보 안전 처리
+    val meId = userId ?: 0L
+    val meName = userName ?: ""
 
-    // 더미 메시지 상태
-    var dummyMessages by remember {
-        mutableStateOf(
-            listOf(
-                ChatMessageContent(
-                    id = "1",
-                    roomId = roomId,
-                    senderId = 999,
-                    senderName = "동그니 아빠",
-                    message = "안녕하세요 저는 동그니 아빠입니다.",
-                    timestamp = "2025-10-26T13:16:00Z",
-                    read = true
-                ),
-                ChatMessageContent(
-                    id = "2",
-                    roomId = roomId,
-                    senderId = 1,
-                    senderName = "나",
-                    message = "부은 손이예요. 제가 동그니 아빠인데..",
-                    timestamp = "2025-10-26T13:19:00Z",
-                    read = true
-                )
-            )
-        )
-    }
-
-    // 초기 메시지 로드
+    // ✅ 여기부터 "딱 여기"에 넣어
     LaunchedEffect(roomId) {
+        // REST 최초 로딩 먼저
         viewModel.loadMessages(roomId)
-        if (!DUMMY_MODE) {
-            viewModel.loadMessages(roomId)
-        }
+        // gRPC 연결 + Join (suspend connect 내부에서 헤더 붙음)
+        viewModel.connectGrpc(roomId, userId, userName)
+    }
+    DisposableEffect(Unit) {
+        // 화면을 완전히 떠날 때만 해제 (recomposition에 영향 안 받도록 Unit 사용)
+        onDispose { viewModel.disconnectGrpc() }
     }
 
     // 무한 스크롤 감지
-    LaunchedEffect(listState) {
+    LaunchedEffect(listState, uiState, isLoadingMore) {
         snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index }
             .collect { lastVisibleIndex ->
-                if (!DUMMY_MODE) {
-                    val currentState = uiState
-                    if (currentState is ChatRoomUiState.Success) {
-                        val totalItems = currentState.messages.size
-                        if (lastVisibleIndex != null &&
-                            lastVisibleIndex >= totalItems - 5 &&
-                            currentState.hasNext &&
-                            !isLoadingMore
-                        ) {
-                            viewModel.loadMoreMessages()
-                        }
+                val state = uiState
+                if (state is ChatRoomUiState.Success) {
+                    val total = state.messages.size
+                    if (lastVisibleIndex != null &&
+                        lastVisibleIndex >= total - 5 &&
+                        state.hasNext &&
+                        !isLoadingMore
+                    ) {
+                        viewModel.loadMoreMessages()
                     }
                 }
             }
@@ -124,122 +102,87 @@ fun ChatRoomScreen(
             .background(White)
             .imePadding()
     ) {
-        // 메시지 리스트
+        // 리스트
         Box(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
         ) {
-            if (DUMMY_MODE) {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    reverseLayout = true
-                ) {
-                    items(dummyMessages.reversed()) { message ->
-                        ChatMessageItem(
-                            message = message,
-                            isMine = message.senderId == 1
-                        )
-                    }
+            when (val state = uiState) {
+                is ChatRoomUiState.Loading -> {
+                    CircularProgressIndicator(
+                        modifier = Modifier.align(Alignment.Center)
+                    )
                 }
-            } else {
-                when (val state = uiState) {
-                    is ChatRoomUiState.Loading -> {
-                        CircularProgressIndicator(
-                            modifier = Modifier.align(Alignment.Center)
-                        )
-                    }
 
-                    is ChatRoomUiState.Success -> {
-                        LazyColumn(
-                            state = listState,
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                            reverseLayout = true
-                        ) {
-                            if (state.hasNext && isLoadingMore) {
-                                item {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(16.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        CircularProgressIndicator(
-                                            modifier = Modifier.size(24.dp)
-                                        )
-                                    }
+                is ChatRoomUiState.Success -> {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        reverseLayout = true
+                    ) {
+                        if (state.hasNext && isLoadingMore) {
+                            item {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(24.dp)
+                                    )
                                 }
                             }
+                        }
 
-                            items(state.messages.reversed()) { message ->
-                                ChatMessageItem(
-                                    message = message,
-                                    isMine = /* TODO: 서버 senderId 비교로 교체 */ false
-                                )
-                            }
+                        items(state.messages.reversed(), key = { it.id }) { message ->
+                            ChatMessageItem(
+                                message = message,
+                                isMine = message.senderId.toLong() == meId
+                            )
                         }
                     }
+                }
 
-                    is ChatRoomUiState.Error -> {
-                        Column(
-                            modifier = Modifier.align(Alignment.Center),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                text = state.message,
-                                color = Color.Gray
-                            )
-                            Button(onClick = { viewModel.refresh() }) {
-                                Text("다시 시도")
-                            }
+                is ChatRoomUiState.Error -> {
+                    Column(
+                        modifier = Modifier.align(Alignment.Center),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = state.message,
+                            color = Color.Gray
+                        )
+                        Button(onClick = { viewModel.refresh() }) {
+                            Text("다시 시도")
                         }
                     }
                 }
             }
         }
 
-        // ⬇️ 입력창 — 사진 UI 매칭
+        // 입력창
         ChatInputBar(
             value = inputText,
             onValueChange = { inputText = it },
             onSend = {
-                if (inputText.isBlank()) return@ChatInputBar
+                val text = inputText.trim()
+                if (text.isEmpty()) return@ChatInputBar
 
-                if (DUMMY_MODE) {
-                    val newMessage = ChatMessageContent(
-                        id = System.currentTimeMillis().toString(),
-                        roomId = roomId,
-                        senderId = 1,
-                        senderName = "나",
-                        message = inputText,
-                        timestamp = ZonedDateTime.now().toString(),
-                        read = true
-                    )
-                    dummyMessages = dummyMessages + newMessage
-                } else {
-                    val newMessage = ChatMessageContent(
-                        id = System.currentTimeMillis().toString(),
-                        roomId = roomId,
-                        senderId = 0,
-                        senderName = "나",
-                        message = inputText,
-                        timestamp = ZonedDateTime.now().toString(),
-                        read = true
-                    )
-                    viewModel.addMessage(newMessage)
-                }
+                viewModel.sendGrpcMessage(
+                    roomId = roomId,
+                    senderId = meId,
+                    senderName = meName,
+                    text = text,
+                    echoLocally = true // 서버 에코가 다시 오면 중복 제거 정책에 맞춰 조절
+                )
 
                 inputText = ""
-                // 최신 메시지로 스크롤
-                coroutineScope.launch {
-                    listState.animateScrollToItem(0)
-                }
+                coroutineScope.launch { listState.animateScrollToItem(0) }
             },
             modifier = Modifier.fillMaxWidth()
         )
@@ -259,7 +202,6 @@ fun ChatMessageItem(
         horizontalArrangement = if (isMine) Arrangement.End else Arrangement.Start
     ) {
         if (!isMine) {
-            // 프로필
             Box(
                 modifier = Modifier
                     .size(40.dp)
@@ -291,7 +233,6 @@ fun ChatMessageItem(
                 )
             }
 
-            // 말풍선 ↔ 시간 한 줄 정렬 (아랫선 맞춤)
             Row(
                 verticalAlignment = Alignment.Bottom,
                 horizontalArrangement = if (isMine) Arrangement.End else Arrangement.Start
@@ -307,8 +248,8 @@ fun ChatMessageItem(
 
                 Surface(
                     shape = RoundedCornerShape(
-                        topStart = if (isMine) 12.dp else 2.dp,   // 상대 메시지: 왼쪽 위만 뾰족
-                        topEnd = if (isMine) 2.dp else 12.dp,     // 내 메시지: 오른쪽 위만 뾰족
+                        topStart = if (isMine) 12.dp else 2.dp,
+                        topEnd = if (isMine) 2.dp else 12.dp,
                         bottomStart = 12.dp,
                         bottomEnd = 12.dp
                     ),
@@ -366,13 +307,12 @@ private fun ChatInputBar(
                 .background(Color(0xFFF5F5F5), RoundedCornerShape(24.dp))
                 .border(
                     1.dp,
-                    Color(0x14000000), // 아주 연한 외곽선
+                    Color(0x14000000),
                     RoundedCornerShape(24.dp)
                 )
                 .padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // 텍스트 입력
             BasicTextField(
                 value = value,
                 onValueChange = onValueChange,
@@ -387,12 +327,8 @@ private fun ChatInputBar(
                 ),
                 cursorBrush = SolidColor(Black),
                 maxLines = 4,
-                keyboardOptions = KeyboardOptions.Default.copy(
-                    imeAction = ImeAction.Send
-                ),
-                keyboardActions = KeyboardActions(
-                    onSend = { onSend() }
-                ),
+                keyboardOptions = KeyboardOptions.Default.copy(imeAction = ImeAction.Send),
+                keyboardActions = KeyboardActions(onSend = { onSend() }),
                 decorationBox = { inner ->
                     if (value.isEmpty()) {
                         Text(
@@ -405,15 +341,14 @@ private fun ChatInputBar(
                 }
             )
 
-
             IconButton(
-                onClick = { onSend() },
-                modifier = Modifier.size(36.dp) // 아이콘 크기만 지정
+                onClick = onSend,
+                modifier = Modifier.size(36.dp)
             ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_send),
                     contentDescription = "전송",
-                    tint = Main_Navy, // 아이콘 색상만 네이비
+                    tint = Main_Navy,
                     modifier = Modifier.size(24.dp)
                 )
             }
@@ -423,14 +358,19 @@ private fun ChatInputBar(
 
 @RequiresApi(Build.VERSION_CODES.O)
 private fun formatMessageTimes(isoDate: String): String {
+    // 서버 포맷 변동 대비: ZonedDateTime → 실패 시 OffsetDateTime
     return try {
-        val zonedDateTime = ZonedDateTime.parse(isoDate)
-        zonedDateTime.format(DateTimeFormatter.ofPattern("HH:mm"))
-    } catch (e: Exception) {
-        "00:00"
+        ZonedDateTime.parse(isoDate).format(DateTimeFormatter.ofPattern("HH:mm"))
+    } catch (_: Exception) {
+        try {
+            OffsetDateTime.parse(isoDate).format(DateTimeFormatter.ofPattern("HH:mm"))
+        } catch (_: Exception) {
+            "00:00"
+        }
     }
 }
 
+/* 선택: 계약 완료 다이얼로그는 그대로 사용 (하드코딩 없음) */
 @Composable
 fun ContractCompleteDialog(
     onDismiss: () -> Unit,
@@ -446,30 +386,19 @@ fun ContractCompleteDialog(
             border = BorderStroke(1.dp, Main_Navy)
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                // 제목 + 본문
                 Column(
                     modifier = Modifier.padding(20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text(
-                        text = "주의사항",
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = Main_Navy
-                    )
+                    Text("주의사항", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Main_Navy)
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        text = "계약 완료 시 해당 기획안은 “매칭 완료” 상태로 변경되며, 취소 불가능합니다.",
-                        fontSize = 14.sp,
-                        color = Gray_01,
-                        fontWeight = FontWeight.SemiBold,
-                        textAlign = TextAlign.Center
+                        "계약 완료 시 해당 기획안은 “매칭 완료” 상태로 변경되며, 취소 불가능합니다.",
+                        fontSize = 14.sp, color = Gray_01, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center
                     )
                 }
-
                 Divider(color = Main_Navy, thickness = 1.dp)
 
-                // 버튼 영역 (돌아가기 | 확인)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -477,49 +406,36 @@ fun ContractCompleteDialog(
                 ) {
                     val cancelSrc = remember { MutableInteractionSource() }
                     val cancelPressed by cancelSrc.collectIsPressedAsState()
-
                     Box(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
                             .background(if (cancelPressed) Main_Navy else White)
-                            .clickable(
-                                interactionSource = cancelSrc,
-                                indication = null
-                            ) { onDismiss() },
+                            .clickable(interactionSource = cancelSrc, indication = null) { onDismiss() },
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "돌아가기",
+                            "돌아가기",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (cancelPressed) White else Main_Navy
                         )
                     }
 
-                    Divider(
-                        color = Main_Navy,
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .width(1.dp)
-                    )
+                    Divider(color = Main_Navy, modifier = Modifier.fillMaxHeight().width(1.dp))
 
                     val okSrc = remember { MutableInteractionSource() }
                     val okPressed by okSrc.collectIsPressedAsState()
-
                     Box(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
                             .background(if (okPressed) Main_Navy else White)
-                            .clickable(
-                                interactionSource = okSrc,
-                                indication = null
-                            ) { onConfirm() },
+                            .clickable(interactionSource = okSrc, indication = null) { onConfirm() },
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "확인",
+                            "확인",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (okPressed) White else Main_Navy
@@ -530,4 +446,3 @@ fun ContractCompleteDialog(
         }
     }
 }
-

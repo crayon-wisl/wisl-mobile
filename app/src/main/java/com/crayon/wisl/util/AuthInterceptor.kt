@@ -39,16 +39,14 @@ class AuthInterceptor @Inject constructor(
             return chain.proceed(originalRequest)
         }
 
-        // AccessToken 가져오기
+        // 토큰 추가
         val accessToken = runBlocking { tokenManager.getAccessToken() }
-
         return if (!accessToken.isNullOrEmpty()) {
-            val authenticatedRequest = originalRequest.newBuilder()
+            val authenticated = originalRequest.newBuilder()
                 .header(HEADER_AUTHORIZATION, "$TOKEN_TYPE $accessToken")
                 .build()
-
             Log.d(TAG, "🔑 토큰 추가됨: $path")
-            chain.proceed(authenticatedRequest)
+            chain.proceed(authenticated)
         } else {
             Log.w(TAG, "⚠️ 토큰 없음: $path")
             chain.proceed(originalRequest)

@@ -313,7 +313,21 @@ fun AppNavHost(
         composable<FundingCheckout> { FundingCheckoutScreen(navController) }
 
         composable<Chat> {
-            ChatScreen()
+            ChatScreen(
+                onOpenChat = { room ->
+                    // ✅ roomId와 roomTitle을 담아 ChatRoomScreen으로 이동
+                    navController.navigate(
+                        ChatRoom(
+                            roomId = room.roomId,
+                            roomTitle = "사용자 ${room.otherUserId}"
+                        )
+                    )
+                },
+                onEmptyCtaClick = {
+                    // 제안서 화면 등으로 이동
+                    navController.navigate(ProposalRegister)
+                }
+            )
         }
 
         composable<Profile> {
@@ -439,11 +453,14 @@ fun AppNavHost(
             val ideaId = args.ideaId
 
             val viewModel: IdeaDetailViewModel = hiltViewModel()
+
             val ideaDetail by viewModel.ideaDetail.collectAsStateWithLifecycle()
             val comments by viewModel.comments.collectAsStateWithLifecycle()
             val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
-            val isDeleted by viewModel.isDeleted.collectAsStateWithLifecycle()  // ✅ 추가
-            val toastMessage by viewModel.toastMessage.collectAsStateWithLifecycle()  // ✅ 추가
+            val isDeleted by viewModel.isDeleted.collectAsStateWithLifecycle()
+            val toastMessage by viewModel.toastMessage.collectAsStateWithLifecycle()
+            val likeInFlight by viewModel.likeInFlight.collectAsStateWithLifecycle()
+            val sendInFlight by viewModel.commentInFlight.collectAsStateWithLifecycle()
 
             LaunchedEffect(ideaId) {
                 Log.d("AppNavHost", "📍 아이디어 상세 화면 진입 (ideaId=$ideaId)")
@@ -454,28 +471,25 @@ fun AppNavHost(
             LaunchedEffect(isDeleted) {
                 if (isDeleted) {
                     Log.d("AppNavHost", "✅ 아이디어 삭제 성공 - 홈으로 이동")
-
-                    // 홈 화면 갱신 플래그 설정
                     navController.previousBackStackEntry
                         ?.savedStateHandle
                         ?.set("shouldRefresh", true)
-
                     navController.popBackStack()
                 }
             }
 
-            // ✅ 에러 토스트 메시지 표시
-            toastMessage?.let { message ->
-                LaunchedEffect(message) {
-                    Log.e("AppNavHost", "❌ 삭제 실패: $message")
-                    // TODO: 실제 Toast 표시
-                    android.widget.Toast.makeText(
-                        navController.context,
-                        message,
-                        android.widget.Toast.LENGTH_SHORT
-                    ).show()
-                }
-            }
+//            // ✅ 토스트 메시지 표시
+//            toastMessage?.let { message ->
+//                LaunchedEffect(message) {
+//                    android.widget.Toast.makeText(
+//                        navController.context,
+//                        message,
+//                        android.widget.Toast.LENGTH_SHORT
+//                    ).show()
+//                    // 필요하면 VM에 message 클리어 함수 두고 호출
+//                    // viewModel.clearToast()
+//                }
+//            }
 
             if (isLoading) {
                 Box(
@@ -489,17 +503,32 @@ fun AppNavHost(
                     IdeaDetailScreen(
                         ideaDetail = detail,
                         comments = comments,
-                        onNavigateToIdeaEdit = {
-                            navController.navigate(IdeaEdit)
+                        onNavigateToIdeaEdit = { navController.navigate(IdeaEdit) },
+                        onDeleteIdea = { id ->
+                            Log.d("AppNavHost", "🗑️ 아이디어 삭제 요청 (ideaId=$id)")
+                            viewModel.deleteIdea(id)
                         },
-                        onDeleteIdea = { ideaId ->  // ✅ 삭제 콜백 추가
-                            Log.d("AppNavHost", "🗑️ 아이디어 삭제 요청 (ideaId=$ideaId)")
-                            viewModel.deleteIdea(ideaId)
+                        onToggleLike = { viewModel.toggleLike() },
+                        likeInFlight = likeInFlight,
+                        onSendComment = { content -> viewModel.postComment(detail.ideaId, content) },
+                        sendInFlight = sendInFlight,
+                        onUpdateComment = { commentId, content ->
+                            Log.d("AppNavHost", "✏️ 댓글 수정 요청 (commentId=$commentId)")
+                            viewModel.updateComment(detail.ideaId, commentId, content)
+                        },
+                        onDeleteComment = { commentId ->
+                            Log.d("AppNavHost", "🗑️ 댓글 삭제 요청 (commentId=$commentId)")
+                            viewModel.deleteComment(detail.ideaId, commentId)
+                        },
+                        onToggleCommentLike = { commentId ->
+                            Log.d("AppNavHost", "❤️ 댓글 좋아요 토글 요청 (commentId=$commentId)")
+                            viewModel.toggleCommentLike(detail.ideaId, commentId)
                         }
                     )
                 }
             }
         }
+
 
         composable<IdeaEdit> { backStackEntry ->
             val parentEntry = remember(backStackEntry) {

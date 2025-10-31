@@ -25,21 +25,36 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.rememberAsyncImagePainter
 import com.crayon.wisl.ui.theme.Dark_Navy_01
 import com.crayon.wisl.ui.theme.Light_Gray_03
 import com.crayon.wisl.ui.theme.Main_Navy
 import com.crayon.wisl.ui.theme.White
+import com.crayon.wisl.viewmodel.ProfileViewModel
+import com.crayon.wisl.viewmodel.UserInfoState
 
 @Composable
 fun ProfileEditScreen(
-    onNavigateToBackScreen: () -> Unit
+    onNavigateToBackScreen: () -> Unit,
+    viewModel: ProfileViewModel = androidx.hilt.navigation.compose.hiltViewModel()
 ) {
-    var name by remember { mutableStateOf("송송진") }
-    var email by remember { mutableStateOf("thdwls@naver.com") }
-    var introduction by remember { mutableStateOf("저는 샤이진우입니다.") }
-    var selectedGender by remember { mutableStateOf("남") }
-    var selectedAge by remember { mutableStateOf("20대") }
+    // ✅ ViewModel에서 사용자 정보 가져오기
+    val userInfoState by viewModel.userInfoState.collectAsStateWithLifecycle()
+
+    // ✅ 화면 진입 시 사용자 정보 로드
+    LaunchedEffect(Unit) {
+        viewModel.loadUserInfo()
+    }
+
+    // ✅ API 데이터로 초기화 (로딩 완료 후)
+    val userInfo = (userInfoState as? UserInfoState.Success)?.userInfo
+
+    var name by remember(userInfo) { mutableStateOf(userInfo?.nickname ?: "") }
+    var email by remember(userInfo) { mutableStateOf(userInfo?.email ?: "") }
+    var introduction by remember { mutableStateOf("저는 샤이진우입니다.") }  // TODO: API에 소개글 필드 추가 필요
+    var selectedGender by remember(userInfo) { mutableStateOf(userInfo?.gender ?: "남") }
+    var selectedAge by remember(userInfo) { mutableStateOf(userInfo?.age ?: "20대") }
 
     // ✅ 갤러리에서 선택한 이미지 URI 저장
     var profileImageUri by remember { mutableStateOf<Uri?>(null) }
@@ -49,6 +64,41 @@ fun ProfileEditScreen(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
         profileImageUri = uri
+    }
+
+    // ✅ 로딩 중일 때 표시
+    if (userInfoState is UserInfoState.Loading) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
+            CircularProgressIndicator(color = Main_Navy)
+        }
+        return
+    }
+
+    // ✅ 에러 발생 시 표시
+    if (userInfoState is UserInfoState.Error) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = (userInfoState as UserInfoState.Error).message,
+                    color = com.crayon.wisl.ui.theme.Red,
+                    fontSize = 16.sp
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                Button(
+                    onClick = { viewModel.loadUserInfo() },
+                    colors = ButtonDefaults.buttonColors(containerColor = Main_Navy)
+                ) {
+                    Text("다시 시도", color = White)
+                }
+            }
+        }
+        return
     }
 
     Column(
@@ -80,6 +130,13 @@ fun ProfileEditScreen(
                     // ✅ 갤러리에서 선택한 이미지 표시
                     Image(
                         painter = rememberAsyncImagePainter(profileImageUri),
+                        contentDescription = "프로필 이미지",
+                        modifier = Modifier.size(100.dp)
+                    )
+                } else if (userInfo?.profileImage != null) {
+                    // ✅ API에서 가져온 프로필 이미지 표시
+                    Image(
+                        painter = rememberAsyncImagePainter(userInfo.profileImage),
                         contentDescription = "프로필 이미지",
                         modifier = Modifier.size(100.dp)
                     )

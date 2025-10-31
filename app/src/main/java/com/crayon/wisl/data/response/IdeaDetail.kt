@@ -28,5 +28,6 @@ data class Comment(
     val isMine: Boolean,
     val likeCount: Int = 0,  // ✅ 추가
     val isLiked: Boolean = false,  // ✅ 추가
+    val isDeleted: Boolean = false,
     val replies: List<Comment> = emptyList()
 )

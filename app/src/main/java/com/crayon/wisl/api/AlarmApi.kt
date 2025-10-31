@@ -9,19 +9,46 @@ import retrofit2.http.Path
 
 interface AlarmApi {
 
-    @GET("/notifications")
-    suspend fun getAlarms(): Response<AlarmListResponse>
+    /**
+     * 알림 목록 조회
+     * GET /notifications/notifications
+     *
+     * Response: 배열 직접 반환
+     * [
+     *   {
+     *     "notificationId": 1,
+     *     "title": "알림 제목",
+     *     "body": "알림 내용",
+     *     "isRead": false,
+     *     "createdAt": "2025-10-31T06:12:07.385Z"
+     *   }
+     * ]
+     */
+    @GET("/notifications/notifications")
+    suspend fun getAlarms(): Response<List<AlarmListResponse>>
 
-    @PATCH("/notifications/{notificationId}")
+    /**
+     * 알림 읽음 처리
+     * PATCH /notifications/notifications/{notificationId}
+     */
+    @PATCH("/notifications/notifications/{notificationId}")
     suspend fun markAlarmAsRead(
         @Path("notificationId") notificationId: Int
     ): Response<Unit>
 
-    @DELETE("/notifications/{notificationId}")
+    /**
+     * 알림 삭제
+     * DELETE /notifications/notifications/{notificationId}
+     */
+    @DELETE("/notifications/notifications/{notificationId}")
     suspend fun deleteAlarm(
         @Path("notificationId") notificationId: Int
     ): Response<Unit>
 
-    @DELETE("/notifications/all")
+    /**
+     * 전체 알림 삭제
+     * DELETE /notifications/notifications/all
+     */
+    @DELETE("/notifications/notifications/all")
     suspend fun deleteAllAlarms(): Response<Unit>
 }

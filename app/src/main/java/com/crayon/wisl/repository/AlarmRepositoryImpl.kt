@@ -10,14 +10,15 @@ class AlarmRepositoryImpl @Inject constructor(
     private val alarmApi: AlarmApi
 ) : AlarmRepository {
 
-    override suspend fun getAlarms(): Response<AlarmListResponse> {
+    override suspend fun getAlarms(): Response<List<AlarmListResponse>> {
         Log.d("AlarmRepository", "getAlarms 요청 시작")
 
         return try {
             val response = alarmApi.getAlarms()
 
             if (response.isSuccessful) {
-                Log.d("AlarmRepository", "getAlarms 성공 - code: ${response.code()}, count: ${response.body()?.alarms?.size}")
+                val alarms = response.body() ?: emptyList()
+                Log.d("AlarmRepository", "getAlarms 성공 - code: ${response.code()}, 알림 ${alarms.size}개")
             } else {
                 Log.e("AlarmRepository", "getAlarms 실패 - code: ${response.code()}, message: ${response.message()}")
             }

@@ -1,9 +1,11 @@
 package com.crayon.wisl.di
 
+import com.crayon.wisl.grpc.GrpcChatClient
 import com.crayon.wisl.repository.AlarmRepository
 import com.crayon.wisl.repository.AlarmRepositoryImpl
 import com.crayon.wisl.repository.AuthRepository
 import com.crayon.wisl.repository.AuthRepositoryImpl
+import com.crayon.wisl.repository.ChatGrpcRepository
 import com.crayon.wisl.repository.ChatRepository
 import com.crayon.wisl.repository.ChatRepositoryImpl
 import com.crayon.wisl.repository.FundingRepository
@@ -24,6 +26,7 @@ import com.crayon.wisl.repository.UserRepository
 import com.crayon.wisl.repository.UserRepositoryImpl
 import dagger.Binds
 import dagger.Module
+import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
@@ -96,4 +99,5 @@ abstract class RepositoryModule {
     abstract fun bindPointRepository(
         pointRepositoryImpl: PointRepositoryImpl
     ): PointRepository
+
 }

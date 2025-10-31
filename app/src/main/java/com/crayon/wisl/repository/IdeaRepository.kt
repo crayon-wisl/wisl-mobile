@@ -1,12 +1,13 @@
 // IdeaRepository.kt
 package com.crayon.wisl.repository
 
+import IdeaDetailCommentResponse
 import com.crayon.wisl.data.request.IdeaRegisterRequest
-import com.crayon.wisl.data.response.IdeaDetailCommentResponse
 import com.crayon.wisl.data.response.IdeaDetailResponse
 import com.crayon.wisl.data.response.IdeaRegisterResponse
 import com.crayon.wisl.data.response.IdeaResponse
 import com.crayon.wisl.data.response.LikedIdeasResponse
+import com.crayon.wisl.data.response.LikeToggleResponse
 import okhttp3.MultipartBody
 
 interface IdeaRepository {
@@ -45,4 +46,14 @@ interface IdeaRepository {
     ): Result<Unit>
 
     suspend fun deleteIdea(ideaId: Int): Result<Unit>
+
+    suspend fun toggleLike(ideaId: Int): Result<LikeToggleResponse>
+
+    suspend fun createComment(ideaId: Int, content: String): Result<Unit>
+
+    suspend fun updateComment(ideaId: Int, commentId: Int, content: String): Result<Unit>
+
+    suspend fun deleteComment(ideaId: Int, commentId: Int): Result<Unit>
+
+    suspend fun toggleCommentLike(ideaId: Int, commentId: Int): Result<Unit>
 }
