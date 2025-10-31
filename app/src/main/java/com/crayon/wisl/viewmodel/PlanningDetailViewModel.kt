@@ -12,7 +12,9 @@ import com.crayon.wisl.data.response.PlanningDetailResponse
 import com.crayon.wisl.data.response.ProposalRegisterResponse
 import com.crayon.wisl.repository.PlanningRepository
 import com.crayon.wisl.repository.ProposalRepository
+import com.crayon.wisl.util.TokenManager
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -37,11 +39,22 @@ data class ProposalDetailState(
 @HiltViewModel
 class PlanningDetailViewModel @Inject constructor(
     private val repo: PlanningRepository,
-    private val proposalRepo: ProposalRepository
+    private val proposalRepo: ProposalRepository,
+    private val tokenManager: TokenManager
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(ProposalDetailState())
     val state: StateFlow<ProposalDetailState> = _state
+
+    private val _currentUserId = MutableStateFlow<String?>(null)
+    val currentUserId: StateFlow<String?> = _currentUserId
+
+    init {
+        // DataStore 등 I/O면 IO 디스패처 추천
+        viewModelScope.launch(Dispatchers.IO) {
+            _currentUserId.value = tokenManager.getUserId()
+        }
+    }
 
     // UI 토스트 이벤트 (수집해서 Toast/Snackbar로 보여주기)
     private val _toast = MutableSharedFlow<String>()
@@ -236,5 +249,11 @@ class PlanningDetailViewModel @Inject constructor(
     // ---- 토스트 유틸 ----
     private fun toast(msg: String) {
         viewModelScope.launch { _toast.emit(msg) }
+    }
+
+    fun refreshUserId() {
+        viewModelScope.launch(Dispatchers.IO) {
+            _currentUserId.value = tokenManager.getUserId()
+        }
     }
 }

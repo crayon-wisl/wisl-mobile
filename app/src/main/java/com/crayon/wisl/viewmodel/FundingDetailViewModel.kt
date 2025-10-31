@@ -1,15 +1,17 @@
 package com.crayon.wisl.viewmodel
 
+import android.os.Build
+import androidx.annotation.RequiresApi
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.crayon.wisl.data.request.CommentRegisterRequest
 import com.crayon.wisl.data.response.CommentRegisterResponse
-import com.crayon.wisl.data.response.CommentUpdateResponse
 import com.crayon.wisl.data.response.FundingDetailResponse
 import com.crayon.wisl.data.response.FundingNoticeResponse
-import com.crayon.wisl.data.response.FundingSupportResponse
 import com.crayon.wisl.repository.FundingRepository
+import com.crayon.wisl.util.TokenManager
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -31,7 +33,8 @@ data class FundingDetailState(
 
 @HiltViewModel
 class FundingDetailViewModel @Inject constructor(
-    private val repo: FundingRepository
+    private val repo: FundingRepository,
+    private val tokenManager: TokenManager
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(FundingDetailState())
@@ -39,6 +42,16 @@ class FundingDetailViewModel @Inject constructor(
 
     private val _toast = MutableSharedFlow<String>()
     val toastFlow = _toast.asSharedFlow()
+
+    private val _currentUserId = MutableStateFlow<String?>(null)
+    val currentUserId: StateFlow<String?> = _currentUserId
+
+    init {
+        // DataStore 등 I/O면 IO 디스패처 추천
+        viewModelScope.launch(Dispatchers.IO) {
+            _currentUserId.value = tokenManager.getUserId()
+        }
+    }
 
     fun loadDetail(id: Long) {
         viewModelScope.launch {
@@ -72,6 +85,7 @@ class FundingDetailViewModel @Inject constructor(
             .onFailure { e -> toast("댓글 목록 실패: ${e.message}") }
     }
 
+    @RequiresApi(Build.VERSION_CODES.O)
     fun postComment(
         fundingId: Long,
         text: String,

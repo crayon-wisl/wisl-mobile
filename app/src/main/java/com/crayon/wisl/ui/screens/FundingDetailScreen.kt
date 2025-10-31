@@ -1,5 +1,8 @@
 package com.crayon.wisl.ui.screens
 
+import android.content.Intent
+import android.os.Build
+import androidx.annotation.RequiresApi
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.BorderStroke
@@ -50,6 +53,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
@@ -66,69 +70,109 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.crayon.wisl.R
+import com.crayon.wisl.data.response.Category
+import com.crayon.wisl.data.response.CommentRegisterResponse
+import com.crayon.wisl.data.response.FundingDetailResponse
+import com.crayon.wisl.data.response.FundingNoticeResponse
+import com.crayon.wisl.data.response.FundingState
 import com.crayon.wisl.navigation.FundingCheckout
 import com.crayon.wisl.ui.theme.*
+import com.crayon.wisl.viewmodel.FundingDetailViewModel
 
 /* ──────────────────────────────────────────────────────────────── */
 /*  데이터 모델                                                      */
 /* ──────────────────────────────────────────────────────────────── */
 
-data class FundingDetail(
-    val id: String,
-    val imageRes: Int,
-    val category: String,         // 예: "굿즈"
+data class FundingDetailUi(
+    // 기본
+    val id: Long,
     val title: String,
-    val summary: String,
-    val author: String,
-    val raised: Int,              // 모인금액(원)
-    val percent: Int,             // 달성률(%)
-    val supporters: Int,          // 후원자 수
-    val goal: Int,                // 목표금액(원)
-    val period: String,           // "2025.08.29 ~"
-    val billing: String,          // "목표금액 달성 시 2025.10.29 결제 진행"
-    val shippingStart: String     // "2025.11.05"
-)
+    val content: String,
 
-fun sampleFundingDetail() = FundingDetail(
-    id = "fd-1",
-    imageRes = R.drawable.ic_temp_image3,
-    category = "굿즈",
-    title = "둥근 둥근 티셔츠 판매 첫 프로젝트",
-    summary = "둥근이의 둥글고, 큰 성장을 목표로 티셔츠를 판매합니다.\n많은 관심 부탁드립니다!! 이번이 첫번째 프로젝트",
-    author = "둥그니 아내",
-    raised = 25_746_400,
-    percent = 65,
-    supporters = 416,
-    goal = 1_000_000,
-    period = "2025.08.29 ~",
-    billing = "목표금액 달성 시 2025.10.29 결제 진행",
-    shippingStart = "2025.11.05"
-)
+    // 파일/이미지
+    val fundingFile: String?,
+    val thumbnailImage: String?,
 
+    // 분류/상태/시간
+    val categoryDisplayName: String,  // 예: "디지털·IT"
+    val categoryRaw: Category,        // 원본 enum도 함께 보존
+    val status: FundingState,
+    val createdAtDisplay: String,     // yyyy.MM.dd
+    val createdAtRaw: String,
+
+    // 금액/진행률/기간
+    val targetAmount: Long,
+    val curAmount: Long,
+    val targetPercent: Int,           // 0~100 가정(서버가 보장)
+    val fundingStartDateDisplay: String,
+    val fundingEndDateDisplay: String,
+    val paymentDateDisplay: String,
+    val deliveryDateDisplay: String,
+
+    // 작성자(주최) 정보
+    val ownerId: Long,
+    val ownerName: String,
+    val ownerDescription: String?,
+    val ownerImage: String?,
+
+    // 좋아요
+    val likeCount: Int,
+    val userLiked: Boolean
+)
 /* ──────────────────────────────────────────────────────────────── */
 /*  상세 화면                                                         */
 /* ──────────────────────────────────────────────────────────────── */
 
+@RequiresApi(Build.VERSION_CODES.O)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FundingDetailScreen(
-    detail: FundingDetail,
+    fundingId: Long,
+    navController: NavController,
     onBack: () -> Unit = {},
-    onSupportClick: (List<RewardSelection>) -> Unit = {},
-    navController: NavController
+    onSupportClick: (List<RewardSelection>) -> Unit = {}
 ) {
+
+    val vm: FundingDetailViewModel = hiltViewModel()
+    val state by vm.state.collectAsState()
+
+    LaunchedEffect(fundingId) {
+        vm.loadDetail(fundingId)
+        vm.refreshComments(fundingId)
+        vm.refreshNotices(fundingId)
+    }
+
+    val ui = remember(state.item) { state.item?.toUi() }
     var tabIndex by remember { mutableStateOf(0) }
     var showSheet by remember { mutableStateOf(false) }
 
-    // 문의 입력창(오버레이) 상태
     var composerOpen by remember { mutableStateOf(false) }
     var composerText by remember { mutableStateOf("") }
     var composerSecret by remember { mutableStateOf(false) }
     var composerPw by remember { mutableStateOf<String?>(null) }
     var showComposerPwDialog by remember { mutableStateOf(false) }
+    var replyToCommentId by remember { mutableStateOf<Long?>(null) }   // 대댓글 대상
+    var editTargetId by remember { mutableStateOf<Long?>(null) }       // ✨ 수정 대상 ID
     val keyboardOpen = rememberKeyboardOpenState()
+    val unlockedSecretIds = remember { mutableStateSetOf<Long>() }
+
+    LaunchedEffect(composerOpen) {
+        if (!composerOpen) {
+            composerText = ""
+            composerSecret = false
+            composerPw = null
+            replyToCommentId = null
+            editTargetId = null   // ✨ 수정 상태 초기화
+            showComposerPwDialog = false
+        }
+    }
+    LaunchedEffect(tabIndex) { composerOpen = false }
+
 
     var selectedMap by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
 
@@ -139,25 +183,18 @@ fun FundingDetailScreen(
         )
     }
 
-    LaunchedEffect(composerOpen) {
-        if (!composerOpen) {
-            composerText = ""
-            composerSecret = false
-            composerPw = null
-            showComposerPwDialog = false
-        }
-    }
-    LaunchedEffect(tabIndex) { composerOpen = false }
-
     Scaffold(
         containerColor = White,
         bottomBar = {
             DetailBottomBar(
                 buttonText = "후원하기",
-                onButtonClick = { showSheet = true }
+                onButtonClick = { showSheet = true },
+                likeCount = state.likeCount,
+                liked = state.liked,
+                onLikeClick = { state.item?.id?.let(vm::toggleLike) }
             )
         },
-        // ✅ FAB은 스크롤 바깥(고정)
+        //  FAB은 스크롤 바깥(고정)
         floatingActionButton = {
             if (tabIndex == 1 && !composerOpen) {
                 androidx.compose.material3.FloatingActionButton(
@@ -189,10 +226,21 @@ fun FundingDetailScreen(
                 contentPadding = PaddingValues(bottom = 16.dp)
             ) {
                 // 헤더
-                item { FundingHeader(detail = detail) }
+                item {
+                    if (ui != null) {
+                        FundingHeader(detail = ui)
+                    }
+                }
 
                 // 작성자 카드
-                item { Spacer(Modifier.height(12.dp)); AuthorCard() }
+                item { Spacer(Modifier.height(12.dp)); if (ui != null) {
+                    ui.ownerDescription?.let { ui.ownerImage?.let { it1 ->
+                        AuthorCard(false, ui.ownerName, it,
+                            it1
+                        )
+                    } }
+                }
+                }
 
                 // 탭 & 인디케이터
                 item {
@@ -209,40 +257,106 @@ fun FundingDetailScreen(
                             0 -> {
                                 Column(Modifier.fillMaxWidth()) {
                                     Spacer(Modifier.height(8.dp))
-                                    val pdfs: List<PdfSource> = listOf()
-                                    PdfListViewer(sources = pdfs)
-                                }
-                            }
-                            // 1) 문의 — ❗여기서는 리스트만! (입력창/스크림 없음)
-                            1 -> {
-                                Column(Modifier.fillMaxWidth()) {
-                                    val demo = listOf(
-                                        Inquiry("1","송진우", R.drawable.ic_temp_image2, "이게 팔려요????", "1일 전", "2025.10.18", false, null),
-                                        Inquiry("2","송진우", R.drawable.ic_temp_image2, "비밀글입니다.", "1일 전", "2025.10.18", true, "1234")
-                                    )
-                                    demo.forEachIndexed { idx, inquiry ->
-                                        val canRead = !inquiry.isSecret || (inquiry.password4 != null && inquiry.password4 == composerPw)
-                                        Spacer(Modifier.height(10.dp))
-                                        InquiryItem(
-                                            item = inquiry,
-                                            canRead = canRead,
-                                            onSecretClick = { if (inquiry.isSecret) showComposerPwDialog = true },
-                                            onMenuClick = {},
-                                            onReplyClick = { composerOpen = true } // 입력창은 바깥에서 뜸
-                                        )
-                                        Spacer(Modifier.height(8.dp))
-                                        HorizontalDivider(
-                                            color = Color(0xFFF4F4F4),
-                                            modifier = Modifier.height(1.dp).fillMaxWidth()
-                                        )
-                                        if (idx == demo.lastIndex) Spacer(Modifier.height(4.dp))
+                                    val pdfs: List<PdfSource> = state.item?.fundingFile?.let { fileUrl ->
+                                        val fullUrl = if (fileUrl.startsWith("http://") || fileUrl.startsWith("https://")) {
+                                            fileUrl
+                                        } else {
+                                            "http://prod-gateway-85395-112047478-b7d341225bc4.kr.lb.naverncp.com/$fileUrl"
+                                        }
+                                        listOf(PdfSource.Remote(fullUrl))
+                                    } ?: run {
+                                        emptyList()
+                                    }
+
+                                    if (pdfs.isEmpty()) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(32.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text("PDF 파일이 없습니다", color = Gray_01, fontSize = 14.sp)
+                                        }
+                                    } else {
+                                        PdfListViewer(sources = pdfs)
                                     }
                                 }
                             }
+                            // 1) 문의 — ❗여기서는 리스트만! (입력창/스크림 없음)
+                            // Crossfade 내부 when (currentTab)
+// 1 -> 문의 탭
+                            1 -> {
+                                // 리스트만 그림: Proposal의 InquirySection 패턴 차용
+                                Column(Modifier.fillMaxWidth()) {
+                                    val myUserId by vm.currentUserId.collectAsState()
+                                    val plannerOwnerId = state.item?.fundingOwner?.id  // 펀딩 주최자 ID
+
+                                    val flatInquiries = remember(state.comments, myUserId, plannerOwnerId) {
+                                        state.comments.mapNotNull { c ->
+                                            val cid = c.commentId ?: return@mapNotNull null
+                                            Inquiry(
+                                                id = cid.toString(),
+                                                idLong = cid,
+                                                parentId = c.parentId,
+                                                author = c.userName ?: "익명",
+                                                avatarRes = R.drawable.ic_temp_image2,
+                                                content = c.comment.orEmpty(),
+                                                timeAgo = c.createdAt ?: "",
+                                                dateBadge = (c.createdAt ?: "").take(10),
+                                                isSecret = (c.hasPassword == true),   // ✅ secret 대신 hasPassword
+                                                password4 = null,
+                                                isMine = (myUserId != null && myUserId == c.userId?.toString()),
+                                                isPostOwner = (plannerOwnerId?.toString() == myUserId),
+                                                depth = 0
+                                            )
+                                        }
+                                    }
+
+                                    val inquiries = remember(flatInquiries) { threadify(flatInquiries) }
+                                    InquirySection(
+                                        list = inquiries,
+                                        drawOverlayInside = false,
+                                        onRequestOpenComposer = { composerOpen = true },
+                                        onRequestCloseComposer = { composerOpen = false },
+
+                                        onReplyClick = { q ->
+                                            replyToCommentId = q.idLong
+                                            composerOpen = true
+                                            editTargetId = null
+                                        },
+
+                                        onCheckPassword = { commentIdStr, password, onSuccess ->
+                                            val cid = commentIdStr.toLongOrNull() ?: return@InquirySection
+                                            vm.checkCommentPassword(cid, password) {
+                                                unlockedSecretIds += cid
+                                                onSuccess() // InquiryItem이 내용 펼치도록
+                                            }
+                                        },
+
+                                        onEditComment = { commentIdStr ->
+                                            val tgt = state.comments.firstOrNull { it.commentId?.toString() == commentIdStr }
+                                            composerText   = tgt?.comment.orEmpty()        // ✅ String
+                                            composerSecret = tgt?.hasPassword == true
+                                            composerPw     = null
+                                            editTargetId   = tgt?.commentId
+                                            replyToCommentId = null
+                                            composerOpen   = true
+                                        },
+
+                                        onDeleteComment = { commentIdStr ->
+                                            commentIdStr.toLongOrNull()?.let { vm.deleteComment(it) }  // VM이 내부에서 갱신
+                                        }
+                                    )
+                                }
+                            }
+
                             // 2) 업데이트
                             2 -> {
                                 Column(Modifier.fillMaxWidth()) {
-                                    sampleUpdates.forEach { up -> UpdateItem(up) }
+                                    val authorName = state.item?.fundingOwner?.name ?: "운영팀"
+                                    state.notices.forEach { notice ->
+                                        UpdateItem(notice.toUpdatePost(authorName))
+                                    }
                                     Spacer(Modifier.height(84.dp))
                                 }
                             }
@@ -253,50 +367,59 @@ fun FundingDetailScreen(
 
             // ───────────── 오버레이 영역: 스크롤 바깥, 고정 ─────────────
             if (tabIndex == 1 && composerOpen) {
-                // 스크림
-                Box(
-                    Modifier
-                        .matchParentSize()
-                        .clickable(
-                            indication = null,
-                            interactionSource = remember { MutableInteractionSource() }
-                        ) { composerOpen = false }
-                )
+                    InquiryComposerBar(
+                        // …기존 UI props 그대로…
+                        text = composerText,
+                        onTextChange = { composerText = it },
+                        secret = composerSecret,
+                        onLockClick = {
+                            if (composerSecret) { composerSecret = false; composerPw = null }
+                            else { showComposerPwDialog = true }
+                        },
+                        onSend = {
+                            val text = composerText.trim()
+                            if (text.isEmpty()) return@InquiryComposerBar
 
-                // 입력창(Composer)
-                InquiryComposerBar(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
-                        .windowInsetsPadding(WindowInsets.ime.only(WindowInsetsSides.Bottom)),
-                    text = composerText,
-                    onTextChange = { composerText = it },
-                    secret = composerSecret,
-                    onLockClick = {
-                        if (composerSecret) { composerSecret = false; composerPw = null }
-                        else { showComposerPwDialog = true }
-                    },
-                    onSend = {
-                        composerText = ""
-                        composerSecret = false
-                        composerPw = null
-                        composerOpen = false
-                    }
-                )
-            }
+                            if (editTargetId != null) {
+                                // ✨ 수정: VM에 newText만 보냄 (onSuccess 없음)
+                                vm.updateComment(
+                                    commentId = editTargetId!!,
+                                    newText = text
+                                )
+                            } else {
+                                // ✨ 등록: VM이 내부에서 refreshComments 호출
+                                vm.postComment(
+                                    fundingId = fundingId,
+                                    text = text,
+                                    password4 = if (composerSecret) composerPw else null,
+                                    parentId = replyToCommentId
+                                )
+                            }
 
-            // 비번 다이얼로그 (전역)
-            if (showComposerPwDialog) {
-                SetPasswordDialog(
-                    onDismiss = { showComposerPwDialog = false },
-                    onConfirm = { typed ->
-                        composerPw = typed
-                        composerSecret = true
-                        showComposerPwDialog = false
-                    }
-                )
+                            // 입력창/상태 초기화
+                            composerText = ""
+                            composerSecret = false
+                            composerPw = null
+                            replyToCommentId = null
+                            editTargetId = null
+                            composerOpen = false
+                        }
+                    )
+                }
+
+// 비번 입력 다이얼로그
+                if (showComposerPwDialog) {
+                    SetPasswordDialog(
+                        onDismiss = { showComposerPwDialog = false },
+                        onConfirm = { typed ->
+                            composerPw = typed
+                            composerSecret = true
+                            showComposerPwDialog = false
+                        }
+                    )
+                }
+
             }
-        }
     }
 
     // 하단 선택 시트(복수 선택 유지)
@@ -336,57 +459,82 @@ fun FundingDetailScreen(
 /* ──────────────────────────────────────────────────────────────── */
 
 @Composable
-private fun FundingHeader(detail: FundingDetail) {
+private fun FundingHeader(detail: FundingDetailUi?) {
     Column(Modifier.padding(bottom = 8.dp)) {
 
         // 히어로 이미지 (파란 보더)
-        Image(
-            painter = painterResource(detail.imageRes),
-            contentDescription = null,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(255.dp),
-            contentScale = ContentScale.FillBounds
-        )
+        if (detail != null) {
+            AsyncImage(
+                model = ImageRequest.Builder(LocalContext.current)
+                    .data(detail.thumbnailImage)
+                    .crossfade(true)
+                    .build(),
+                contentDescription = null,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(255.dp),
+                contentScale = ContentScale.Crop,
+                // URL이 null/빈값이면 기본 이미지로
+                placeholder = painterResource(R.drawable.ic_temp_image3),
+                error = painterResource(R.drawable.ic_temp_image3),
+                fallback = painterResource(R.drawable.ic_temp_image3)
+            )
+        }
 
         Column(Modifier.padding(horizontal = 18.dp)) {
             Spacer(Modifier.height(10.dp))
-            SectionLabel(text = detail.category)
+            if (detail != null) {
+                SectionLabel(text = detail.categoryDisplayName)
+            }
             Spacer(Modifier.height(8.dp))
-            Text(detail.title, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Dark_Navy_01)
+            if (detail != null) {
+                Text(detail.title, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Dark_Navy_01)
+            }
             Spacer(Modifier.height(10.dp))
-            Text(
-                detail.summary,
-                fontSize = 15.sp, color = Gray_01, fontWeight = FontWeight.Medium,
-                style = TextStyle(
-                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                    lineHeight = 21.sp,
-                    lineHeightStyle = LineHeightStyle(
-                        alignment = LineHeightStyle.Alignment.Center,
-                        trim = LineHeightStyle.Trim.Both
+            if (detail != null) {
+                Text(
+                    detail.content,
+                    fontSize = 15.sp, color = Gray_01, fontWeight = FontWeight.Medium,
+                    style = TextStyle(
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        lineHeight = 21.sp,
+                        lineHeightStyle = LineHeightStyle(
+                            alignment = LineHeightStyle.Alignment.Center,
+                            trim = LineHeightStyle.Trim.Both
+                        )
                     )
                 )
-            )
+            }
             Spacer(Modifier.height(14.dp))
             Text("모인금액", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF474242))
             Spacer(Modifier.height(2.dp))
-            FundingSummaryBlock(
-                raised = detail.raised,
-                percent = detail.percent,
-                supporters = detail.supporters,
-                goal = detail.goal,
-                period = detail.period,
-                billing = detail.billing,
-                shippingStart = detail.shippingStart
-            )
+            if (detail != null) {
+                FundingSummaryBlock(
+                    raised = detail.curAmount,                 // ← Long로 변경
+                    percent = detail.targetPercent,
+                    supporters = 3,                            // 상세엔 지원자 수 없음 → 0
+                    goal = detail.targetAmount,                // ← Long
+                    period = "${detail.fundingStartDateDisplay} ~ ${detail.fundingEndDateDisplay}",
+                    billing = "목표금액 달성 시 ${detail.paymentDateDisplay} 결제 진행",
+                    shippingStart = detail.deliveryDateDisplay
+                )
+            }
         }
         HorizontalDivider(modifier = Modifier.fillMaxWidth(), color = LLightGray, thickness = 1.dp)
         Spacer(Modifier.height(6.dp))
         Column(Modifier.padding(horizontal = 18.dp))  {
-            SummaryRow("목표금액", "%,d원".format(detail.goal))
-            SummaryRow("펀딩 기간", detail.period)
-            SummaryRow("결제", detail.billing)
-            SummaryRow("예상 발송 시작일", detail.shippingStart)
+            if (detail != null) {
+                SummaryRow("목표금액", "%,d원".format(detail.targetAmount))
+            }
+            if (detail != null) {
+                SummaryRow("펀딩 기간", "${detail.fundingStartDateDisplay} ~ ${detail.fundingEndDateDisplay}")
+            }
+            if (detail != null) {
+                SummaryRow("결제", "목표금액 달성 시 ${detail.paymentDateDisplay} 결제 진행")
+            }
+            if (detail != null) {
+                SummaryRow("예상 발송 시작일", detail.deliveryDateDisplay)
+            }
         }
         Spacer(Modifier.height(6.dp))
         HorizontalDivider(modifier = Modifier.fillMaxWidth(), color = LLightGray, thickness = 1.dp)
@@ -395,10 +543,10 @@ private fun FundingHeader(detail: FundingDetail) {
 
 @Composable
 private fun FundingSummaryBlock(
-    raised: Int,
+    raised: Long,
     percent: Int,
     supporters: Int,
-    goal: Int,
+    goal: Long,
     period: String,
     billing: String,
     shippingStart: String
@@ -572,19 +720,7 @@ data class UpdatePost(
     val timeAgo: String,
     val title: String,
     val body: String,
-    val imageRes: Int?
-)
-
-private val sampleUpdates = listOf(
-    UpdatePost(
-        id = "u1",
-        author = "둥그니 아내",
-        avatarRes = R.drawable.ic_temp_image,
-        timeAgo = "1일 전",
-        title = "🎁2000% 달성 감사 얼리버드 이벤트 수정 공지🎁",
-        body = "8월 31일 오픈 예정했던 둥근 티셔츠 랜덤 증정 이벤트가 ...",
-        imageRes = R.drawable.ic_temp_image3
-    )
+    val imageRes: String? = null
 )
 
 @Composable
@@ -656,11 +792,16 @@ private fun UpdateItem(up: UpdatePost) {
     Column{
         if (up.imageRes != null) {
             Spacer(Modifier.height(12.dp))
-            Image(
-                painter = painterResource(up.imageRes),
+            AsyncImage(
+                model = ImageRequest.Builder(LocalContext.current)
+                    .data(up.imageRes)
+                    .crossfade(true)
+                    .build(),
                 contentDescription = null,
-                modifier = Modifier.fillMaxWidth(),
-                contentScale = ContentScale.FillWidth
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)),
+                contentScale = ContentScale.FillWidth,
+                placeholder = painterResource(R.drawable.ic_temp_image3),
+                error = painterResource(R.drawable.ic_temp_image3)
             )
         }
         Spacer(Modifier.height(12.dp))
@@ -977,7 +1118,10 @@ private fun SetPasswordDialog(
 @Composable
 private fun DetailBottomBar(
     buttonText: String,
-    onButtonClick: () -> Unit
+    onButtonClick: () -> Unit,
+    likeCount: Int,
+    liked: Boolean,
+    onLikeClick: () -> Unit
 ) {
     Surface(color = White, shadowElevation = 8.dp) {
         Column {
@@ -991,8 +1135,36 @@ private fun DetailBottomBar(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(23.dp)
                 ) {
-                    BottomAction(icon = R.drawable.ic_heart_empty, label = "132")
-                    BottomAction(icon = R.drawable.ic_share, label = "32")
+                    LikeAction(                      // 👈 하트 버튼 눌러서 API 호출
+                        likeCount = likeCount,
+                        liked = liked,
+                        onToggle = onLikeClick
+                    )
+                    val context = LocalContext.current
+
+                    BottomAction(
+                        icon = R.drawable.ic_share,
+                        label = "5",
+                        onClick = {
+                            val text = "이 펀딩을 같이 봐요! 🔗 https://kr.object.ncloudstorage.com/wisl-bucket/image/wisl_logo.png"
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, text)
+                                `package` = "com.kakao.talk"  // ✅ 카카오톡 전용
+                            }
+
+                            try {
+                                context.startActivity(intent)
+                            } catch (e: Exception) {
+                                // 카카오톡이 없으면 일반 공유창으로 fallback
+                                val fallback = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_TEXT, text)
+                                }
+                                context.startActivity(Intent.createChooser(fallback, "공유하기"))
+                            }
+                        }
+                    )
                 }
                 Spacer(Modifier.width(26.dp))
                 Box(modifier = Modifier.weight(1f).padding(top = 3.dp, bottom = 9.dp)) {
@@ -1010,14 +1182,6 @@ private fun DetailBottomBar(
     }
 }
 
-@Composable
-private fun BottomAction(icon: Int, label: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(painter = painterResource(icon), contentDescription = null, tint = Light_Gray_03, modifier = Modifier.size(28.dp))
-        Spacer(Modifier.height(3.dp))
-        Text(label, fontSize = 10.sp, fontWeight = FontWeight.Medium, color = Gray_01)
-    }
-}
 
 /* 라벨/유틸 */
 @Composable
@@ -1346,3 +1510,63 @@ private fun QuantityStepperPill(
     }
 }
 
+// 날짜 표기 유틸 (ISO_DATETIME/DATE 모두 대응, 실패 시 앞 10자리 하이픈→점)
+@RequiresApi(Build.VERSION_CODES.O)
+private fun String.toDisplayDate(): String = runCatching {
+    java.time.LocalDateTime.parse(this, java.time.format.DateTimeFormatter.ISO_DATE_TIME)
+        .format(java.time.format.DateTimeFormatter.ofPattern("yyyy.MM.dd"))
+}.recoverCatching {
+    java.time.LocalDate.parse(this, java.time.format.DateTimeFormatter.ISO_DATE)
+        .format(java.time.format.DateTimeFormatter.ofPattern("yyyy.MM.dd"))
+}.getOrElse {
+    this.take(10).replace("-", ".")
+}
+
+// 응답 → 전체 UI 모델 매핑 (모든 필드 포함)
+@RequiresApi(Build.VERSION_CODES.O)
+private fun FundingDetailResponse.toUi(): FundingDetailUi = FundingDetailUi(
+    id = id,
+    title = title,
+    content = content,
+
+    fundingFile = fundingFile,
+    thumbnailImage = thumbnailImage,
+
+    categoryDisplayName = category.displayName, // 네 enum이 제공하는 한글명
+    categoryRaw = category,
+    status = status,
+    createdAtDisplay = createdAt.toDisplayDate(),
+    createdAtRaw = createdAt,
+
+    targetAmount = targetAmount,
+    curAmount = curAmount,
+    targetPercent = targetPercent.coerceIn(0, 100),
+    fundingStartDateDisplay = fundingStartDate.toDisplayDate(),
+    fundingEndDateDisplay = fundingEndDate.toDisplayDate(),
+    paymentDateDisplay = paymentDate.toDisplayDate(),
+    deliveryDateDisplay = deliveryDate.toDisplayDate(),
+
+
+    ownerId = fundingOwner.id,
+    ownerName = fundingOwner.name,
+    ownerDescription = fundingOwner.description,
+    ownerImage = fundingOwner.image,
+
+    likeCount = likeCount,
+    userLiked = userLiked
+)
+
+@RequiresApi(Build.VERSION_CODES.O)
+private fun FundingNoticeResponse.toUpdatePost(
+    author: String = "운영팀" // 또는 state.item?.fundingOwner?.name ?: "운영팀"
+): UpdatePost {
+    return UpdatePost(
+        id = id.toString(),
+        author = author,
+        avatarRes = R.drawable.ic_character_1, // 기본 프로필 이미지
+        timeAgo = createdAt.toDisplayDate(),
+        title = title,
+        body = content,
+        imageRes = this.pdfUrl// pdfUrl은 이미지 대신 버튼으로 열 수 있음
+    )
+}

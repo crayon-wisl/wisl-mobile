@@ -2,61 +2,96 @@ package com.crayon.wisl.di
 
 import android.content.Context
 import com.crayon.wisl.BuildConfig
-import com.crayon.wisl.api.AlarmApi
-import com.crayon.wisl.api.ApiService
-import com.crayon.wisl.api.AuthApi
-import com.crayon.wisl.api.ChatApi
-import com.crayon.wisl.api.FundingApi
-import com.crayon.wisl.api.IdeaApi
-import com.crayon.wisl.api.PlanApi
-import com.crayon.wisl.api.PlanningApi
-import com.crayon.wisl.api.ProposalApi
-import com.crayon.wisl.api.UserApi
-import com.crayon.wisl.repository.ChatGrpcRepository
+import com.crayon.wisl.api.*
 import com.crayon.wisl.util.AuthInterceptor
 import com.crayon.wisl.util.TokenAuthenticator
 import com.crayon.wisl.util.TokenManager
-import com.google.gson.Gson
-import com.google.gson.GsonBuilder
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import io.grpc.ManagedChannel
-import io.grpc.ManagedChannelBuilder
+import io.grpc.okhttp.OkHttpChannelBuilder
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
-import org.ssafy.chattingservice.grpc.ChatServiceGrpc
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
-import java.util.concurrent.TimeUnit
+import java.security.KeyStore
+import java.security.cert.CertificateFactory
 import javax.inject.Provider
 import javax.inject.Singleton
-import kotlin.jvm.java
+import javax.net.ssl.SSLContext
+import javax.net.ssl.TrustManagerFactory
+import javax.net.ssl.X509TrustManager
+import java.util.concurrent.TimeUnit
 
 @Module
 @InstallIn(SingletonComponent::class)
 object NetworkModule {
 
-    private const val BASE_URL = "http://prod-gateway-85395-112047478-b7d341225bc4.kr.lb.naverncp.com" // TODO: 실제 서버 URL로 변경
+    // ✅ HTTPS로 변경 (+ 맨 끝에 / 권장)
+    private const val BASE_URL =
+        "https://prod-gateway-85395-112047478-b7d341225bc4.kr.lb.naverncp.com/"
 
-    // TODO: gRPC 서버 주소를 백엔드 팀에게 확인 필요
-    // 현재 연결 불가: ECONNREFUSED - 서버가 응답하지 않음
-    private const val GRPC_SERVER_URL = "prod-gateway-85395-112047478-b7d341225bc4.kr.lb.naverncp.com"  // gRPC 서버 실제 IP 확인 필요
-    private const val GRPC_SERVER_PORT = 9090  // gRPC 포트 확인 필요 (Spring Boot gRPC 기본: 9090)
+    // ✅ gRPC는 게이트웨이(HTTPS)로 붙는다: host:443
+    private const val GRPC_HOST =
+        "prod-gateway-85395-112047478-b7d341225bc4.kr.lb.naverncp.com"
+    private const val GRPC_PORT = 443
+
+    // ─────────────────────────────────────────────────────────────────────────────
+    // SSL/TrustManager (자체서명 인증서 신뢰)
+    // ─────────────────────────────────────────────────────────────────────────────
+
+    /** res/raw/server_crt.(crt|pem) 를 로드해서 SSLContext와 X509TrustManager 생성 */
+    private fun buildSslContextAndTrustManager(context: Context): Pair<SSLContext, X509TrustManager> {
+        val cf = CertificateFactory.getInstance("X.509")
+
+        // raw 리소스 이름: server_crt (확장자는 .crt/.pem 아무거나 가능)
+        val caCert = context.resources.openRawResource(
+            com.crayon.wisl.R.raw.server
+        ).use { inStream ->
+            cf.generateCertificate(inStream)
+        }
+
+        // 메모리 키스토어에 인증서 주입
+        val ks = KeyStore.getInstance(KeyStore.getDefaultType()).apply {
+            load(null, null)
+            setCertificateEntry("server", caCert)
+        }
+
+        // 신뢰 관리자
+        val tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply {
+            init(ks)
+        }
+        val trustManager = tmf.trustManagers.first() as X509TrustManager
+
+        // TLS 컨텍스트
+        val sslContext = SSLContext.getInstance("TLS").apply {
+            init(null, arrayOf(trustManager), null)
+        }
+        return sslContext to trustManager
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────────
+    // gRPC (OkHttpChannelBuilder + TLS)
+    // ─────────────────────────────────────────────────────────────────────────────
 
     @Provides
     @Singleton
-    fun provideGrpcChannel(): ManagedChannel {
-        return ManagedChannelBuilder.forAddress(
-            GRPC_SERVER_URL,
-            GRPC_SERVER_PORT
-        )
-            .usePlaintext() // 개발/사내망이면 plaintext, 운영 TLS면 useTransportSecurity()
+    fun provideGrpcChannel(
+        @ApplicationContext context: Context
+    ): ManagedChannel {
+        val (sslContext, _) = buildSslContextAndTrustManager(context)
+
+        // ★ 테스트 편의를 위해 hostnameVerifier 우회. 운영 전환 시 제거!
+        return OkHttpChannelBuilder
+            .forAddress(GRPC_HOST, GRPC_PORT)
+            .sslSocketFactory(sslContext.socketFactory)
+            .hostnameVerifier { _, _ -> true } // ← SAN/CN 일치하면 지워도 됨
             .keepAliveTime(30, TimeUnit.SECONDS)
             .keepAliveTimeout(10, TimeUnit.SECONDS)
             .keepAliveWithoutCalls(true)
-            .idleTimeout(60, TimeUnit.SECONDS) // 유휴 시 정리(선택)
             .build()
     }
 
@@ -69,129 +104,84 @@ object NetworkModule {
         return com.crayon.wisl.grpc.GrpcChatClient(channel, tokenManager)
     }
 
+    // ─────────────────────────────────────────────────────────────────────────────
+    // Retrofit (HTTPS + 자체서명 신뢰 OkHttp)
+    // ─────────────────────────────────────────────────────────────────────────────
 
-    // ✅ Gson 제공
     @Provides
     @Singleton
-    fun provideGson(): Gson {
-        return GsonBuilder()
-            .setLenient()
-            .serializeNulls()  // null 값도 JSON에 포함
-            .create()
+    fun provideOkHttpClient(
+        @ApplicationContext context: Context,
+        authInterceptor: AuthInterceptor,
+        tokenAuthenticator: TokenAuthenticator
+    ): OkHttpClient {
+        val (sslContext, trustManager) = buildSslContextAndTrustManager(context)
+
+        val logging = HttpLoggingInterceptor().apply {
+            level = if (BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BODY
+            else HttpLoggingInterceptor.Level.NONE
+        }
+
+        return OkHttpClient.Builder()
+            .sslSocketFactory(sslContext.socketFactory, trustManager)
+            .hostnameVerifier { _, _ -> true } // ← 운영 전환 시 제거 + SAN 일치 필요
+            .addInterceptor(logging)
+            .addInterceptor(authInterceptor)
+            .authenticator(tokenAuthenticator)
+            .connectTimeout(30, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .writeTimeout(30, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
+            .build()
     }
 
     @Provides
     @Singleton
-    fun provideAuthInterceptor(
-        tokenManager: TokenManager
-    ): AuthInterceptor = AuthInterceptor(tokenManager)
+    fun provideGson(): com.google.gson.Gson =
+        com.google.gson.GsonBuilder()
+            .setLenient()
+            .serializeNulls()
+            .create()
+
 
     @Provides
     @Singleton
+    fun provideRetrofit(
+        okHttpClient: OkHttpClient,
+        gson: com.google.gson.Gson
+    ): Retrofit {
+        return Retrofit.Builder()
+            .baseUrl(BASE_URL)
+            .client(okHttpClient)
+            .addConverterFactory(GsonConverterFactory.create(gson)) // ← 여기
+            .build()
+    }
+
+
+    // ─────────────────────────────────────────────────────────────────────────────
+    // Interceptor / Authenticator
+    // ─────────────────────────────────────────────────────────────────────────────
+    @Provides @Singleton
+    fun provideAuthInterceptor(tokenManager: TokenManager): AuthInterceptor =
+        AuthInterceptor(tokenManager)
+
+    @Provides @Singleton
     fun provideTokenAuthenticator(
         tokenManager: TokenManager,
         authApiProvider: Provider<AuthApi>
     ): TokenAuthenticator = TokenAuthenticator(tokenManager, authApiProvider)
 
-    @Provides
-    @Singleton
-    fun provideOkHttpClient(
-        authInterceptor: AuthInterceptor,
-        tokenAuthenticator: TokenAuthenticator
-    ): OkHttpClient {
-        val loggingInterceptor = HttpLoggingInterceptor().apply {
-            level = if (BuildConfig.DEBUG) {
-                HttpLoggingInterceptor.Level.BODY  // BASIC -> BODY로 변경하여 전체 요청/응답 확인
-            } else {
-                HttpLoggingInterceptor.Level.NONE
-            }
-        }
-
-        return OkHttpClient.Builder()
-            .addInterceptor(loggingInterceptor)
-            .addInterceptor(authInterceptor)        // AccessToken 자동 추가
-            .authenticator(tokenAuthenticator)      // RefreshToken 자동 갱신
-            .connectTimeout(30, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
-            .writeTimeout(30, TimeUnit.SECONDS)
-            .retryOnConnectionFailure(true)         // 연결 실패 시 재시도
-            .build()
-    }
-
-    // ✅ Gson을 주입받아서 사용
-    @Provides
-    @Singleton
-    fun provideRetrofit(
-        okHttpClient: OkHttpClient,
-        gson: Gson
-    ): Retrofit {
-        return Retrofit.Builder()
-            .baseUrl(BASE_URL)
-            .client(okHttpClient)
-            .addConverterFactory(GsonConverterFactory.create(gson))
-            .build()
-    }
-
-    /**
-     * Api
-     * */
-    @Provides
-    @Singleton
-    fun provideAuthApi(retrofit: Retrofit): AuthApi {
-        return retrofit.create(AuthApi::class.java)
-    }
-
-    @Provides
-    @Singleton
-    fun provideAlarmApi(retrofit: Retrofit): AlarmApi {
-        return retrofit.create(AlarmApi::class.java)
-    }
-
-    @Provides
-    @Singleton
-    fun providePlanApi(retrofit: Retrofit): PlanApi {
-        return retrofit.create(PlanApi::class.java)
-    }
-
-    @Provides
-    @Singleton
-    fun provideProposalApi(retrofit: Retrofit): ProposalApi {
-        return retrofit.create(ProposalApi::class.java)
-    }
-
-    @Provides
-    @Singleton
-    fun providePlanningApi(retrofit: Retrofit): PlanningApi {
-        return retrofit.create(PlanningApi::class.java)
-    }
-
-    @Provides
-    @Singleton
-    fun provideChatApi(retrofit: Retrofit): ChatApi {
-        return retrofit.create(ChatApi::class.java)
-    }
-
-    @Provides
-    @Singleton
-    fun provideUserApi(retrofit: Retrofit): UserApi {
-        return retrofit.create(UserApi::class.java)
-    }
-
-    @Provides
-    @Singleton
-    fun provideIdeaApi(retrofit: Retrofit): IdeaApi {
-        return retrofit.create(IdeaApi::class.java)
-    }
-
-    @Provides
-    @Singleton
-    fun provideApiService(retrofit: Retrofit): ApiService {
-        return retrofit.create(ApiService::class.java)
-    }
-
-    @Provides
-    @Singleton
-    fun provideFundingApi(retrofit: Retrofit): FundingApi {
-        return retrofit.create(FundingApi::class.java)
-    }
+    // ─────────────────────────────────────────────────────────────────────────────
+    // APIs
+    // ─────────────────────────────────────────────────────────────────────────────
+    @Provides @Singleton fun provideAuthApi(retrofit: Retrofit): AuthApi = retrofit.create(AuthApi::class.java)
+    @Provides @Singleton fun provideAlarmApi(retrofit: Retrofit): AlarmApi = retrofit.create(AlarmApi::class.java)
+    @Provides @Singleton fun providePlanApi(retrofit: Retrofit): PlanApi = retrofit.create(PlanApi::class.java)
+    @Provides @Singleton fun provideProposalApi(retrofit: Retrofit): ProposalApi = retrofit.create(ProposalApi::class.java)
+    @Provides @Singleton fun providePlanningApi(retrofit: Retrofit): PlanningApi = retrofit.create(PlanningApi::class.java)
+    @Provides @Singleton fun provideChatApi(retrofit: Retrofit): ChatApi = retrofit.create(ChatApi::class.java)
+    @Provides @Singleton fun provideUserApi(retrofit: Retrofit): UserApi = retrofit.create(UserApi::class.java)
+    @Provides @Singleton fun provideIdeaApi(retrofit: Retrofit): IdeaApi = retrofit.create(IdeaApi::class.java)
+    @Provides @Singleton fun provideApiService(retrofit: Retrofit): ApiService = retrofit.create(ApiService::class.java)
+    @Provides @Singleton fun provideFundingApi(retrofit: Retrofit): FundingApi = retrofit.create(FundingApi::class.java)
 }

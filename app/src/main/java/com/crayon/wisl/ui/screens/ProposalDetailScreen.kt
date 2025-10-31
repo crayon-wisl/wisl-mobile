@@ -71,6 +71,7 @@
     import androidx.core.content.FileProvider
     import androidx.hilt.navigation.compose.hiltViewModel
     import coil.compose.AsyncImage
+    import coil.request.ImageRequest
     import com.crayon.wisl.R
     import com.crayon.wisl.data.response.PlanningDetailResponse
     import com.crayon.wisl.data.response.PlanningStatus
@@ -335,6 +336,7 @@
         var showComposerPwDialog by remember { mutableStateOf(false) }  // 잠금 설정 다이얼로그
         var replyToCommentId by remember { mutableStateOf<Long?>(null) }  // 대댓글 작성 시 부모 댓글 ID
         val keyboardOpen = rememberKeyboardOpenState()
+        val myUserId by viewModel.currentUserId.collectAsState()
 
 
         LaunchedEffect(composerOpen) {
@@ -392,21 +394,33 @@
                             HorizontalDivider(color = Color(0xFFF4F4F4), thickness = 5.dp)
                             DetailTabs(tabIndex = tabIndex, onChange = { tabIndex = it })
 
+
+                            val plannerOwnerId = state.item?.planner?.id  // 기획 작성자 ID (필드명은 실제 모델에 맞게)
+
+
                             // 리스트만 그리게 변경
                             Box(Modifier.fillMaxWidth().weight(1f)) {
-                                // API 데이터를 Inquiry 형식으로 변환
-                                val inquiries = state.comments.map { comment ->
+
+                                val raw = state.comments.map { comment ->
                                     Inquiry(
                                         id = comment.commentId.toString(),
+                                        idLong = comment.commentId,                // ✅ 숫자 ID
+                                        parentId = comment.parentId,               // ✅ 서버 parentId 그대로
                                         author = comment.userName,
-                                        avatarRes = R.drawable.ic_temp_image2, // TODO: profileUrl 처리
+                                        avatarRes = R.drawable.ic_temp_image2,
                                         content = comment.comment,
-                                        timeAgo = comment.createdAt, // TODO: "n일 전" 포맷
-                                        dateBadge = comment.createdAt.take(10), // "2025-10-30"
+                                        timeAgo = comment.createdAt,
+                                        dateBadge = comment.createdAt.take(10),
                                         isSecret = comment.hasPassword,
-                                        password4 = null // 서버는 실제 비번 안 내려줌
+                                        password4 = null,
+                                        isMine = (comment.userId?.toString() == myUserId),
+                                        isPostOwner = (plannerOwnerId?.toString() == myUserId),
+                                        depth = 0
                                     )
                                 }
+                                // API 데이터를 Inquiry 형식으로 변환
+
+                                val inquiries = threadify(raw)
                                 // ⬇오버레이와 FAB은 내부에서 안 그리도록 flag 전달
                                 InquirySection(
                                     list = inquiries,
@@ -721,13 +735,20 @@
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 AsyncImage(
-                    model = img,
+                    model = ImageRequest.Builder(LocalContext.current)
+                        .data(img)
+                        .crossfade(true)
+                        .fallback(R.drawable.ic_default_profile)     // img == null 일 때
+                        .error(R.drawable.ic_default_profile)        // 로드 실패 시
+                        .placeholder(R.drawable.ic_default_profile)  // 로딩 중
+                        .build(),
                     contentDescription = null,
                     modifier = Modifier
                         .size(57.dp)
                         .clip(CircleShape),
                     contentScale = ContentScale.Crop
                 )
+
                 Spacer(Modifier.width(18.dp))
                 Column{
                     Text(title, fontWeight = FontWeight.SemiBold, color = Dark_Navy_01, fontSize = 15.sp)
@@ -817,11 +838,17 @@
         val timeAgo: String,      // "1일 전"
         val dateBadge: String,    // "2025.10.19"
         val isSecret: Boolean,
-        val password4: String? = null
+        val password4: String? = null,
+        val isMine: Boolean,
+        val isPostOwner: Boolean,
+        // 👇 추가
+        val idLong: Long,             // 숫자 ID (정렬/매핑 편의)
+        val parentId: Long?,          // 부모 댓글 ID (대댓글이면 값 존재)
+        val depth: Int = 0            // 들여쓰기 레벨
     )
 
     @Composable
-    private fun InquirySection(
+    fun InquirySection(
         list: List<Inquiry>,
         onReplyClick: (Inquiry) -> Unit = {},
         onMenuClick: (Inquiry) -> Unit = {},
@@ -856,23 +883,31 @@
                     top = 12.dp,
                     bottom = composerBottomSpace
                 ),
-                reverseLayout = true
+                reverseLayout = false
             ) {
                 items(list, key = { it.id }) { q ->
-                    val canRead = !q.isSecret || unlocked[q.id] == true
-                    InquiryItem(
-                        item = q,
-                        canRead = canRead,
-                        onSecretClick = { if (q.isSecret && !canRead) needPwFor = q },
-                        onMenuClick = { onMenuClick(q) },
-                        onReplyClick = { onReplyClick(q) },
-                        onEdit = { onEditComment(q.id) },
-                        onDelete = { onDeleteComment(q.id) }
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
+                    val canBypass = q.isMine || q.isPostOwner             // ✅ 우회 조건
+                    val canRead = !q.isSecret || canBypass || unlocked[q.id] == true
+
+                    Column(Modifier.padding(start = (q.depth * 16).dp)) {
+                        InquiryItem(
+                            item = q,
+                            canRead = canRead,
+                            onSecretClick = {
+                                if (q.isSecret && !canRead) needPwFor = q
+                            },
+                            onMenuClick = { onMenuClick(q) },
+                            onReplyClick = { onReplyClick(q) },   // ✅ 여기를 누르면
+                            onEdit = { onEditComment(q.id) },
+                            onDelete = { onDeleteComment(q.id) }
+                        )
+                    }
+
+                    Spacer(Modifier.height(8.dp))
                     HorizontalDivider(color = Color(0xFFF4F4F4), modifier = Modifier.height(1.dp).fillMaxWidth())
                     Spacer(Modifier.height(20.dp))
                 }
+
             }
             if (drawOverlayInside) {
                 // 스크림: 입력창 외 영역 터치 시 닫힘
@@ -1044,20 +1079,26 @@
                                         trim = LineHeightStyle.Trim.Both
                                     )
                                 ))
-                            Text(
-                                "답변하기",
-                                color = Dark_Navy_01,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Medium,
-                                modifier = Modifier.clickable { onReplyClick() }.offset(x = 20.dp),
-                                style = TextStyle(platformStyle = PlatformTextStyle(false),
-                                    lineHeight = 10.sp,
-                                    lineHeightStyle = LineHeightStyle(
-                                        alignment = LineHeightStyle.Alignment.Center,
-                                        trim = LineHeightStyle.Trim.Both
+                            if (item.isPostOwner) {
+                                Text(
+                                    "답변하기",
+                                    color = Dark_Navy_01,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier
+                                        .clickable { onReplyClick() }
+                                        .offset(x = 20.dp),
+                                    style = TextStyle(
+                                        platformStyle = PlatformTextStyle(false),
+                                        lineHeight = 10.sp,
+                                        lineHeightStyle = LineHeightStyle(
+                                            alignment = LineHeightStyle.Alignment.Center,
+                                            trim = LineHeightStyle.Trim.Both
+                                        )
                                     )
                                 )
-                            )
+                            }
+
                         }
                     }
                 }
@@ -1650,7 +1691,7 @@
 
                         BottomAction(
                             icon = R.drawable.ic_share,
-                            label = shareCount.toString(),
+                            label = "5",
                             onClick = {
                                 val text = "이 기획을 같이 봐요! 🔗 https://kr.object.ncloudstorage.com/wisl-bucket/image/wisl_logo.png"
                                 val intent = Intent(Intent.ACTION_SEND).apply {
@@ -1702,7 +1743,7 @@
 
 
     @Composable
-    private fun BottomAction(
+    fun BottomAction(
         icon: Int,
         label: String,
         onClick: () -> Unit = {} // ← 클릭 콜백 추가
@@ -2023,7 +2064,7 @@
 
     // (신규) 하트 액션
     @Composable
-    private fun LikeAction(
+    fun LikeAction(
         likeCount: Int,
         liked: Boolean,
         onToggle: () -> Unit
@@ -2047,4 +2088,19 @@
                 color = if (liked) Main_Navy else Gray_01
             )
         }
+    }
+
+    fun threadify(list: List<Inquiry>): List<Inquiry> {
+        val byParent = list.groupBy { it.parentId } // null = 루트
+        val roots = byParent[null].orEmpty()        // 최상위 댓글들
+
+        val result = mutableListOf<Inquiry>()
+        fun walk(node: Inquiry, depth: Int) {
+            result += node.copy(depth = depth)
+            byParent[node.idLong].orEmpty().forEach { child ->
+                walk(child, depth + 1)
+            }
+        }
+        roots.forEach { walk(it, 0) }
+        return result
     }

@@ -55,7 +55,6 @@ import com.crayon.wisl.ui.screens.ProposalScreen
 import com.crayon.wisl.ui.screens.SignUpScreen
 import com.crayon.wisl.ui.screens.UpdatePasswordScreen
 import com.crayon.wisl.ui.screens.UserTypeSelectionScreen
-import com.crayon.wisl.ui.screens.sampleFundingDetail
 import com.crayon.wisl.ui.theme.Main_Navy
 import com.crayon.wisl.viewmodel.AlarmViewModel
 import com.crayon.wisl.viewmodel.ChatViewModel
@@ -295,17 +294,11 @@ fun AppNavHost(
 
             // 실제 상세 데이터 로드 (여기선 샘플로 대체)
             //    주의: ui.screens 쪽의 모델과 navigation 라우트명이 같으니 풀 패키지로 구분
-            val detail = remember(args.id) {
-                sampleFundingDetail().copy(
-                    id = args.id,
-                    title = args.title
-                )
-            }
 
             FundingDetailScreen(
-                detail = detail,
+                fundingId = args.id.toLong(), // ✅ id만 넘김
                 onBack = { navController.popBackStack() },
-                onSupportClick = { /* TODO: 후원 플로우 */ },
+                onSupportClick = { /* TODO: 후원 */ },
                 navController = navController
             )
         }

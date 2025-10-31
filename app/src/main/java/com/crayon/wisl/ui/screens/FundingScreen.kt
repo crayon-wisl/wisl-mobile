@@ -29,6 +29,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
@@ -43,6 +44,8 @@ import com.crayon.wisl.data.response.FundingsResponse
 import com.crayon.wisl.ui.theme.*
 import com.crayon.wisl.viewmodel.FundingViewModel
 import androidx.hilt.navigation.compose.hiltViewModel
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -297,31 +300,18 @@ private fun FundingCard(
                 .shadow(8.dp, RoundedCornerShape(8.dp), clip = false)
                 .clip(RoundedCornerShape(5.dp))
         ) {
-            Image(
-                painter = painterResource(item.imageRes),
+            AsyncImage(
+                model = ImageRequest.Builder(LocalContext.current)
+                    .data(item.imageRes)
+                    .crossfade(true)
+                    .fallback(R.drawable.ic_default_profile)     // img == null 일 때
+                    .error(R.drawable.ic_default_profile)        // 로드 실패 시
+                    .placeholder(R.drawable.ic_default_profile)  // 로딩 중
+                    .build(),
                 contentDescription = null,
                 modifier = Modifier.matchParentSize(),
                 contentScale = ContentScale.Crop
             )
-
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .clickable(interactionSource = noRipple, indication = null) { onToggleLike() },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    painter = if (liked)
-                        painterResource(R.drawable.ic_heart_filled_border)
-                    else
-                        painterResource(R.drawable.ic_heart_empty_border),
-                    contentDescription = if (liked) "좋아요 취소" else "좋아요",
-                    tint = Color.Unspecified,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
         }
 
         Spacer(Modifier.height(8.dp))
