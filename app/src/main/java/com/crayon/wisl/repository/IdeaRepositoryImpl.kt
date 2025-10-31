@@ -1,17 +1,20 @@
 // IdeaRepositoryImpl.kt
 package com.crayon.wisl.repository
 
+import IdeaDetailCommentResponse
 import android.util.Log
 import com.crayon.wisl.api.IdeaApi
+import com.crayon.wisl.data.request.CommentCreateRequest
 import com.crayon.wisl.data.request.IdeaRegisterRequest
-import com.crayon.wisl.data.response.IdeaDetailCommentResponse
 import com.crayon.wisl.data.response.IdeaDetailResponse
 import com.crayon.wisl.data.response.IdeaRegisterResponse
 import com.crayon.wisl.data.response.IdeaResponse
+import com.crayon.wisl.data.response.LikeToggleResponse
 import com.google.gson.Gson
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
+import retrofit2.HttpException
 import javax.inject.Inject
 
 class IdeaRepositoryImpl @Inject constructor(
@@ -121,12 +124,15 @@ class IdeaRepositoryImpl @Inject constructor(
         Log.d(TAG, "====================================")
 
         return try {
-            val response = ideaApi.getIdeaComments(ideaId)
+            val response = ideaApi.getIdeaComments(ideaId) // 이제 List<CommentDto> 타입
 
             Log.d(TAG, "✅ 댓글 조회 성공")
-            Log.d(TAG, "   - 총 댓글 개수: ${response.comments.size}")
-            response.comments.forEachIndexed { index, comment ->
-                Log.d(TAG, "   [${index + 1}] ${comment.authorInfo.nickname}: ${comment.content.take(30)}...")
+            Log.d(TAG, "   - 총 댓글 개수: ${response.size}")
+            response.forEachIndexed { index, comment ->
+                Log.d(
+                    TAG,
+                    "   [${index + 1}] ${comment.authorInfo.nickname}: ${comment.content.take(30)}..."
+                )
             }
             Log.d(TAG, "====================================")
 
@@ -137,6 +143,7 @@ class IdeaRepositoryImpl @Inject constructor(
             Result.failure(e)
         }
     }
+
 
     override suspend fun updateIdea(
         ideaId: Int,
@@ -150,14 +157,11 @@ class IdeaRepositoryImpl @Inject constructor(
         Log.d(TAG, "   - category: ${request.category}")
         Log.d(TAG, "   - images: ${imageParts.size}개")
         Log.d(TAG, "====================================")
-
         return try {
             // ✅ JSON 객체를 RequestBody로 변환
             val jsonString = gson.toJson(request)
             val requestBody = jsonString.toRequestBody("application/json".toMediaTypeOrNull())
-
             val response = ideaApi.updateIdea(ideaId, requestBody, imageParts)
-
             if (response.isSuccessful) {
                 Log.d(TAG, "✅ 아이디어 수정 성공")
                 Log.d(TAG, "   HTTP 코드: ${response.code()}")
@@ -167,14 +171,12 @@ class IdeaRepositoryImpl @Inject constructor(
                 Log.e(TAG, "❌ 아이디어 수정 실패")
                 Log.e(TAG, "   HTTP 코드: ${response.code()}")
                 Log.e(TAG, "   에러 메시지: ${response.errorBody()?.string()}")
-
                 when (response.code()) {
                     400 -> Log.e(TAG, "   사유: 잘못된 요청 (댓글이 달린 글)")
                     403 -> Log.e(TAG, "   사유: 권한 없음")
                     404 -> Log.e(TAG, "   사유: 아이디어를 찾을 수 없음")
                 }
                 Log.e(TAG, "====================================")
-
                 Result.failure(retrofit2.HttpException(response))
             }
         } catch (e: Exception) {
@@ -218,4 +220,112 @@ class IdeaRepositoryImpl @Inject constructor(
             Result.failure(e)
         }
     }
+
+    override suspend fun toggleLike(ideaId: Int): Result<LikeToggleResponse> {
+        Log.d(TAG, "====================================")
+        Log.d(TAG, "❤️ 좋아요 토글 요청 (ideaId=$ideaId)")
+        Log.d(TAG, "====================================")
+
+        return try {
+            val res = ideaApi.toggleLike(ideaId)
+            Log.d(TAG, "✅ 좋아요 토글 성공 isLiked=${res.isLiked}, likedCount=${res.likedCount}")
+            Result.success(res)
+        } catch (e: Exception) {
+            Log.e(TAG, "❌ 좋아요 토글 실패: ${e.message}", e)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun createComment(ideaId: Int, content: String): Result<Unit> {
+        Log.d(TAG, "====================================")
+        Log.d(TAG, "📝 댓글 등록 요청")
+        Log.d(TAG, "   - ideaId: $ideaId")
+        Log.d(TAG, "   - content: ${content.take(50)}")
+        Log.d(TAG, "====================================")
+
+        return try {
+            val res = ideaApi.createComment(ideaId, CommentCreateRequest(content))
+            if (res.isSuccessful) {
+                Log.d(TAG, "✅ 댓글 등록 성공 (code=${res.code()})")
+                Result.success(Unit)
+            } else {
+                Log.e(TAG, "❌ 댓글 등록 실패 (code=${res.code()}) body=${res.errorBody()?.string()}")
+                Result.failure(HttpException(res))
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "❌ 댓글 등록 예외: ${e.message}", e)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun updateComment(ideaId: Int, commentId: Int, content: String): Result<Unit> {
+        Log.d(TAG, "====================================")
+        Log.d(TAG, "✏️ 댓글 수정 요청")
+        Log.d(TAG, "   - ideaId: $ideaId")
+        Log.d(TAG, "   - commentId: $commentId")
+        Log.d(TAG, "   - content: ${content.take(50)}")
+        Log.d(TAG, "====================================")
+
+        return try {
+            val res = ideaApi.updateComment(ideaId, commentId, CommentCreateRequest(content))
+            if (res.isSuccessful) {
+                Log.d(TAG, "✅ 댓글 수정 성공 (code=${res.code()})")
+                Result.success(Unit)
+            } else {
+                Log.e(TAG, "❌ 댓글 수정 실패 (code=${res.code()}) body=${res.errorBody()?.string()}")
+                Result.failure(HttpException(res))
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "❌ 댓글 수정 예외: ${e.message}", e)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun deleteComment(ideaId: Int, commentId: Int): Result<Unit> {
+        Log.d(TAG, "====================================")
+        Log.d(TAG, "🗑️ 댓글 삭제 요청")
+        Log.d(TAG, "   - ideaId: $ideaId")
+        Log.d(TAG, "   - commentId: $commentId")
+        Log.d(TAG, "====================================")
+
+        return try {
+            val res = ideaApi.deleteComment(ideaId, commentId)
+            if (res.isSuccessful) {
+                Log.d(TAG, "✅ 댓글 삭제 성공 (code=${res.code()})")
+                Result.success(Unit)
+            } else {
+                Log.e(TAG, "❌ 댓글 삭제 실패 (code=${res.code()}) body=${res.errorBody()?.string()}")
+                Result.failure(HttpException(res))
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "❌ 댓글 삭제 예외: ${e.message}", e)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun toggleCommentLike(
+        ideaId: Int,
+        commentId: Int
+    ): Result<Unit> {
+        Log.d(TAG, "====================================")
+        Log.d(TAG, "💬 댓글 좋아요 토글 요청")
+        Log.d(TAG, "   - ideaId: $ideaId")
+        Log.d(TAG, "   - commentId: $commentId")
+        Log.d(TAG, "====================================")
+
+        return try {
+            val res = ideaApi.toggleCommentLike(ideaId, commentId)
+            if (res.isSuccessful) {
+                Log.d(TAG, "✅ 댓글 좋아요 토글 성공 (code=${res.code()})")
+                Result.success(Unit)
+            } else {
+                Log.e(TAG, "❌ 댓글 좋아요 토글 실패 (code=${res.code()}) body=${res.errorBody()?.string()}")
+                Result.failure(HttpException(res))
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "❌ 댓글 좋아요 토글 예외: ${e.message}", e)
+            Result.failure(e)
+        }
+    }
+
 }

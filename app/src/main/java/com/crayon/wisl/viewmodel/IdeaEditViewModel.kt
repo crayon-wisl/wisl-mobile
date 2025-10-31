@@ -69,12 +69,14 @@ class IdeaEditViewModel @Inject constructor(
      */
     fun checkComments(ideaId: Int) {
         viewModelScope.launch {
-            ideaRepository.getIdeaComments(ideaId).onSuccess { response ->
-                _hasComments.value = response.comments.isNotEmpty()
-            }.onFailure { e ->
-                Log.e("IdeaEditViewModel", "댓글 확인 실패", e)
-                _hasComments.value = false
-            }
+            ideaRepository.getIdeaComments(ideaId)
+                .onSuccess { response ->
+                    _hasComments.value = response.isNotEmpty()
+                }
+                .onFailure { e ->
+                    Log.e("IdeaEditViewModel", "댓글 확인 실패", e)
+                    _hasComments.value = false
+                }
         }
     }
 

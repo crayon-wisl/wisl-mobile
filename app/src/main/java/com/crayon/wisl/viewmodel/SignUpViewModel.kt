@@ -1,9 +1,12 @@
 package com.crayon.wisl.viewmodel
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.crayon.wisl.data.response.SignUpResponse
 import com.crayon.wisl.repository.AuthRepository
+import com.crayon.wisl.util.FcmTokenRegistrar
+import com.crayon.wisl.util.TokenManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import javax.inject.Inject
@@ -48,7 +51,9 @@ sealed class SignUpState {
 
 @HiltViewModel
 class SignUpViewModel @Inject constructor(
-    private val authRepository: AuthRepository
+    private val authRepository: AuthRepository,
+    private val tokenManager: TokenManager,
+    private val fcmTokenRegistrar: FcmTokenRegistrar
 ) : ViewModel() {
 
     // 기업명은 닉네임 규칙과 다르니 2~20자(공백 허용)로 별도 정규식
@@ -201,20 +206,45 @@ class SignUpViewModel @Inject constructor(
         viewModelScope.launch {
             _signUpState.value = SignUpState.Loading
 
-            val result = authRepository.signUpUser(
+            // 회원가입
+            authRepository.signUpUser(
                 email = email,
                 password = password,
                 nickname = nickname,
                 gender = gender,
                 age = age
-            )
+            ).fold(
+                onSuccess = { signUpResponse ->
+                    // 자동 로그인 (이메일/비번)
+                    authRepository.loginWithEmail(email, password).fold(
+                        onSuccess = { loginResponse ->
+                            tokenManager.saveTokens(
+                                loginResponse.accessToken,
+                                loginResponse.refreshToken
+                            )
+                            Log.d("SignUpVM", "✅ 토큰 저장 완료")
 
-            _signUpState.value = result.fold(
-                onSuccess = { SignUpState.Success(it) },
-                onFailure = { SignUpState.Error(it.message ?: "회원가입 실패") }
+                            // 👉 여기서 FCM 토큰 등록
+                            fcmTokenRegistrar.registerOnce(viewModelScope)
+
+                            _signUpState.value = SignUpState.Success(signUpResponse)
+                        },
+                        onFailure = { e ->
+                            Log.e("SignUpVM", "❌ 자동 로그인 실패: ${e.message}", e)
+                            _signUpState.value = SignUpState.Success(signUpResponse)
+                        }
+                    )
+                },
+                onFailure = { e ->
+                    // 400/409 등 메시지 매핑은 repository에서 가공해주면 더 깔끔
+                    _signUpState.value = SignUpState.Error(e.message ?: "회원가입 실패")
+                }
             )
         }
     }
+
+
+
 
     fun resetSignUpState() {
         _signUpState.value = SignUpState.Idle

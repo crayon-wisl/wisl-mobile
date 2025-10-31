@@ -6,6 +6,7 @@ import com.crayon.wisl.repository.AuthRepository
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.crayon.wisl.BuildConfig
+import com.crayon.wisl.util.FcmTokenRegistrar
 import com.crayon.wisl.util.TokenManager
 import com.google.firebase.messaging.FirebaseMessaging
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -25,7 +26,8 @@ sealed class LoginState {
 @HiltViewModel
 class LoginViewModel @Inject constructor(
     private val authRepository: AuthRepository,
-    val tokenManager: TokenManager
+    val tokenManager: TokenManager,
+    private val fcmTokenRegistrar: FcmTokenRegistrar
 ) : ViewModel() {
 
     companion object {
@@ -34,6 +36,7 @@ class LoginViewModel @Inject constructor(
 
     private val _loginState = MutableStateFlow<LoginState>(LoginState.Idle)
     val loginState: StateFlow<LoginState> = _loginState.asStateFlow()
+
 
     // FCM 토큰 등록을 별도 함수로 분리 (public으로 변경하여 외부에서 호출 가능)
     fun updateFcmToken() {
@@ -66,9 +69,8 @@ class LoginViewModel @Inject constructor(
                     result.fold(
                         onSuccess = {
                             Log.d(TAG, "구글 로그인 성공. 토큰 저장 완료")
-                            updateFcmToken()
+                            fcmTokenRegistrar.registerOnce(viewModelScope)
                             _loginState.value = LoginState.Success("로그인에 성공했습니다.")
-                            registerFcmToken()
                         },
                         onFailure = { e ->
                             Log.e(TAG, "구글 로그인 서버 연동 실패: ${e.message}", e)
@@ -92,7 +94,7 @@ class LoginViewModel @Inject constructor(
             val result = authRepository.loginWithEmail(email, password)
             result.onSuccess {
                 Log.d(TAG, "이메일 로그인 성공. 토큰 저장 완료")
-                updateFcmToken()
+                fcmTokenRegistrar.registerOnce(viewModelScope)
                 _loginState.value = LoginState.Success("로그인에 성공했습니다.")
             }.onFailure { e ->
                 Log.e(TAG, "이메일 로그인 실패: ${e.message}", e)

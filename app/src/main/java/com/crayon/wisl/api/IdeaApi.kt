@@ -1,11 +1,12 @@
 // IdeaApi.kt
 package com.crayon.wisl.api
 
-import com.crayon.wisl.data.request.IdeaRegisterRequest
-import com.crayon.wisl.data.response.IdeaDetailCommentResponse
+import IdeaDetailCommentResponse
+import com.crayon.wisl.data.request.CommentCreateRequest
 import com.crayon.wisl.data.response.IdeaDetailResponse
 import com.crayon.wisl.data.response.IdeaRegisterResponse
 import com.crayon.wisl.data.response.IdeaResponse
+import com.crayon.wisl.data.response.LikeToggleResponse
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
 import retrofit2.Response
@@ -48,5 +49,35 @@ interface IdeaApi {
     @DELETE("/ideas/ideas/{ideaId}")
     suspend fun deleteIdea(
         @Path("ideaId") ideaId: Int
+    ): Response<Unit>
+
+    @POST("/ideas/ideas/{ideaId}/like")
+    suspend fun toggleLike(
+        @Path("ideaId") ideaId: Int
+    ): LikeToggleResponse
+
+    @POST("/ideas/ideas/{ideaId}/comments")
+    suspend fun createComment(
+        @Path("ideaId") ideaId: Int,
+        @Body request: CommentCreateRequest
+    ): Response<Unit>   // 스펙상 200 OK, 본문 없음으로 가정
+
+    @PUT("/ideas/ideas/{ideaId}/comments/{commentId}")
+    suspend fun updateComment(
+        @Path("ideaId") ideaId: Int,
+        @Path("commentId") commentId: Int,
+        @Body request: CommentCreateRequest
+    ): Response<Unit>
+
+    @DELETE("/ideas/ideas/{ideaId}/comments/{commentId}")
+    suspend fun deleteComment(
+        @Path("ideaId") ideaId: Int,
+        @Path("commentId") commentId: Int
+    ): Response<Unit>
+
+    @POST("/ideas/ideas/{ideaId}/comments/{commentId}/like")
+    suspend fun toggleCommentLike(
+        @Path("ideaId") ideaId: Int,
+        @Path("commentId") commentId: Int
     ): Response<Unit>
 }

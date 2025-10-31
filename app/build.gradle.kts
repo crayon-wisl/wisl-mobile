@@ -76,9 +76,9 @@ android {
         }
         buildConfigField("String", "GOOGLE_CLIENT_ID", "\"$googleClientId\"")
 
-        buildConfigField("String", "CHAT_GRPC_HOST", "\"10.0.2.2\"")
-        buildConfigField("int", "CHAT_GRPC_PORT", "50051")
-        buildConfigField("boolean", "CHAT_GRPC_TLS", "false")
+//        buildConfigField("String", "CHAT_GRPC_HOST", "\"http://prod-gateway-85395-112047478-b7d341225bc4.kr.lb.naverncp.com\"")
+//        buildConfigField("int", "CHAT_GRPC_PORT", "9090")
+//        buildConfigField("boolean", "CHAT_GRPC_TLS", "false")
     }
 
     buildTypes {

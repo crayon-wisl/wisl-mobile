@@ -837,6 +837,24 @@ fun PopularPostCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    // 댓글 아이콘과 개수
+                    Icon(
+                        painter = painterResource(com.crayon.wisl.R.drawable.ic_comment),
+                        contentDescription = "댓글",
+                        tint = Color.Unspecified,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = (post.commentCount ?: 0).toString(),
+                        fontSize = 14.sp,
+                        color = Dark_Navy_01,
+                        fontWeight = FontWeight.Medium
+                    )
+
+                    Spacer(modifier = Modifier.width(12.dp))
+
+                    // 좋아요 아이콘과 개수
                     Icon(
                         painter = painterResource(com.crayon.wisl.R.drawable.ic_heart_filled),
                         contentDescription = "좋아요",
@@ -953,6 +971,15 @@ fun IdeaPostCard(post: Idea, onClick: (Int, String) -> Unit = { _, _ -> }) {
         Spacer(modifier = Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
+                painter = painterResource(com.crayon.wisl.R.drawable.ic_comment),
+                contentDescription = "댓글",
+                tint = Color.Unspecified,
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(text = (post.commentCount ?: 0).toString(), fontSize = 13.sp, color = Dark_Navy_01)
+            Spacer(modifier = Modifier.width(12.dp))
+            Icon(
                 painter = painterResource(com.crayon.wisl.R.drawable.ic_heart_filled),
                 contentDescription = "좋아요",
                 tint = Main_Navy,
@@ -960,15 +987,6 @@ fun IdeaPostCard(post: Idea, onClick: (Int, String) -> Unit = { _, _ -> }) {
             )
             Spacer(modifier = Modifier.width(4.dp))
             Text(text = post.likedCount.toString(), fontSize = 13.sp, color = Dark_Navy_01)
-            Spacer(modifier = Modifier.width(12.dp))
-            Icon(
-                painter = painterResource(com.crayon.wisl.R.drawable.ic_comment),
-                contentDescription = "댓글",
-                tint = Color.Unspecified,
-                modifier = Modifier.size(16.dp)
-            )
-            Spacer(modifier = Modifier.width(4.dp))
-            Text(text = post.commentCount.toString(), fontSize = 13.sp, color = Dark_Navy_01)
         }
         Spacer(modifier = Modifier.height(12.dp))
         HorizontalDivider(modifier = Modifier.fillMaxWidth(), thickness = 1.dp, color = Light_Gray)

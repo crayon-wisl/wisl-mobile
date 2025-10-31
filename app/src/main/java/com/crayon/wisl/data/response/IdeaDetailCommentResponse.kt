@@ -1,12 +1,5 @@
-package com.crayon.wisl.data.response
-
+import com.crayon.wisl.data.response.AuthorInfo
 import com.google.gson.annotations.SerializedName
-
-// ===== 아이디어 댓글 목록 조회 Response =====
-data class IdeaDetailCommentResponse(
-    @SerializedName("comments")
-    val comments: List<CommentDto>
-)
 
 data class CommentDto(
     @SerializedName("commentId")
@@ -24,3 +17,6 @@ data class CommentDto(
     @SerializedName("isMine")
     val isMine: Boolean
 )
+
+// 서버 응답이 [ { ... }, { ... } ] 형태이므로 그냥 List<CommentDto>로 받으면 됨
+typealias IdeaDetailCommentResponse = List<CommentDto>
