@@ -211,7 +211,10 @@ fun FundingCheckoutScreen(
                 HorizontalDivider(thickness = (0.5).dp, color = Dark_Navy_01)
                 // CTA
                 Button(
-                    onClick = onSubmit,
+                    onClick = {
+                        // 필요한 로직 (예: 서버에 요청 보내기 등)
+                        navController.popBackStack()  // ← 바로 뒤로가기
+                    },
                     enabled = agreePrivacy && agreeNotice,
                     modifier = Modifier
                         .padding(horizontal = 16.dp, vertical = 6.dp)
