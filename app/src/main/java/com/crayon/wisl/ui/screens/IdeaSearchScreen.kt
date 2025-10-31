@@ -35,7 +35,6 @@ fun IdeaSearchScreen(
     onSearch: (String) -> Unit = {},
 ) {
     var searchQuery by remember { mutableStateOf("") }
-    val recentSearches = remember { mutableStateListOf("애플리케이션", "맥도날드") }
     val focusManager = LocalFocusManager.current
 
     Scaffold(
@@ -106,16 +105,16 @@ fun IdeaSearchScreen(
                         ),
                         keyboardActions = KeyboardActions(
                             onSearch = {
-                                if (searchQuery.isNotEmpty()) {
-                                    if (!recentSearches.contains(searchQuery)) {
-                                        recentSearches.add(0, searchQuery)
-                                        if (recentSearches.size > 5) {
-                                            recentSearches.removeAt(recentSearches.size - 1)
-                                        }
-                                    }
-                                    onSearch(searchQuery)
-                                    focusManager.clearFocus()
-                                }
+//                                if (searchQuery.isNotEmpty()) {
+//                                    if (!recentSearches.contains(searchQuery)) {
+//                                        recentSearches.add(0, searchQuery)
+//                                        if (recentSearches.size > 5) {
+//                                            recentSearches.removeAt(recentSearches.size - 1)
+//                                        }
+//                                    }
+//                                    onSearch(searchQuery)
+//                                    focusManager.clearFocus()
+//                                }
                             }
                         )
                     )
@@ -129,66 +128,34 @@ fun IdeaSearchScreen(
                 .padding(paddingValues)
                 .padding(16.dp)
         ) {
-            // Recent Search Header - 항상 표시
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "최근 검색어",
-                    fontSize = 18.sp,
-                    color = Main_Navy,
-                    fontWeight = FontWeight.Bold
-                )
-                if (recentSearches.isNotEmpty()) {
-                    val noRipple = remember { MutableInteractionSource() }
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .clickable(
-                                interactionSource = noRipple,
-                                indication = null
-                            ) { recentSearches.clear() }
-                            .padding(horizontal = 8.dp,)
-                    ) {
-                        Text(
-                            text = "전체삭제",
-                            color = Gray_01,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-            }
 
             Spacer(modifier = Modifier.height(12.dp))
 
             // 검색어 칩 영역 - 최소 높이 유지
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .defaultMinSize(minHeight = 36.dp)
-            ) {
-                if (recentSearches.isNotEmpty()) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        recentSearches.forEach { search ->
-                            SearchChip(
-                                text = search,
-                                onRemove = { recentSearches.remove(search) },
-                                onClick = {
-                                    searchQuery = search
-                                    onSearch(search)
-                                    focusManager.clearFocus()
-                                }
-                            )
-                        }
-                    }
-                }
-            }
+//            Box(
+//                modifier = Modifier
+//                    .fillMaxWidth()
+//                    .defaultMinSize(minHeight = 36.dp)
+//            ) {
+//                if (recentSearches.isNotEmpty()) {
+//                    Row(
+//                        modifier = Modifier.fillMaxWidth(),
+//                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+//                    ) {
+//                        recentSearches.forEach { search ->
+//                            SearchChip(
+//                                text = search,
+//                                onRemove = { recentSearches.remove(search) },
+//                                onClick = {
+//                                    searchQuery = search
+//                                    onSearch(search)
+//                                    focusManager.clearFocus()
+//                                }
+//                            )
+//                        }
+//                    }
+//                }
+//            }
         }
     }
 }

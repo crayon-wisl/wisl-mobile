@@ -62,15 +62,11 @@ fun ChatRoomScreen(
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
 
-    // 키보드 인셋 적용만 사용
-    val j = WindowInsets.ime.getBottom(LocalDensity.current)
-
     // 내 정보 안전 처리
     val meId = userId ?: 0L
     val meName = userName ?: ""
-    val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
 
-    // ✅ 여기부터 “딱 여기”에 넣어
+    // ✅ 여기부터 "딱 여기"에 넣어
     LaunchedEffect(roomId) {
         // REST 최초 로딩 먼저
         viewModel.loadMessages(roomId)

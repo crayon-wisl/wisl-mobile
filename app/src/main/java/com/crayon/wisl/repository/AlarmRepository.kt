@@ -5,7 +5,7 @@ import retrofit2.Response
 
 interface AlarmRepository {
 
-    suspend fun getAlarms(): Response<AlarmListResponse>
+    suspend fun getAlarms(): Response<List<AlarmListResponse>>
 
     suspend fun markAlarmAsRead(notificationId: Int): Response<Unit>
 

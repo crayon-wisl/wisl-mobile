@@ -328,8 +328,13 @@ fun AppNavHost(
         composable<Chat> {
             ChatScreen(
                 onOpenChat = { room ->
-                    // ✅ roomId를 담아 ChatRoomScreen으로 이동
-                    navController.navigate(ChatRoom(roomId = room.roomId))
+                    // ✅ roomId와 roomTitle을 담아 ChatRoomScreen으로 이동
+                    navController.navigate(
+                        ChatRoom(
+                            roomId = room.roomId,
+                            roomTitle = "사용자 ${room.otherUserId}"
+                        )
+                    )
                 },
                 onEmptyCtaClick = {
                     // 제안서 화면 등으로 이동

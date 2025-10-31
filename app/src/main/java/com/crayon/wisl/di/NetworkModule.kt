@@ -39,8 +39,10 @@ object NetworkModule {
 
     private const val BASE_URL = "http://prod-gateway-85395-112047478-b7d341225bc4.kr.lb.naverncp.com" // TODO: 실제 서버 URL로 변경
 
-    private const val GRPC_SERVER_URL = "prod-gateway-85395-112047478-b7d341225bc4.kr.lb.naverncp.com"
-    private const val GRPC_SERVER_PORT = 9090
+    // TODO: gRPC 서버 주소를 백엔드 팀에게 확인 필요
+    // 현재 연결 불가: ECONNREFUSED - 서버가 응답하지 않음
+    private const val GRPC_SERVER_URL = "prod-gateway-85395-112047478-b7d341225bc4.kr.lb.naverncp.com"  // gRPC 서버 실제 IP 확인 필요
+    private const val GRPC_SERVER_PORT = 9090  // gRPC 포트 확인 필요 (Spring Boot gRPC 기본: 9090)
 
     @Provides
     @Singleton
@@ -55,6 +57,15 @@ object NetworkModule {
             .keepAliveWithoutCalls(true)
             .idleTimeout(60, TimeUnit.SECONDS) // 유휴 시 정리(선택)
             .build()
+    }
+
+    @Provides
+    @Singleton
+    fun provideGrpcChatClient(
+        channel: ManagedChannel,
+        tokenManager: TokenManager
+    ): com.crayon.wisl.grpc.GrpcChatClient {
+        return com.crayon.wisl.grpc.GrpcChatClient(channel, tokenManager)
     }
 
 

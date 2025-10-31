@@ -5,7 +5,7 @@ import android.os.Looper
 import android.util.Log
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
-import io.grpc.ManagedChannel
+import com.crayon.wisl.grpc.GrpcChatClient
 import io.grpc.stub.StreamObserver
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -29,11 +29,11 @@ sealed class GrpcConnectionStatus {
 
 @Singleton
 class ChatGrpcRepository @Inject constructor(
-    private val channel: ManagedChannel
+    private val grpcChatClient: GrpcChatClient
 ) {
-    /** 채널에서 직접 스텁 생성 (DI 경계 밖으로) */
-    private val chatStub: ChatServiceGrpc.ChatServiceStub by lazy {
-        ChatServiceGrpc.newStub(channel)
+    /** GrpcChatClient에서 인증 토큰이 포함된 스텁 생성 */
+    private fun getChatStub(): ChatServiceGrpc.ChatServiceStub {
+        return grpcChatClient.newChatStub()
     }
 
     private var requestObserver: StreamObserver<GrpcChatMessage>? = null
@@ -70,7 +70,7 @@ class ChatGrpcRepository @Inject constructor(
         currentUserName = userName ?: ""
 
         // (옵션) 서버가 JoinRoom 요구 시 호출
-        chatStub.joinRoom(
+        getChatStub().joinRoom(
             JoinRoomRequest.newBuilder()
                 .setRoomId(roomId)
                 .setUserId(currentUserId)
@@ -102,7 +102,7 @@ class ChatGrpcRepository @Inject constructor(
         try {
             requestObserver?.onNext(proto) ?: run {
                 // 스트림이 없으면 단건 API로 폴백
-                chatStub.sendMessage(
+                getChatStub().sendMessage(
                     SendMessageRequest.newBuilder().setMessage(proto).build(),
                     object : StreamObserver<ReceiveMessageResponse> {
                         override fun onNext(value: ReceiveMessageResponse) {}
@@ -149,7 +149,7 @@ class ChatGrpcRepository @Inject constructor(
             }
         }
 
-        requestObserver = chatStub.chatStream(responseObserver)
+        requestObserver = getChatStub().chatStream(responseObserver)
         _connectionStatus.postValue(GrpcConnectionStatus.CONNECTED)
     }
 }

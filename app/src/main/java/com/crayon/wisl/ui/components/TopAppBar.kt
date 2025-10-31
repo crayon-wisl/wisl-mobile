@@ -305,6 +305,8 @@ fun TopBarActions(
     isEditEnabled: Boolean = false,
     onEditClick: () -> Unit = {},
     onConfirmContract: ((roomId: Int) -> Unit)? = null,
+    onExitChatRoom: ((roomId: Int) -> Unit)? = null,
+    chatRoomContractStatus: String? = null,
 ) {
     val dest = navController.currentBackStackEntryAsState().value?.destination
     var showMenu by remember { mutableStateOf(false) }
@@ -413,9 +415,10 @@ fun TopBarActions(
             }
         }
 
-        // 채팅방: 점 3개 메뉴 (제안서 보기, 기획안 보기, 계약 완료)
+        // 채팅방: 점 3개 메뉴 (제안서 보기, 기획안 보기, 계약 완료, 채팅 나가기)
         dest?.hasRoute(ChatRoom::class) == true -> {
             var showContractDialog by remember { mutableStateOf(false) }
+            var showExitDialog by remember { mutableStateOf(false) }
             val roomId = navController.currentBackStackEntryAsState().value
                 ?.toRoute<com.crayon.wisl.navigation.ChatRoom>()?.roomId
 
@@ -456,6 +459,7 @@ fun TopBarActions(
 
                             Divider(thickness = 0.5.dp, color = com.crayon.wisl.ui.theme.Dark_Navy_01)
 
+                            // 채팅 나가기
                             ChatMenuItem(
                                 text = "기획안 보기",
                                 topRounded = false,
@@ -466,19 +470,21 @@ fun TopBarActions(
                             }
 
                             Divider(thickness = 0.5.dp, color = com.crayon.wisl.ui.theme.Dark_Navy_01)
-
-                            ChatMenuItem(
-                                text = "계약 완료",
-                                topRounded = false,
-                                bottomRounded = true
-                            ) {
-                                showMenu = false
-                                showContractDialog = true   // 다이얼로그 열기
+                            if (chatRoomContractStatus == "BEFORE_CONTRACT") {
+                                ChatMenuItem(
+                                    text = "계약 완료",
+                                    topRounded = false,
+                                    bottomRounded = true
+                                ) {
+                                    showMenu = false
+                                    showContractDialog = true   // 다이얼로그 열기
+                                }
                             }
                         }
                     }
                 }
 
+                // 계약 완료 다이얼로그
                 if (showContractDialog) {
                     ContractCompleteDialog(
                         onDismiss = { showContractDialog = false },

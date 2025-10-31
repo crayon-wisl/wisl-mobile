@@ -4,29 +4,23 @@ import android.os.Build
 import androidx.annotation.RequiresApi
 import com.google.gson.annotations.SerializedName
 
-data class AlarmItem(
+data class AlarmListResponse(
     @SerializedName("id")
-    val id: Int,
-
-    @SerializedName("userId")
-    val userId: Int,
-
-    @SerializedName("type")
-    val type: String,  // "CHAT_NEW_MESSAGE" 등
-
-    @SerializedName("referenceId")
-    val referenceId: Int,
+    val notificationId: Int,
 
     @SerializedName("title")
     val title: String,
 
     @SerializedName("message")
-    val message: String,
+    val body: String,
 
     @SerializedName("icon")
     val icon: String,
 
-    @SerializedName("readed")
+    @SerializedName("type")
+    val type: String,  // "CHAT_NEW_MESSAGE" 등
+
+    @SerializedName("isRead")
     val isRead: Boolean = false,
 
     @SerializedName("createdAt")
@@ -49,10 +43,7 @@ data class AlarmItem(
     // UI에서 사용할 시간 표시 변환
     @RequiresApi(Build.VERSION_CODES.O)
     fun getTimeAgo(): String {
-        // 간단한 형식으로 변환 (실제로는 시간 계산 로직 필요)
         return try {
-            // ISO 8601 형식 파싱하여 시간차이 계산
-            // 임시로 간단한 형식만 반환
             val instant = java.time.Instant.parse(createdAt)
             val now = java.time.Instant.now()
             val duration = java.time.Duration.between(instant, now)
@@ -71,16 +62,12 @@ data class AlarmItem(
     }
 }
 
-data class AlarmListResponse(
-    val alarms: List<AlarmItem>
-)
-
 enum class AlarmIconType {
-    CHAT,           // 채팅
-    COMMENT,        // 댓글
-    PROPOSAL_ACCEPTED,    // 제안서 수락
-    PROPOSAL_REJECTED,    // 제안서 거절
-    FUNDING_PAYMENT_SUCCESS,  // 펀딩 결제 성공
-    FUNDING_PAYMENT_FAILED,   // 펀딩 결제 실패
-    FUNDING_FAILED          // 펀딩 실패
+    CHAT,                       // 채팅
+    COMMENT,                    // 댓글
+    PROPOSAL_ACCEPTED,          // 제안서 수락
+    PROPOSAL_REJECTED,          // 제안서 거절
+    FUNDING_PAYMENT_SUCCESS,    // 펀딩 결제 성공
+    FUNDING_PAYMENT_FAILED,     // 펀딩 결제 실패
+    FUNDING_FAILED              // 펀딩 실패
 }

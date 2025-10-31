@@ -6,7 +6,6 @@ import androidx.annotation.RequiresApi
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.crayon.wisl.data.response.ChatMessageContent
-import com.crayon.wisl.grpc.GrpcChatClient
 import com.crayon.wisl.repository.ChatGrpcRepository
 import com.crayon.wisl.repository.ChatRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -37,8 +36,7 @@ sealed class ChatRoomUiState {
 @HiltViewModel
 class ChatRoomViewModel @Inject constructor(
     private val chatRepository: ChatRepository,
-    private val chatGrpcRepository: ChatGrpcRepository,
-    private val grpcChatClient: GrpcChatClient
+    private val chatGrpcRepository: ChatGrpcRepository
 ) : ViewModel() {
 
     companion object {
@@ -262,6 +260,19 @@ class ChatRoomViewModel @Inject constructor(
         currentRoomId?.let { roomId ->
             currentMessages.clear()
             loadMessages(roomId)
+        }
+    }
+
+    fun exitChatRoom(roomId: Int, onDone: (Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            chatRepository.exitChatRoom(roomId)
+                .onSuccess {
+                    onDone(true)
+                }
+                .onFailure { e ->
+                    Log.w(TAG, "채팅방 나가기 실패: ${e.message}")
+                    onDone(false)
+                }
         }
     }
 
