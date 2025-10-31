@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.hilt.navigation.compose.hiltViewModel
+import coil.compose.AsyncImage
 import com.crayon.wisl.R
 import com.crayon.wisl.api.SortType
 import com.crayon.wisl.data.response.Category
@@ -69,7 +70,8 @@ data class ProposalItem(
     val title: String,
     val summary: String,
     val status: ProposalStatus,
-    val proposalNum: Int
+    val proposalNum: Int,
+    val image: String
 )
 
 fun ProposalStatus.label(): String = when (this) {
@@ -84,16 +86,19 @@ private fun PlanningStatus.toUi(): ProposalStatus = when (this) {
     PlanningStatus.MATCHED     -> ProposalStatus.DONE
 }
 
-fun PlanningResponse.toUi(): ProposalItem = ProposalItem(
-    id = id,
-    author = planner?.name ?: "익명",
-    timeAgo = createdAt, // TODO: ISO8601 → "n시간 전" 포맷터 적용
-    category = category.displayName,
-    title = title,
-    summary = description,
-    status = status.toUi(),
-    proposalNum = proposalNum
-)
+fun PlanningResponse.toUi(): ProposalItem? = planner?.let {
+    ProposalItem(
+        id = id,
+        author = planner?.name ?: "익명",
+        timeAgo = createdAt, // TODO: ISO8601 → "n시간 전" 포맷터 적용
+        category = category.displayName,
+        title = title,
+        summary = description,
+        status = status.toUi(),
+        proposalNum = proposalNum,
+        image = it.profile
+    )
+}
 
 /* ===================== Screen ===================== */
 
@@ -291,13 +296,15 @@ fun ProposalScreen(
                     else {
                         val lastIndex = state.items.lastIndex
 
-                        itemsIndexed(state.items, key = { _, it -> it.id }) { index, item ->
+                        itemsIndexed(state.items, key = { _, it -> it?.id!! }) { index, item ->
                             val topPad = if (index == 0) 14.dp else 14.dp
-                            ProposalRow(
-                                item = item,
-                                topPadding = topPad,
-                                onClick = { onClickItem(item) }
-                            )
+                            if (item != null) {
+                                ProposalRow(
+                                    item = item,
+                                    topPadding = topPad,
+                                    onClick = { onClickItem(item) }
+                                )
+                            }
                             if (index != lastIndex) {
                                 HorizontalDivider(thickness = 1.dp, color = Gray_01)
                             }
@@ -678,12 +685,15 @@ private fun ProposalRow(
                         .border(1.dp, Black, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
-                    Image(
-                        painter = painterResource(R.drawable.ic_character_1),
+                    AsyncImage(
+                        model = item.image,
                         contentDescription = "아이콘",
+                        placeholder = painterResource(R.drawable.ic_character_1),
+                        error = painterResource(R.drawable.ic_character_1),
                         modifier = Modifier.size(20.dp),
                         contentScale = ContentScale.Fit
                     )
+
                 }
 
                 Spacer(Modifier.width(8.dp))

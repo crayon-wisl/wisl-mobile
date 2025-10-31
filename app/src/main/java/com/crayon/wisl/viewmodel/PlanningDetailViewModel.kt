@@ -138,7 +138,7 @@ class PlanningDetailViewModel @Inject constructor(
                 toast("제안이 수락되었습니다.")
                 refreshProposals(planningId)  // 최신 목록 반영
             }
-            .onFailure { e -> toast("수락 실패: ${e.message}") }
+            .onFailure { e -> toast("수락 실패") }
     }
 
     /** 제안 거절 */
@@ -148,13 +148,13 @@ class PlanningDetailViewModel @Inject constructor(
                 toast("제안이 거절되었습니다.")
                 refreshProposals(planningId)
             }
-            .onFailure { e -> toast("거절 실패: ${e.message}") }
+            .onFailure { e -> toast("거절 실패") }
     }
 
     fun updateComment(commentId: Long, newText: String) = viewModelScope.launch {
         runCatching { repo.updateComment(commentId, newText) }
             .onSuccess { _state.value.item?.id?.let { refreshComments(it) } }
-            .onFailure { e -> toast("댓글 수정 실패: ${e.message}") }
+            .onFailure { e -> toast("댓글 수정 실패") }
     }
 
     fun deleteComment(commentId: Long) = viewModelScope.launch {
@@ -171,7 +171,7 @@ class PlanningDetailViewModel @Inject constructor(
                 toast("댓글이 삭제되었습니다")
             }
             .onFailure { e ->
-                android.util.Log.e("PlanningDetailVM", "❌ 댓글 삭제 실패: ${e.message}")
+                android.util.Log.e("PlanningDetailVM", "❌ 댓글 삭제 실패")
                 android.util.Log.e("PlanningDetailVM", "====================================", e)
                 toast("댓글 삭제 실패: ${e.message}")
             }
@@ -184,13 +184,13 @@ class PlanningDetailViewModel @Inject constructor(
     ) = viewModelScope.launch {
         runCatching { repo.checkCommentPassword(commentId, password4) }
             .onSuccess { ok -> if (ok) onSuccess() else toast("비밀번호 불일치") }
-            .onFailure { e -> toast("비밀번호 확인 실패: ${e.message}") }
+            .onFailure { e -> toast("비밀번호 불일치") }
     }
 
     fun refreshProposals(planningId: Long) = viewModelScope.launch {
         runCatching { repo.getProposals(planningId) }
             .onSuccess { list -> _state.update { it.copy(proposals = list) } }
-            .onFailure { e -> toast("제안서 목록 실패: ${e.message}") }
+            .onFailure { e -> toast("제안서 목록 실패") }
     }
 
     fun registerProposal(
@@ -200,7 +200,7 @@ class PlanningDetailViewModel @Inject constructor(
     ) = viewModelScope.launch {
         runCatching { repo.registerProposal(planningId, title, pdfPart) }
             .onSuccess { refreshProposals(planningId) }
-            .onFailure { e -> toast("제안서 등록 실패: ${e.message}") }
+            .onFailure { e -> toast("제안서 등록 실패") }
     }
 
     fun updatePlanning(

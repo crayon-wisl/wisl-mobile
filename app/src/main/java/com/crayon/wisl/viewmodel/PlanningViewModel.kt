@@ -17,7 +17,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 data class PlanningListState(
-    val items: List<ProposalItem> = emptyList(),
+    val items: List<ProposalItem?> = emptyList(),
     val query: String = "",
     val categories: Set<Category> = emptySet(),
     val statuses: Set<PlanningStatus> = emptySet(),
@@ -66,12 +66,14 @@ class PlanningViewModel @Inject constructor(
                 )
             }.onSuccess { page ->
                 _state.update {
-                    it.copy(
-                        items = page.items.map { p -> p.toUi() },
-                        nextCursor = page.nextCursor,
-                        hasNext = page.hasNext,
-                        loading = false
-                    )
+                    page.items.map { p -> p.toUi() }?.let { it1 ->
+                        it.copy(
+                            items = it1,
+                            nextCursor = page.nextCursor,
+                            hasNext = page.hasNext,
+                            loading = false
+                        )
+                    }!!
                 }
             }.onFailure { e ->
                 _state.update { it.copy(loading = false, error = e.message ?: "error") }

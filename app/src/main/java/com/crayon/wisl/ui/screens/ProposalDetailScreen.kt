@@ -4,6 +4,7 @@
     import android.content.Intent
     import android.graphics.Bitmap
     import android.graphics.pdf.PdfRenderer
+    import android.media.Image
     import android.net.Uri
     import android.os.ParcelFileDescriptor
     import android.provider.OpenableColumns
@@ -69,6 +70,7 @@
     import androidx.compose.ui.zIndex
     import androidx.core.content.FileProvider
     import androidx.hilt.navigation.compose.hiltViewModel
+    import coil.compose.AsyncImage
     import com.crayon.wisl.R
     import com.crayon.wisl.data.response.PlanningDetailResponse
     import com.crayon.wisl.data.response.PlanningStatus
@@ -353,11 +355,16 @@
         Scaffold(
             containerColor = White,
             bottomBar = {
-                DetailBottomBar(
-                    likeCount = state.item?.likeNum ?: 0,
-                    shareCount = state.item?.shareNum ?: 0,
-                    onPropose = { showSheet = true }
-                )
+                state.item?.let {
+                    DetailBottomBar(
+                        likeCount = state.likeCount,
+                        liked = state.liked,
+                        shareCount = state.item?.shareNum ?: 0,
+                        onToggleLike = { viewModel.toggleLike(planningId) },
+                        onPropose = { showSheet = true },
+                        it.id
+                    )
+                }
             }
         ) { inner ->
             when (tabIndex) {
@@ -380,7 +387,7 @@
                         // 내용(헤더/작성자/탭/리스트)은 기존대로
                         Column(Modifier.fillMaxSize()) {
                             HeaderBlock(state.item)
-                            AuthorCard()
+                            state.item?.planner?.let { AuthorCard(false, it.name, state.item!!.planner.description, state.item?.planner!!.image) }
                             Spacer(Modifier.height(20.dp))
                             HorizontalDivider(color = Color(0xFFF4F4F4), thickness = 5.dp)
                             DetailTabs(tabIndex = tabIndex, onChange = { tabIndex = it })
@@ -513,6 +520,7 @@
                 }
 
 
+
                 // 그 외 탭(기획/제안): 기존처럼 바깥 LazyColumn 유지
                 else -> {
                     LazyColumn(
@@ -526,7 +534,7 @@
                         item { HeaderBlock(item = state.item) }
 
                         /* 작성자 카드 */
-                        item { AuthorCard() }
+                        item {   state.item?.planner?.let { AuthorCard(false, it.name, state.item!!.planner.description, state.item?.planner!!.image) }}
 
                         /* 탭 */
                         item {
@@ -699,7 +707,7 @@
     /* ──────────────────────────────────────────────────────────────── */
 
     @Composable
-    fun AuthorCard(register : Boolean = false) {
+    fun AuthorCard(register : Boolean = false, title : String = "", des : String = "", img : String = "") {
         Surface(
             modifier = Modifier
                 .padding(horizontal = if(register) 0.dp else 16.dp)
@@ -712,8 +720,8 @@
                 modifier = Modifier.padding(horizontal = 25.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Image(
-                    painter = painterResource(R.drawable.ic_temp_image),
+                AsyncImage(
+                    model = img,
                     contentDescription = null,
                     modifier = Modifier
                         .size(57.dp)
@@ -722,10 +730,10 @@
                 )
                 Spacer(Modifier.width(18.dp))
                 Column{
-                    Text("둥그니 아내", fontWeight = FontWeight.SemiBold, color = Dark_Navy_01, fontSize = 15.sp)
+                    Text(title, fontWeight = FontWeight.SemiBold, color = Dark_Navy_01, fontSize = 15.sp)
                     Spacer(Modifier.height(5.dp))
                     Text(
-                        "제 둥그니는 둥글고 큰 성장을 목표로 하고 있답니다 ~ 탐내지마세요 ㅎㅎ~",
+                        des,
                         color = Gray_01,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -847,7 +855,8 @@
                 contentPadding = PaddingValues(
                     top = 12.dp,
                     bottom = composerBottomSpace
-                )
+                ),
+                reverseLayout = true
             ) {
                 items(list, key = { it.id }) { q ->
                     val canRead = !q.isSecret || unlocked[q.id] == true
@@ -1606,8 +1615,11 @@
     @Composable
     private fun DetailBottomBar(
         likeCount: Int,
+        liked: Boolean,                 // 추가
         shareCount: Int,
-        onPropose: () -> Unit
+        onToggleLike: () -> Unit,       // 추가
+        onPropose: () -> Unit,
+        planId: Long
     ) {
         Surface(color = White, shadowElevation = 8.dp) {
             Column {
@@ -1629,8 +1641,37 @@
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(23.dp)
                     ) {
-                        BottomAction(icon = R.drawable.ic_heart_empty, label = likeCount.toString())
-                        BottomAction(icon = R.drawable.ic_share, label = shareCount.toString())
+                        LikeAction(                      // 👈 하트 버튼 눌러서 API 호출
+                            likeCount = likeCount,
+                            liked = liked,
+                            onToggle = onToggleLike
+                        )
+                        val context = LocalContext.current
+
+                        BottomAction(
+                            icon = R.drawable.ic_share,
+                            label = shareCount.toString(),
+                            onClick = {
+                                val text = "이 기획을 같이 봐요! 🔗 https://kr.object.ncloudstorage.com/wisl-bucket/image/wisl_logo.png"
+                                val intent = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_TEXT, text)
+                                    `package` = "com.kakao.talk"  // ✅ 카카오톡 전용
+                                }
+
+                                try {
+                                    context.startActivity(intent)
+                                } catch (e: Exception) {
+                                    // 카카오톡이 없으면 일반 공유창으로 fallback
+                                    val fallback = Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(Intent.EXTRA_TEXT, text)
+                                    }
+                                    context.startActivity(Intent.createChooser(fallback, "공유하기"))
+                                }
+                            }
+                        )
+
                     }
 
                     Spacer(Modifier.width(26.dp)) // 아이콘과 버튼 사이 간격
@@ -1661,25 +1702,25 @@
 
 
     @Composable
-    private fun BottomAction(icon: Int, label: String) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Icon(
-                painter = painterResource(icon),
-                contentDescription = null,
-                tint = Light_Gray_03,
-                modifier = Modifier.size(28.dp)      // ← 아이콘 크기
-            )
+    private fun BottomAction(
+        icon: Int,
+        label: String,
+        onClick: () -> Unit = {} // ← 클릭 콜백 추가
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            IconButton(onClick = onClick) { // ← 클릭 가능하게
+                Icon(
+                    painter = painterResource(icon),
+                    contentDescription = null,
+                    tint = Light_Gray_03,
+                    modifier = Modifier.size(28.dp)
+                )
+            }
             Spacer(Modifier.height(3.dp))
-            Text(
-                label,
-                fontSize = 10.sp,                    // ← 숫자 폰트
-                fontWeight = FontWeight.Medium,
-                color = Gray_01
-            )
+            Text(label, fontSize = 10.sp, fontWeight = FontWeight.Medium, color = Gray_01)
         }
     }
+
 
 
     @Composable
@@ -1978,4 +2019,32 @@
         PlanningStatus.NOT_MATCHED -> ProposalStatus.BEFORE
         PlanningStatus.MATCHING    -> ProposalStatus.MATCHING
         PlanningStatus.MATCHED     -> ProposalStatus.DONE
+    }
+
+    // (신규) 하트 액션
+    @Composable
+    private fun LikeAction(
+        likeCount: Int,
+        liked: Boolean,
+        onToggle: () -> Unit
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            IconButton(onClick = onToggle) {
+                Icon(
+                    painter = painterResource(
+                        if (liked) R.drawable.ic_heart_filled else R.drawable.ic_heart_empty
+                    ),
+                    contentDescription = "좋아요",
+                    tint = if (liked) Main_Navy else Light_Gray_03,
+                    modifier = Modifier.size(28.dp)
+                )
+            }
+            Spacer(Modifier.height(3.dp))
+            Text(
+                likeCount.toString(),
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Medium,
+                color = if (liked) Main_Navy else Gray_01
+            )
+        }
     }
