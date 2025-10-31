@@ -160,6 +160,30 @@ fun FundingDetailScreen(
     var editTargetId by remember { mutableStateOf<Long?>(null) }       // ✨ 수정 대상 ID
     val keyboardOpen = rememberKeyboardOpenState()
     val unlockedSecretIds = remember { mutableStateSetOf<Long>() }
+    val myUserId by vm.currentUserId.collectAsState()
+    val plannerOwnerId = state.item?.fundingOwner?.id
+
+    val flatInquiries = remember(state.comments, myUserId, plannerOwnerId) {
+        state.comments.mapNotNull { c ->
+            val cid = c.commentId ?: return@mapNotNull null
+            Inquiry(
+                id = cid.toString(),
+                idLong = cid,
+                parentId = c.parentId,
+                author = c.userName ?: "익명",
+                avatarRes = R.drawable.ic_temp_image2,
+                content = c.comment.orEmpty(),
+                timeAgo = c.createdAt ?: "",
+                dateBadge = (c.createdAt ?: "").take(10),
+                isSecret = (c.hasPassword == true),
+                password4 = null,
+                isMine = (myUserId != null && myUserId == c.userId?.toString()),
+                isPostOwner = (plannerOwnerId?.toString() == myUserId),
+                depth = 0
+            )
+        }
+    }
+    val inquiries = remember(flatInquiries) { threadify(flatInquiries) }
 
     LaunchedEffect(composerOpen) {
         if (!composerOpen) {
@@ -179,7 +203,7 @@ fun FundingDetailScreen(
     val rewardOptions = remember {
         listOf(
             RewardOption("donation","1,000원 +","선물 없이 후원하기", emptyList(), 1_000, selectedCount = 2),
-            RewardOption("set1","26,500원 +","첫 번째 꾸러미", listOf("둥근 티셔츠 (x1)","둥근 스티커 (x1)"), 26_500, selectedCount = 332)
+            RewardOption("set1","26,500원 +","코딩 교구 프로그램", listOf("먼저 사용", "얼리"), 26_500, selectedCount = 332)
         )
     }
 
@@ -225,145 +249,115 @@ fun FundingDetailScreen(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = 16.dp)
             ) {
-                // 헤더
+                // 1) 헤더
                 item {
-                    if (ui != null) {
-                        FundingHeader(detail = ui)
+                    ui?.let { FundingHeader(detail = it) }
+                }
+
+                // 2) 작성자 카드
+                item {
+                    Spacer(Modifier.height(12.dp))
+                    ui?.let { d ->
+                        val desc = d.ownerDescription ?: return@item
+                        val img  = d.ownerImage ?: return@item
+                        AuthorCard(false, d.ownerName, desc, img)
                     }
                 }
 
-                // 작성자 카드
-                item { Spacer(Modifier.height(12.dp)); if (ui != null) {
-                    ui.ownerDescription?.let { ui.ownerImage?.let { it1 ->
-                        AuthorCard(false, ui.ownerName, it,
-                            it1
-                        )
-                    } }
-                }
-                }
-
-                // 탭 & 인디케이터
+                // 3) 구분선 & 탭
                 item {
                     Spacer(Modifier.height(20.dp))
                     HorizontalDivider(color = Color(0xFFF4F4F4), thickness = 5.dp)
                 }
-                item { DetailTabs(tabIndex = tabIndex, onChange = { tabIndex = it }) }
-
-                // ⬇ 탭 “아래만” Crossfade (리스트만 그림)
                 item {
-                    Crossfade(targetState = tabIndex, label = "FundingTabCrossfade") { currentTab ->
-                        when (currentTab) {
-                            // 0) 기획
-                            0 -> {
-                                Column(Modifier.fillMaxWidth()) {
-                                    Spacer(Modifier.height(8.dp))
-                                    val pdfs: List<PdfSource> = state.item?.fundingFile?.let { fileUrl ->
-                                        val fullUrl = if (fileUrl.startsWith("http://") || fileUrl.startsWith("https://")) {
-                                            fileUrl
-                                        } else {
-                                            "http://prod-gateway-85395-112047478-b7d341225bc4.kr.lb.naverncp.com/$fileUrl"
-                                        }
-                                        listOf(PdfSource.Remote(fullUrl))
-                                    } ?: run {
-                                        emptyList()
-                                    }
+                    DetailTabs(tabIndex = tabIndex, onChange = { tabIndex = it })
+                }
 
-                                    if (pdfs.isEmpty()) {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(32.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text("PDF 파일이 없습니다", color = Gray_01, fontSize = 14.sp)
-                                        }
-                                    } else {
-                                        PdfListViewer(sources = pdfs)
-                                    }
+                // 4) 탭별 콘텐츠를 "바깥 LazyColumn" 빌더에서 분기
+                when (tabIndex) {
+                    // (0) 기획 / 스토리
+                    0 -> {
+                        item {
+                            Spacer(Modifier.height(8.dp))
+                            val pdfs: List<PdfSource> = state.item?.fundingFile?.let { fileUrl ->
+                                val fullUrl =
+                                    if (fileUrl.startsWith("http://") || fileUrl.startsWith("https://")) fileUrl
+                                    else "http://prod-gateway-.../$fileUrl"
+                                listOf(PdfSource.Remote(fullUrl))
+                            } ?: emptyList()
+
+                            if (pdfs.isEmpty()) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(32.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text("PDF 파일이 없습니다", color = Gray_01, fontSize = 14.sp)
                                 }
-                            }
-                            // 1) 문의 — ❗여기서는 리스트만! (입력창/스크림 없음)
-                            // Crossfade 내부 when (currentTab)
-// 1 -> 문의 탭
-                            1 -> {
-                                // 리스트만 그림: Proposal의 InquirySection 패턴 차용
-                                Column(Modifier.fillMaxWidth()) {
-                                    val myUserId by vm.currentUserId.collectAsState()
-                                    val plannerOwnerId = state.item?.fundingOwner?.id  // 펀딩 주최자 ID
-
-                                    val flatInquiries = remember(state.comments, myUserId, plannerOwnerId) {
-                                        state.comments.mapNotNull { c ->
-                                            val cid = c.commentId ?: return@mapNotNull null
-                                            Inquiry(
-                                                id = cid.toString(),
-                                                idLong = cid,
-                                                parentId = c.parentId,
-                                                author = c.userName ?: "익명",
-                                                avatarRes = R.drawable.ic_temp_image2,
-                                                content = c.comment.orEmpty(),
-                                                timeAgo = c.createdAt ?: "",
-                                                dateBadge = (c.createdAt ?: "").take(10),
-                                                isSecret = (c.hasPassword == true),   // ✅ secret 대신 hasPassword
-                                                password4 = null,
-                                                isMine = (myUserId != null && myUserId == c.userId?.toString()),
-                                                isPostOwner = (plannerOwnerId?.toString() == myUserId),
-                                                depth = 0
-                                            )
-                                        }
-                                    }
-
-                                    val inquiries = remember(flatInquiries) { threadify(flatInquiries) }
-                                    InquirySection(
-                                        list = inquiries,
-                                        drawOverlayInside = false,
-                                        onRequestOpenComposer = { composerOpen = true },
-                                        onRequestCloseComposer = { composerOpen = false },
-
-                                        onReplyClick = { q ->
-                                            replyToCommentId = q.idLong
-                                            composerOpen = true
-                                            editTargetId = null
-                                        },
-
-                                        onCheckPassword = { commentIdStr, password, onSuccess ->
-                                            val cid = commentIdStr.toLongOrNull() ?: return@InquirySection
-                                            vm.checkCommentPassword(cid, password) {
-                                                unlockedSecretIds += cid
-                                                onSuccess() // InquiryItem이 내용 펼치도록
-                                            }
-                                        },
-
-                                        onEditComment = { commentIdStr ->
-                                            val tgt = state.comments.firstOrNull { it.commentId?.toString() == commentIdStr }
-                                            composerText   = tgt?.comment.orEmpty()        // ✅ String
-                                            composerSecret = tgt?.hasPassword == true
-                                            composerPw     = null
-                                            editTargetId   = tgt?.commentId
-                                            replyToCommentId = null
-                                            composerOpen   = true
-                                        },
-
-                                        onDeleteComment = { commentIdStr ->
-                                            commentIdStr.toLongOrNull()?.let { vm.deleteComment(it) }  // VM이 내부에서 갱신
-                                        }
-                                    )
-                                }
-                            }
-
-                            // 2) 업데이트
-                            2 -> {
-                                Column(Modifier.fillMaxWidth()) {
-                                    val authorName = state.item?.fundingOwner?.name ?: "운영팀"
-                                    state.notices.forEach { notice ->
-                                        UpdateItem(notice.toUpdatePost(authorName))
-                                    }
-                                    Spacer(Modifier.height(84.dp))
-                                }
+                            } else {
+                                PdfListViewer(sources = pdfs) // 이 컴포저블은 스크롤 쓰면 안 됨
                             }
                         }
                     }
+
+                    // (1) 문의 — ✅ 여기서 "직접 items{}" 로 댓글을 렌더
+                    1 -> {
+                        // ⬇️ 여기서는 collectAsState/remember 호출하지 말고, 위에서 만든 inquiries 사용
+                        items(inquiries, key = { it.idLong }) { q ->
+                            InquiryItem(
+                                item = q,
+                                canRead = !q.isSecret || unlockedSecretIds.contains(q.idLong),
+
+                                // 🔐 비밀글 클릭 → 비번 확인 다이얼로그 띄우고 성공 시 해제
+                                onSecretClick = {
+                                    // 비번 입력 다이얼로그를 띄우는 로직이 이미 있다면 그걸 호출
+                                    // 예: showSecretPwDialog(q.idLong) 형태. 아래는 바로 체크 예시:
+//                                     vm.checkCommentPassword(q.idLong, typedPw) {
+//                                         unlockedSecretIds += q.idLong
+//                                     }
+                                },
+
+                                // ⋯ 메뉴 아이콘 클릭시 추가 액션 필요 없으면 빈 람다
+                                onMenuClick = { /* no-op (드롭다운은 컴포넌트 내부에서 처리 중) */ },
+
+                                onReplyClick = {
+                                    replyToCommentId = q.idLong
+                                    composerOpen = true
+                                    editTargetId = null
+                                },
+
+                                onEdit = {
+                                    val tgt = state.comments.firstOrNull { it.commentId == q.idLong }
+                                    composerText   = tgt?.comment.orEmpty()
+                                    composerSecret = tgt?.hasPassword == true
+                                    composerPw     = null
+                                    editTargetId   = q.idLong
+                                    replyToCommentId = null
+                                    composerOpen   = true
+                                },
+
+                                onDelete = {
+                                    vm.deleteComment(q.idLong) // VM에서 삭제 후 refreshComments 수행
+                                }
+                            )
+
+                            HorizontalDivider(color = Color(0xFFF4F4F4))
+                        }
+                        item { Spacer(Modifier.height(84.dp)) }
+                    }
+
+                    // (2) 업데이트 — 공지 리스트도 마찬가지로 items{}
+                    2 -> {
+                        val authorName = state.item?.fundingOwner?.name ?: "운영팀"
+                        items(state.notices, key = { it.id }) {
+                            UpdateItem(it.toUpdatePost(authorName))
+                        }
+                        item { Spacer(Modifier.height(84.dp)) }
+                    }
                 }
             }
+
 
             // ───────────── 오버레이 영역: 스크롤 바깥, 고정 ─────────────
             if (tabIndex == 1 && composerOpen) {
@@ -814,7 +808,7 @@ private fun UpdateItem(up: UpdatePost) {
 /* ──────────────────────────────────────────────────────────────── */
 
 @Composable
-private fun InquiryItem(
+private fun InquiryItem2(
     item: Inquiry,
     canRead: Boolean,
     onSecretClick: () -> Unit,

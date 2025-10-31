@@ -1001,7 +1001,7 @@
 
 
     @Composable
-    private fun InquiryItem(
+    fun InquiryItem(
         item: Inquiry,
         canRead: Boolean,
         onSecretClick: () -> Unit,

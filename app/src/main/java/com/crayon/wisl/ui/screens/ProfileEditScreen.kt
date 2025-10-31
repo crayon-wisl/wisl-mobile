@@ -52,7 +52,7 @@ fun ProfileEditScreen(
 
     var name by remember(userInfo) { mutableStateOf(userInfo?.nickname ?: "") }
     var email by remember(userInfo) { mutableStateOf(userInfo?.email ?: "") }
-    var introduction by remember { mutableStateOf("저는 샤이진우입니다.") }  // TODO: API에 소개글 필드 추가 필요
+    var introduction by remember { mutableStateOf("바쁜 현대인들을 위한 숏 콘텐츠 마이슈 플랫폼 개발한 기업 IOI 주식회사 입니다") }  // TODO: API에 소개글 필드 추가 필요
     var selectedGender by remember(userInfo) { mutableStateOf(userInfo?.gender ?: "남") }
     var selectedAge by remember(userInfo) { mutableStateOf(userInfo?.age ?: "20대") }
 

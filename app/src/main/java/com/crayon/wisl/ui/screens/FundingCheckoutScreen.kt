@@ -89,26 +89,26 @@ data class RewardSelectionv2(
 fun FundingCheckoutScreen(
     navController: NavController,
     summary: CheckoutSummary = CheckoutSummary(
-        projectTitle = "둥근 둥근 티셔츠 판매 첫 프로젝트",
-        author = "굿즈 | 최은수",
-        thumbnailRes = R.drawable.ic_temp_image4,
-        raisedAmount = "25,746,400원",
-        progressText = "65%"
+        projectTitle = "코딩으로 배우는 창의력",
+        author = "(주) IOI",
+        thumbnailRes = R.drawable.mi,
+        raisedAmount = "2,800,000",
+        progressText = "56%"
     ),
     selection: RewardSelectionv2 = RewardSelectionv2(
-        optionTitle = "첫 번째 꾸러미 1개",
-        items = listOf("둥근 티셔츠 (x1)", "둥근 스티커 (x1)"),
+        optionTitle = "코딩 교구 프로그램",
+        items = listOf("먼저 사용", "얼리"),
         price = 26_500,
         qty = 1
     ),
     supporterInfo: SupporterInfo = SupporterInfo(
-        nickname = "송송진",
-        email = "thdwls@naver.com"
+        nickname = "(주) IOI",
+        email = "sieun4449@gmail.com"
     ),
     shippingInfo: ShippingInfo = ShippingInfo(
-        receiver = "홍은솔",
-        address = "경상북도 구미시 인동동 언제까지 어깨춤을 추게 할 거야 00호",
-        phone = "010-9983-0920"
+        receiver = "홍시은",
+        address = "경상북도 구미시 인동동",
+        phone = "010-9999-9999"
     ),
     expectedDateText: String = "2025.11.05",
     onEditShipping: () -> Unit = {},

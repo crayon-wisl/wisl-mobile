@@ -10,7 +10,8 @@ data class FundingsResponse(
     val category: Category,
     val createdAt: String,
     val supporterCount: Int,
-    val fundingOwner: String? = null
+    val fundingOwner: String? = null,
+    val thumbnail: String
 )
 
 @Serializable

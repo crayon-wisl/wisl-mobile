@@ -54,7 +54,7 @@ import kotlinx.coroutines.flow.filter
 /* ===================== Funding Data (UI 모델 그대로 유지) ===================== */
 data class FundingItem(
     val id: String,
-    val imageRes: Int,
+    val imageRes: String,
     val author: String,
     val title: String
 )
@@ -446,7 +446,7 @@ private fun ChipPill(
 
 fun FundingsResponse.toUi(): FundingItem = FundingItem(
     id = id.toString(),
-    imageRes = R.drawable.ic_temp_image3, // 서버 썸네일 붙기 전까지 플레이스홀더
+    imageRes = this.thumbnail, // 서버 썸네일 붙기 전까지 플레이스홀더
     author = fundingOwner ?: "익명",
     title = title
 )
